@@ -4,10 +4,24 @@
 
 @php
     $readonly  = $operation->isArchived();
-    $esperado  = (float) $operation->quantidade_esperada;
-    $recebido  = $operation->recebido_ton;
-    $falta     = $operation->falta_ton;
-    $pct       = $operation->progresso;
+
+    /*
+     * PROGRESSO POR SACOS × KG (como vem no BL)
+     * toneladas = sacos × peso_unitario_kg (definido na criação da operação) / 1000
+     * Produtos a granel (unidade tonelada) contam directamente em toneladas.
+     * Para contar só o que a balança já confirmou, troque 'registado' por 'confirmado'.
+     */
+    $campoProgresso = 'registado';
+    $tonDe = function ($pi, $qtd) {
+        return $pi->unidade === 'saco'
+            ? ((float) $qtd * (float) $pi->peso_unitario_kg) / 1000
+            : (float) $qtd;
+    };
+    $esperadoPlano = $planItems->sum(fn ($pi) => $tonDe($pi, $pi->quantidade));
+    $esperado  = $esperadoPlano > 0 ? round($esperadoPlano, 3) : (float) $operation->quantidade_esperada;
+    $recebido  = round($planItems->sum(fn ($pi) => $tonDe($pi, $pi->{$campoProgresso} ?? 0)), 3);
+    $falta     = round($esperado - $recebido, 3);
+    $pct       = $esperado > 0 ? round($recebido / $esperado * 100, 1) : 0;
 
     // Cores por produto (pela ordem do plano)
     $palette = [
@@ -432,7 +446,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
             <div style="width:{{ min(100, $pct) }}%"></div>
         </div>
         <div class="op-nums">
-            <span><b>{{ number_format($recebido, 1, ',', '.') }} t</b> pesadas na balança de {{ number_format($esperado, 1, ',', '.') }} t esperadas ({{ number_format($pct, 1, ',', '.') }}%)</span>
+            <span><b>{{ number_format($recebido, 1, ',', '.') }} t</b> descarregadas (sacos × kg por saco do BL) de {{ number_format($esperado, 1, ',', '.') }} t esperadas ({{ number_format($pct, 1, ',', '.') }}%)</span>
             <span style="color:{{ $falta > 0 ? '#dc3545' : '#198754' }};">
                 <i class="bi {{ $falta > 0 ? 'bi-hourglass-split' : 'bi-check-circle-fill' }} me-1"></i>{{ $falta > 0 ? 'Faltam ' . number_format($falta, 1, ',', '.') . ' t' : ($falta < 0 ? 'Excesso de ' . number_format(abs($falta), 1, ',', '.') . ' t' : 'Quantidade completa') }}
             </span>
@@ -597,6 +611,19 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     }
                     $minSla = $desde ? max(0, (int) $desde->diffInMinutes(now(), false)) : null;
                     $sla    = $minSla === null ? '' : ($minSla >= 120 ? 'danger' : ($minSla >= 80 ? 'warn' : 'ok'));
+
+                    // Ordenação: por atender primeiro (em trânsito, a pesar, pendente, carregado), confirmados no fim.
+                    // Dentro de cada grupo: os mais antigos primeiro; nos confirmados, os mais recentes primeiro.
+                    $prioridade = match($d->status){
+                        'in_transit' => 1,
+                        'weighing'   => 2,
+                        'pending'    => 3,
+                        'loaded'     => 4,
+                        'confirmed'  => 5,
+                        default      => 3,
+                    };
+                    $chaveOrdem = $prioridade * 10000000
+                        + ($d->status === 'confirmed' ? 9999999 - (int) $d->id : (int) $d->id);
                 @endphp
                 <tr class="{{ $sla ? 'sla-' . $sla : '' }}"
                     @if($desde) data-desde="{{ $desde->timestamp * 1000 }}" @endif
@@ -686,8 +713,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                         @endif
                     </td>
 
-                    {{-- Estado --}}
-                    <td class="text-center">
+                    {{-- Estado (data-order = prioridade de atendimento) --}}
+                    <td class="text-center" data-order="{{ $chaveOrdem }}">
                         <span class="sbadge {{ $stClass }}">
                             <i class="bi bi-{{ $stIcon }}" style="font-size:.6rem;"></i>
                             {{ $d->status_label }}
@@ -1046,8 +1073,9 @@ function esc(s){
 $(document).ready(function(){
     dtTable = $('#dTable').DataTable({
         language:{ url:'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
-        order:[[0,'desc']],
-        columnDefs:[{ orderable:false, targets:[7,8] }],
+        // Por atender primeiro (em trânsito, a pesar, pendente, carregado); confirmados no fim
+        order:[[7,'asc']],
+        columnDefs:[{ orderable:false, targets:[8] }],
         pageLength:15,
     });
 
@@ -1136,8 +1164,8 @@ document.addEventListener('show.bs.modal', function (e) {
     if (dlg) dlg.classList.add('modal-dialog-centered');
 });
 
-/* ── Confirmação amigável (formulários com data-confirm) ──
-   Delegado ao documento: continua a funcionar depois de cada actualização da tabela. */
+/* ── Confirmação amigável (formulários com data-confirm)
+   Delegado ao documento: continua a funcionar depois de cada actualização da tabela. ── */
 (function () {
     const modalEl = document.getElementById('confirmarModal');
     const okBtn   = document.getElementById('confirmarOk');
@@ -1325,7 +1353,6 @@ async function verificarSinal() {
     }
 }
 
-/* ── Estado da leitura / validação da balança (texto seguro + ícone) ── */
 /* ── Justificação do atraso (só com sinal vermelho) ── */
 let _exigeJustificacao = false;
 
@@ -1370,6 +1397,7 @@ function escolherMotivo(motivo) {
     setBalancaStatus('', '#64748b');
 }
 
+/* ── Estado da leitura / validação da balança (texto seguro + ícone) ── */
 function setBalancaStatus(msg, cor = '#64748b', icone = 'bi-info-circle') {
     const box = document.getElementById('balanca-status');
     box.innerHTML = '';
