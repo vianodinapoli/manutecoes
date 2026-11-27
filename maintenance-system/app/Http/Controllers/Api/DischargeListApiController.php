@@ -73,6 +73,9 @@ class DischargeListApiController extends Controller
                 // atraso até à balança: 'ok' (normal) | 'warn' (laranja) | 'danger' (vermelho)
                 'atraso_minutos'      => $minAtraso,
                 'nivel_atraso'        => $minAtraso === null ? null : ($d->nivelAtraso($minAtraso) ?: 'ok'),
+                'observacoes'         => $d->observacoes,
+                'editado_por_nome'    => $d->editor?->name,
+                'editado_em'          => ($d->editado_em ? \Illuminate\Support\Carbon::parse($d->editado_em)->toIso8601String() : null),
                 'atraso_motivo'       => $d->atrasoMotivoTexto(),
             ];
         })->values();

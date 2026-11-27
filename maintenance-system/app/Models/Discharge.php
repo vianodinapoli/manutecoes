@@ -302,4 +302,8 @@ class Discharge extends Model
     {
         return $this->belongsTo(User::class, 'confirmado_por');
     }
+
+
+    public function editor() { return $this->belongsTo(User::class, 'editado_por'); }
+public function edicoes() { return $this->hasMany(DischargeEdit::class)->latest(); }
 }
