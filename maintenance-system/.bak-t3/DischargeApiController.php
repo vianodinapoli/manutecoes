@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Discharge;
 use App\Models\DischargeOperation;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class DischargeApiController extends Controller
 {
@@ -30,7 +32,19 @@ class DischargeApiController extends Controller
 
     public function store(Request $request)
     {
+        // Reenvio do tablet (o servidor já guardou mas a resposta perdeu-se):
+        // devolve o registo que já existe, sem criar outro e sem validar a guia de novo.
+        $uuid = $request->input('client_uuid');
+        if (is_string($uuid) && Str::isUuid($uuid)) {
+            $existente = Discharge::where('client_uuid', $uuid)->first();
+            if ($existente) {
+                return $this->respostaRegistada($existente, true);
+            }
+        }
+
         $request->validate([
+            'client_uuid'      => 'nullable|uuid',
+            'carregado_em'     => 'nullable|date',
             'operation_id'     => 'required|exists:discharge_operations,id',
             'data'             => 'required|date',
             'motorista'        => 'required|string|max:100',
@@ -57,37 +71,97 @@ class DischargeApiController extends Controller
 
         [$items, $qtys] = $this->quantidades($request, $operation, null);
 
-        $discharge = DB::transaction(function () use ($request, $operation, $items, $qtys) {
-            $transp = $this->resolverTransportadora($operation, $request->transportadora);
+        $uuid      = $request->input('client_uuid');
+        $carregado = $this->instanteCarregado($request);
 
-            $discharge = Discharge::create([
-                'operation_id'     => $operation->id,
-                'data'             => $request->data,
-                'motorista'        => $request->motorista,
-                'matricula'        => $request->matricula,
-                'transportadora'   => $transp,
-                'tipo_atrelado'    => $request->tipo_atrelado,
-                'numero_guia'      => $request->numero_guia,
-                'hora_saida_porto' => $request->hora_saida_porto,
-                'registado_por'    => auth()->id(),
-                'status'           => 'in_transit',
-            ] + $this->totais($items, $qtys));
+        try {
+            $discharge = DB::transaction(function () use ($request, $operation, $items, $qtys, $uuid, $carregado) {
+                $transp = $this->resolverTransportadora($operation, $request->transportadora);
 
-            $this->gravarItens($discharge, $qtys);
+                $discharge = new Discharge;
+                $discharge->fill([
+                    'operation_id'     => $operation->id,
+                    'data'             => $request->data,
+                    'motorista'        => $request->motorista,
+                    'matricula'        => $request->matricula,
+                    'transportadora'   => $transp,
+                    'tipo_atrelado'    => $request->tipo_atrelado,
+                    'numero_guia'      => $request->numero_guia,
+                    'hora_saida_porto' => $request->hora_saida_porto,
+                    'registado_por'    => auth()->id(),
+                    'status'           => 'in_transit',
+                ] + $this->totais($items, $qtys));
 
-            $discharge->signature()->create([
-                'nome'         => $request->motorista,
-                'imagem'       => $request->assinatura,
-                'assinado_por' => auth()->id(),
-            ]);
+                if ($uuid) {
+                    $discharge->client_uuid = $uuid;
+                }
 
-            return $discharge;
-        });
+                // Hora do toque no tablet (só quando o tablet a envia e é plausível)
+                if ($carregado) {
+                    $discharge->carregado_em  = $carregado;
+                    $discharge->carregado_por = auth()->id();
+                }
 
+                $discharge->save();
+
+                $this->gravarItens($discharge, $qtys);
+
+                $discharge->signature()->create([
+                    'nome'         => $request->motorista,
+                    'imagem'       => $request->assinatura,
+                    'assinado_por' => auth()->id(),
+                ]);
+
+                return $discharge;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Dois envios simultâneos do mesmo registo: o outro ganhou, devolve esse.
+            $existente = $uuid ? Discharge::where('client_uuid', $uuid)->first() : null;
+            if ($existente) {
+                return $this->respostaRegistada($existente, true);
+            }
+            throw $e;
+        }
+
+        return $this->respostaRegistada($discharge, false);
+    }
+
+    private function respostaRegistada(Discharge $discharge, bool $duplicado)
+    {
         return response()->json([
-            'id'      => $discharge->id,
-            'message' => 'Descarga registada. Aguarda confirmação na balança.',
-        ], 201);
+            'id'        => $discharge->id,
+            'message'   => 'Descarga registada. Aguarda confirmação na balança.',
+            'duplicado' => $duplicado,
+        ], $duplicado ? 200 : 201);
+    }
+
+    /**
+     * Hora em que o operador carregou em "Registar" no tablet.
+     * Ignora valores impossíveis (relógio do tablet errado): no futuro conta como agora,
+     * e com mais de 3 dias é ignorada.
+     */
+    private function instanteCarregado(Request $request): ?Carbon
+    {
+        if (! $request->filled('carregado_em')) {
+            return null;
+        }
+
+        try {
+            $t = Carbon::parse($request->input('carregado_em'));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($t->isFuture()) {
+            return now();
+        }
+
+        if ($t->lt(now()->subDays(3))) {
+            return null;
+        }
+
+        // O tablet envia em UTC; a base de dados guarda no fuso da aplicação
+        return $t->setTimezone(config('app.timezone'));
     }
 
     private function operationPayload(DischargeOperation $op): array
