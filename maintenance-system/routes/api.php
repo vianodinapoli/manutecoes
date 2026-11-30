@@ -10,7 +10,7 @@ use App\Http\Controllers\Api\StockController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Autenticação
+// Autenticaçã
 Route::post('/login', [AuthController::class, 'login']);
 
 // Rotas protegidas
