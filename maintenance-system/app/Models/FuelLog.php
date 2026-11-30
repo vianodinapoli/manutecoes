@@ -17,5 +17,7 @@ class FuelLog extends Model
         'quantity',
         'operator',
         'driver',
+        'km',
+        'notes'
     ];
 }

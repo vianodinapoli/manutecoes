@@ -267,6 +267,14 @@
                             <label class="form-label-sm">Motorista</label>
                             <input type="text" name="driver" class="form-control">
                         </div>
+                        <div class="col-md-4">
+                            <label class="form-label-sm">Km da Viatura</label>
+                            <input type="number" name="km" class="form-control" min="0" step="1" placeholder="Km actual">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label-sm">Nota</label>
+                            <input type="text" name="notes" class="form-control" maxlength="255" placeholder="Opcional">
+                        </div>
                         <div class="col-12 text-end pt-1">
                             <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm" style="border-radius:8px;">
                                 <i class="bi bi-check-circle me-1"></i> Confirmar Saída
@@ -367,7 +375,9 @@
                     data-qty="{{ $item->tipo == 'ENTRADA' ? '+'.number_format($item->quantity,0) : '-'.number_format($item->quantity,0) }}"
                     data-qty-raw="{{ $item->quantity }}"
                     data-tipo-raw="{{ $item->tipo }}"
-                    data-operador="{{ trim(($item->operator ?? '').' '.($item->driver ?? '')) }}">
+                    data-operador="{{ trim(($item->operator ?? '').' '.($item->driver ?? '')) }}"
+                    data-km="{{ $item->km ?? '' }}"
+                    data-notes="{{ $item->notes ?? '' }}">
                     <td><span class="fw-bold text-dark" style="font-size:.8rem;">{{ date('d/m/Y', strtotime($item->date)) }}</span></td>
                     <td>
                         <span class="tipo-badge {{ $item->tipo == 'ENTRADA' ? 'entrada' : 'saida' }}">
@@ -379,6 +389,12 @@
                     <td>
                         <span style="font-size:.8rem;font-weight:600;">{{ $item->ident }}</span><br>
                         <span class="text-muted" style="font-size:.7rem;">{{ $item->company }}</span>
+                        @if(isset($item->km))
+                        <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-speedometer2"></i> {{ number_format($item->km,0,',','.') }} km</span>
+                        @endif
+                        @if(!empty($item->notes))
+                        <br><span class="text-muted fst-italic" style="font-size:.7rem;"><i class="bi bi-chat-left-text"></i> {{ $item->notes }}</span>
+                        @endif
                     </td>
                     <td class="text-center" style="font-size:.78rem;">
                         @if($item->start_counter !== null)
@@ -628,6 +644,17 @@
                         <label class="form-label-sm">Empresa</label>
                         <input type="text" name="company" id="edit_company" list="empresas-list" class="form-control">
                     </div>
+
+                    <div class="row g-3 mt-1">
+                        <div class="col-5">
+                            <label class="form-label-sm">Km da Viatura</label>
+                            <input type="number" name="km" id="edit_km" class="form-control" min="0">
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label-sm">Nota</label>
+                            <input type="text" name="notes" id="edit_notes" class="form-control" maxlength="255">
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer border-0 bg-light">
                     <button type="button" class="btn btn-light btn-sm px-4" style="border-radius:8px;" data-bs-dismiss="modal">Cancelar</button>
@@ -682,6 +709,8 @@ $(document).ready(function(){
                 $('#edit_start').val(data.start_counter);
                 $('#edit_end').val(data.end_counter);
                 $('#edit_company').val(data.company);
+                $('#edit_km').val(data.km);
+                $('#edit_notes').val(data.notes);
                 new bootstrap.Modal(document.getElementById('editLogModal')).show();
             }).fail(function(){ showToast('Erro ao buscar dados.', 'error'); });
         } else {
@@ -859,6 +888,8 @@ function gerarRelatorioPDF() {
             company:    r.data('company') || '—',
             contadores: r.data('contadores'),
             qty:        r.data('qty') + 'L',
+            km:         r.data('km') || '',
+            notes:      r.data('notes') || '',
             operador:   r.data('operador') || '—'
         });
     });
@@ -890,7 +921,7 @@ function gerarRelatorioPDF() {
             '<td>' + r.date + '</td>' +
             '<td><span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;background:' + bg + ';color:' + cor + ';border:1px solid ' + bc + ';">' + r.tipo + '</span></td>' +
             '<td>' + r.tanque + '</td>' +
-            '<td>' + r.ident + '<br><span style="font-size:9px;color:#888;">' + r.company + '</span></td>' +
+            '<td>' + r.ident + '<br><span style="font-size:9px;color:#888;">' + r.company + '</span>' + (r.km ? '<br><span style="font-size:9px;color:#888;">' + r.km + ' km</span>' : '') + (r.notes ? '<br><span style="font-size:9px;color:#888;font-style:italic;">' + r.notes + '</span>' : '') + '</td>' +
             '<td style="text-align:center;font-size:9px;">' + r.contadores + '</td>' +
             '<td style="text-align:right;font-weight:bold;color:' + cor + ';">' + r.qty + '</td>' +
             '<td style="font-size:9px;">' + r.operador + '</td>' +

@@ -91,6 +91,8 @@ class FuelApiController extends Controller
             'end_counter'   => 'required|numeric|gt:start_counter',
             'company'       => 'nullable|string|max:100',
             'driver'        => 'nullable|string|max:100',
+            'km'            => 'nullable|integer|min:0',
+            'notes'         => 'nullable|string|max:255',
         ], [
             'end_counter.gt' => 'O contador final tem de ser maior que o inicial.',
         ]);
@@ -111,6 +113,8 @@ class FuelApiController extends Controller
                 'quantity'      => $quantidade,
                 'operator'      => $request->user()->name ?? 'Sistema',
                 'driver'        => ($dados['driver'] ?? null) ?: self::SEM_MOTORISTA,
+                'km'            => $dados['km'] ?? null,
+                'notes'         => ($dados['notes'] ?? null) ?: null,
             ]);
 
             $tanque->stock_atual -= $quantidade;
@@ -172,7 +176,7 @@ class FuelApiController extends Controller
                 'fuel_logs.id', DB::raw("'SAÍDA' as tipo"), 'fuel_logs.date',
                 'fuel_logs.plate as ident', 'fuel_logs.company', 'fuel_logs.quantity',
                 'fuel_logs.driver', 'fuel_logs.operator',
-                'fuel_logs.start_counter', 'fuel_logs.end_counter',
+                'fuel_logs.start_counter', 'fuel_logs.end_counter', 'fuel_logs.km', 'fuel_logs.notes',
                 'tanks.nome as tanque', 'fuel_logs.created_at'
             );
 
@@ -199,7 +203,7 @@ class FuelApiController extends Controller
                 'fuel_entries.id', DB::raw("'ENTRADA' as tipo"), 'fuel_entries.date',
                 'fuel_entries.supplier as ident', DB::raw('NULL as company'), 'fuel_entries.quantity',
                 DB::raw('NULL as driver'), DB::raw('NULL as operator'),
-                DB::raw('NULL as start_counter'), DB::raw('NULL as end_counter'),
+                DB::raw('NULL as start_counter'), DB::raw('NULL as end_counter'), DB::raw('NULL as km'), DB::raw('NULL as notes'),
                 'tanks.nome as tanque', 'fuel_entries.created_at'
             );
 

@@ -27,6 +27,7 @@ class FuelController extends Controller
                 DB::raw("'' as company"), 'fuel_entries.quantity',
                 DB::raw("'' as operator"), DB::raw("'' as driver"),
                 DB::raw("NULL as start_counter"), DB::raw("NULL as end_counter"),
+                DB::raw("NULL as km"), DB::raw("NULL as notes"),
                 'tanks.nome as tanque_nome', DB::raw("'ENTRADA' as tipo"), 'fuel_entries.created_at'
             );
 
@@ -36,6 +37,7 @@ class FuelController extends Controller
                 'fuel_logs.id', 'fuel_logs.date', 'fuel_logs.plate as ident',
                 'fuel_logs.company', 'fuel_logs.quantity', 'fuel_logs.operator', 'fuel_logs.driver',
                 'fuel_logs.start_counter', 'fuel_logs.end_counter',
+                'fuel_logs.km', 'fuel_logs.notes',
                 'tanks.nome as tanque_nome', DB::raw("'SAÍDA' as tipo"), 'fuel_logs.created_at'
             );
 
@@ -150,6 +152,7 @@ class FuelController extends Controller
         $request->validate([
             'tank_id' => 'required|exists:tanks,id', 'date' => 'required|date',
             'plate' => 'required', 'start_counter' => 'required|numeric', 'end_counter' => 'required|numeric',
+            'km' => 'nullable|integer|min:0', 'notes' => 'nullable|string|max:255',
         ]);
         $quantidade = $request->end_counter - $request->start_counter;
         FuelLog::create([
@@ -159,6 +162,8 @@ class FuelController extends Controller
             'quantity' => $quantidade,
             'operator' => $request->operator ?? auth()->user()->name ?? 'Sistema',
             'driver'   => $request->driver ?? 'Não informado',
+            'km'       => $request->km,
+            'notes'    => $request->notes ?: null,
         ]);
         $tanque = Tank::find($request->tank_id);
         if ($tanque) { $tanque->stock_atual -= $quantidade; $tanque->save(); }
@@ -265,6 +270,7 @@ class FuelController extends Controller
         $tanque = Tank::find($log->tank_id);
         if ($tanque) $tanque->stock_atual += $log->quantity;
         $quantidade = $request->end_counter - $request->start_counter;
+        $request->validate(['km' => 'nullable|integer|min:0', 'notes' => 'nullable|string|max:255']);
         $log->update(array_merge($request->all(), ['quantity' => $quantidade]));
         if ($tanque) { $tanque->stock_atual -= $quantidade; $tanque->save(); }
         return response()->json(['success' => true, 'message' => 'Atualizado com sucesso!']);
