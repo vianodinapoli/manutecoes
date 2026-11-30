@@ -119,6 +119,7 @@
         </div>
         <div class="d-flex gap-2">
             <button class="btn btn-outline-dark btn-sm fw-bold px-3" onclick="window.print()"><i class="bi bi-printer me-1"></i> Imprimir</button>
+            <button class="btn btn-outline-success btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#modalTanque"><i class="bi bi-database-add me-1"></i> Novo Tanque</button>
             <button class="btn btn-success btn-sm fw-bold px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalEntrada"><i class="bi bi-plus-lg me-1"></i> Atestar Tanque</button>
         </div>
     </div>
@@ -441,6 +442,51 @@
     </div>
 </div>
 
+{{-- MODAL: Novo Tanque --}}
+<div class="modal fade" id="modalTanque" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <div class="modal-header border-0" style="background:linear-gradient(135deg,#1a1a2e,#0d3b2e);">
+                <h6 class="modal-title fw-bold text-white"><i class="bi bi-database-add me-2"></i>Novo Tanque</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ route('fuel.tanks.store') }}" method="POST">
+                @csrf
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label-sm">Nome do Tanque <span style="color:#dc3545;">*</span></label>
+                        <input type="text" name="nome" class="form-control" placeholder="Ex: Tanque 1 — Gasóleo" maxlength="100" value="{{ old('nome') }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label-sm">Proprietário (Empresa) <span style="color:#dc3545;">*</span></label>
+                        <input type="text" name="owner" list="owners-list" class="form-control" placeholder="Selecione ou digite..." maxlength="100" value="{{ old('owner') }}" required>
+                        <datalist id="owners-list">
+                            @foreach($tanques->pluck('owner')->filter()->unique() as $o)
+                            <option value="{{ $o }}">
+                            @endforeach
+                        </datalist>
+                        <div style="font-size:.65rem;color:#6c757d;margin-top:4px;"><i class="bi bi-info-circle me-1"></i>Saídas para uma empresa diferente do proprietário contam como dívida.</div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label-sm">Capacidade (L) <span style="color:#dc3545;">*</span></label>
+                            <input type="number" name="capacidade" id="novo_tanque_cap" class="form-control" placeholder="Ex: 20000" min="1" step="any" value="{{ old('capacidade') }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label-sm">Stock Actual (L)</label>
+                            <input type="number" name="stock_atual" id="novo_tanque_stock" class="form-control" placeholder="0" min="0" step="any" value="{{ old('stock_atual') }}">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-light btn-sm px-4" style="border-radius:8px;" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success fw-bold px-4" style="border-radius:8px;"><i class="bi bi-check-circle me-1"></i> Guardar Tanque</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {{-- MODAL: Registar Devolução --}}
 <div class="modal fade" id="modalAcerto" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered" style="max-width:440px;">
@@ -659,6 +705,16 @@ $(document).ready(function(){
         $('#confirmOkBtn').prop('disabled', false).html('<i class="bi bi-trash3"></i> Eliminar');
         $('#confirmOverlay').addClass('open');
     });
+
+    // Validação do novo tanque: stock inicial não pode passar da capacidade
+    $('#modalTanque form').on('submit', function(e){
+        var cap   = parseFloat($('#novo_tanque_cap').val()) || 0;
+        var stock = parseFloat($('#novo_tanque_stock').val()) || 0;
+        if (stock > cap) {
+            e.preventDefault();
+            showToast('O stock inicial não pode ser maior que a capacidade.', 'error');
+        }
+    });
 });
 
 $('#confirmOkBtn').on('click', function(){
@@ -699,6 +755,19 @@ function showToast(msg, type){
     t.className = 'fuel-toast ' + type + ' show';
     setTimeout(function(){ t.classList.remove('show'); }, 4000);
 }
+
+// Mensagens vindas do servidor (ex.: após criar um tanque)
+@if(session('success'))
+document.addEventListener('DOMContentLoaded', function(){ showToast({!! json_encode(session('success')) !!}, 'success'); });
+@endif
+@if($errors->any())
+document.addEventListener('DOMContentLoaded', function(){
+    showToast({!! json_encode($errors->first()) !!}, 'error');
+    @if($errors->has('nome') || $errors->has('owner') || $errors->has('capacidade') || $errors->has('stock_atual'))
+    new bootstrap.Modal(document.getElementById('modalTanque')).show();
+    @endif
+});
+@endif
 
 var _acertoDivida = 0;
 function abrirModalAcerto(empresa, divida, tanques){

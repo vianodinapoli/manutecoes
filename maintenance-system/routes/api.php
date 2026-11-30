@@ -1,15 +1,14 @@
 <?php
 
-use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartaNovaApiController;
 use App\Http\Controllers\Api\DischargeApiController;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\StockController;
+use App\Http\Controllers\Api\FuelApiController;
 use App\Http\Controllers\Api\MachineController;
 use App\Http\Controllers\Api\RequisitionController;
+use App\Http\Controllers\Api\StockController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 // Autenticação
 Route::post('/login', [AuthController::class, 'login']);
@@ -30,12 +29,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Requisições
     Route::get('/requisitions', [RequisitionController::class, 'index']);
     Route::get('/requisitions/{id}', [RequisitionController::class, 'show']);
-});
 
-Route::post('/login', [AuthApiController::class, 'login']);
-
-Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/logout', [AuthApiController::class, 'logout']);
+    // Operações e descargas
     Route::get('/operations', [DischargeApiController::class, 'operations']);
     Route::get('/operations/{operation}', [DischargeApiController::class, 'operation']);
     Route::post('/discharges', [DischargeApiController::class, 'store']);
@@ -48,12 +43,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/operations/{operation}/carta-nova/verificar', [CartaNovaApiController::class, 'verificar']);
     Route::delete('/operations/{operation}/carta-nova/{cartaNova}', [CartaNovaApiController::class, 'destroy']);
     Route::get('/operations/{operation}/carta-nova/pesquisar', [CartaNovaApiController::class, 'pesquisar']);
+
+    Route::get('/discharges/{discharge}', [\App\Http\Controllers\Api\DischargeShowApiController::class, 'show']);
+    Route::match(['post', 'patch'], '/discharges/{discharge}/editar', [\App\Http\Controllers\DischargeEditController::class, 'update']);
+    Route::get('/operations/{operation}/discharges', [\App\Http\Controllers\DischargeListApiController::class, 'index']);
+
+    Route::get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index']);
+    Route::get('/operations/{operation}/reports/confirmed', [\App\Http\Controllers\OperationReportController::class, 'confirmed']);
+
+    // Combustível
+    Route::prefix('fuel')->group(function () {
+        Route::get('/',         [FuelApiController::class, 'index']);
+        Route::post('/tanks',   [FuelApiController::class, 'storeTank']);
+        Route::post('/saidas',  [FuelApiController::class, 'storeSaida']);
+        Route::post('/entradas',[FuelApiController::class, 'storeEntrada']);
     });
-
-Route::middleware('auth:sanctum')->get('/discharges/{discharge}', [\App\Http\Controllers\Api\DischargeShowApiController::class, 'show']);
-Route::middleware('auth:sanctum')->match(['post', 'patch'], '/discharges/{discharge}/editar', [\App\Http\Controllers\DischargeEditController::class, 'update']);
-Route::middleware('auth:sanctum')->get('/operations/{operation}/discharges', [\App\Http\Controllers\Api\DischargeListApiController::class, 'index']);
-
-Route::middleware('auth:sanctum')->get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index']);
-
-Route::middleware('auth:sanctum')->get('/operations/{operation}/reports/confirmed', [\App\Http\Controllers\OperationReportController::class, 'confirmed']);
+});

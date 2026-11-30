@@ -9,6 +9,7 @@ use App\Http\Controllers\MaterialPurchaseController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\FuelController;
+use App\Http\Controllers\Api\FuelApiController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\RequisitionController;
 use App\Http\Controllers\DischargeController;
@@ -23,7 +24,7 @@ use App\Http\Controllers\SaidaPesagemController;
 use App\Http\Controllers\DashboardDescargasController;
 use App\Http\Controllers\DashboardSaidasController;
 use App\Http\Controllers\ContentorController;
-        use App\Http\Controllers\Api\CartaNovaApiController;
+use App\Http\Controllers\Api\CartaNovaApiController;
 
 
 
@@ -127,6 +128,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/fuel-entry/{id}',          [FuelController::class, 'destroyEntry'])    ->name('fuel.entry.destroy');
         Route::get('/fuel-log/{id}/json',          [FuelController::class, 'getLogJson'])      ->name('fuel.log.json');
         Route::get('/fuel-entry/{id}/json',        [FuelController::class, 'getEntryJson'])    ->name('fuel.entry.json');
+        Route::post('/fuel/tanks', [FuelController::class, 'storeTank'])->name('fuel.tanks.store');
+
+        Route::get('/fuel',            [FuelApiController::class, 'index']);
+        Route::post('/fuel/tanks',     [FuelApiController::class, 'storeTank']);
+        Route::post('/fuel/saidas',    [FuelApiController::class, 'storeSaida']);
+        Route::post('/fuel/entradas',  [FuelApiController::class, 'storeEntrada']);
     });
 
     // ── Caixa e Bancos ──────────────────────────────────────

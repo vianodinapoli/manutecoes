@@ -83,23 +83,17 @@ class FuelController extends Controller
             ['label' => 'Entradas (Atesto)', 'data' => $dataEntradas, 'backgroundColor' => '#62c48e', 'stack' => 'combustivel', 'borderRadius' => 4],
         ];
 
-        // // ── Saldos por empresa (global, sem filtro de data) ──
-        // $saidasPorEmpresa = DB::table('fuel_logs')
-        //     ->select('company', DB::raw('SUM(quantity) as total'), DB::raw('COUNT(*) as movimentos'))
-        //     ->whereNotNull('company')->where('company', '!=', '')->where('company', '!=', 'N/A')
-        //     ->groupBy('company')->orderByDesc('total')->get();
-
         // ── Saldos por empresa (global, sem filtro de data) ──
-$saidasPorEmpresa = DB::table('fuel_logs')
-    ->join('tanks', 'fuel_logs.tank_id', '=', 'tanks.id')
-    ->select('fuel_logs.company', DB::raw('SUM(fuel_logs.quantity) as total'), DB::raw('COUNT(*) as movimentos'))
-    ->whereNotNull('fuel_logs.company')
-    ->where('fuel_logs.company', '!=', '')
-    ->where('fuel_logs.company', '!=', 'N/A')
-    ->whereRaw('LOWER(TRIM(fuel_logs.company)) != LOWER(TRIM(tanks.owner))') // ← só dívida cruzada
-    ->groupBy('fuel_logs.company')
-    ->orderByDesc('total')
-    ->get();
+        $saidasPorEmpresa = DB::table('fuel_logs')
+            ->join('tanks', 'fuel_logs.tank_id', '=', 'tanks.id')
+            ->select('fuel_logs.company', DB::raw('SUM(fuel_logs.quantity) as total'), DB::raw('COUNT(*) as movimentos'))
+            ->whereNotNull('fuel_logs.company')
+            ->where('fuel_logs.company', '!=', '')
+            ->where('fuel_logs.company', '!=', 'N/A')
+            ->whereRaw('LOWER(TRIM(fuel_logs.company)) != LOWER(TRIM(tanks.owner))') // só dívida cruzada
+            ->groupBy('fuel_logs.company')
+            ->orderByDesc('total')
+            ->get();
 
         $acertosPorEmpresa = DB::table('fuel_settlements')
             ->select('company', DB::raw('SUM(quantity) as total_acertado'))
@@ -125,6 +119,29 @@ $saidasPorEmpresa = DB::table('fuel_logs')
             'totalConsumidoFiltro', 'totalEntradaFiltro', 'contagemRegistos',
             'capacidadeTotal', 'restante', 'percentagem', 'saldosEmpresas'
         ));
+    }
+
+    // ── Criar Novo Tanque ──
+    public function storeTank(Request $request)
+    {
+        $data = $request->validate([
+            'nome'        => 'required|string|max:100|unique:tanks,nome',
+            'owner'       => 'required|string|max:100',
+            'capacidade'  => 'required|numeric|min:1',
+            'stock_atual' => 'nullable|numeric|min:0|lte:capacidade',
+        ], [
+            'nome.unique'      => 'Já existe um tanque com esse nome.',
+            'stock_atual.lte'  => 'O stock actual não pode ser maior que a capacidade.',
+        ]);
+
+        Tank::create([
+            'nome'        => trim($data['nome']),
+            'owner'       => trim($data['owner']),
+            'capacidade'  => $data['capacidade'],
+            'stock_atual' => $data['stock_atual'] ?? 0,
+        ]);
+
+        return redirect()->route('fuel.index')->with('success', 'Tanque "' . trim($data['nome']) . '" criado com sucesso.');
     }
 
     // ── Registar Saída ──
