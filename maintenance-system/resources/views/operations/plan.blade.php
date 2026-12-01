@@ -19,6 +19,7 @@
     #planTable td{font-size:.8rem;padding:8px 10px;vertical-align:middle}
     #planTable tfoot td{font-weight:800;border-top:2px solid #e9ecef}
 </style>
+<x-modais-rolar />
 
 <div class="container-fluid py-3 px-3 px-md-4">
 

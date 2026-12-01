@@ -43,6 +43,7 @@
         .page-sub{font-size:.68rem}
     }
 </style>
+<x-modais-rolar />
 
 <div class="container-fluid py-3 px-2 px-md-4" style="max-width:100%;">
 

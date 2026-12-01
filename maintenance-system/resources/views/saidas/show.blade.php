@@ -39,6 +39,7 @@
     .res-verif.aviso{background:#fff8e1;border:1px solid #ffe08a;color:#7a5b00}
     .dica{font-size:.68rem;color:#94a3b8}
 </style>
+<x-modais-rolar />
 
 <div class="container-fluid py-3 px-4">
 

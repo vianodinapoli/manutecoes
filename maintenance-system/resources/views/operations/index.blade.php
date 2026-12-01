@@ -53,13 +53,7 @@
     #confirmarTitulo{font-size:1rem;font-weight:700;color:#1e293b}
     #confirmarTexto{color:#64748b;font-size:.82rem;margin-bottom:0}
 
-    /* ── Modais visíveis em qualquer ecrã, sem zoom ──────── */
-    .modal .modal-dialog{margin:.5rem auto;max-width:min(var(--bs-modal-width,500px),calc(100vw - 1rem))}
-    .modal .modal-content{max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);
-                          display:flex;flex-direction:column;overflow:hidden}
-    .modal .modal-content>form{display:flex;flex-direction:column;min-height:0;max-height:inherit;overflow:hidden}
-    .modal .modal-header,.modal .modal-footer{flex-shrink:0}
-    .modal .modal-body{overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+    /* ── Modais sem zoom ao tocar (o deslizar está em x-modais-rolar) ──────── */
     @media (max-width:767.98px){
         /* 16px evita o zoom automático do iPhone/iPad ao tocar num campo */
         .modal input,.modal select,.modal textarea{font-size:16px !important}
@@ -70,6 +64,7 @@
         .modal .btn,.modal .form-control,.modal .form-select{min-height:42px}
     }
 </style>
+<x-modais-rolar />
 
 <div class="container-fluid py-3 px-3 px-md-4">
 

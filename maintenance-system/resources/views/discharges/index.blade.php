@@ -237,13 +237,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
 #confirmarTitulo{font-size:.9rem;font-weight:500;color:#1e293b}
 #confirmarTexto{color:#64748b;font-size:.74rem;margin-bottom:0}
 
-/* ── Modais visíveis em qualquer ecrã, sem zoom ──────── */
-.modal .modal-dialog{margin:.5rem auto;max-width:min(var(--bs-modal-width,500px),calc(100vw - 1rem))}
-.modal .modal-content{max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);
-                      display:flex;flex-direction:column;overflow:hidden}
-.modal .modal-content>form{display:flex;flex-direction:column;min-height:0;max-height:inherit;overflow:hidden}
-.modal .modal-header,.modal .modal-footer{flex-shrink:0}
-.modal .modal-body{overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch}
+/* ── Modais sem zoom ao tocar (o deslizar está em x-modais-rolar) ──────── */
 @media (max-width:767.98px){
     .modal input,.modal select,.modal textarea,.fi select,.fi input{font-size:16px !important}
     .modal .modal-footer{flex-wrap:wrap}
@@ -257,6 +251,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
     .btn-balanca{min-height:34px}
 }
 </style>
+<x-modais-rolar />
 
 <div class="container-fluid py-3 px-3 px-md-4 op-page">
     {{-- CABEÇALHO --}}

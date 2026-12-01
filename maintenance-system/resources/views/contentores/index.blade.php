@@ -31,6 +31,7 @@
         .ct-in { font-size:.85rem; border-radius:8px; border-color:#e2e8f0; }
         .ct-in:focus { border-color:#1e293b; box-shadow:0 0 0 3px rgba(30,41,59,.08); }
     </style>
+<x-modais-rolar />
 
 <div class="container-fluid py-4 px-4">
 
