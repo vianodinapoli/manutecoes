@@ -46,10 +46,11 @@ class FuelEquipamentoController extends Controller
             'tipo'         => ['required', Rule::in(array_keys(FuelEquipamento::TIPOS))],
             'empresa'      => 'nullable|string|max:100',
             'proprietario' => 'nullable|string|max:100',
+            'leitura_inicial' => 'nullable|numeric|min:0|max:99999999',
         ], ['tipo.required' => 'Escolha o tipo.']);
 
         $limpo = fn ($c) => trim($dados[$c] ?? '') ?: null;
-        $equipamento->update(['tipo' => $dados['tipo'], 'empresa' => $limpo('empresa'), 'proprietario' => $limpo('proprietario'), 'alterado_por' => $request->user()->name]);
+        $equipamento->update(['tipo' => $dados['tipo'], 'empresa' => $limpo('empresa'), 'proprietario' => $limpo('proprietario'), 'leitura_inicial' => $dados['leitura_inicial'] ?? null, 'alterado_por' => $request->user()->name]);
 
         return back()->with('success', implode(' · ', array_filter([$equipamento->matricula, FuelEquipamento::TIPOS[$equipamento->tipo], $equipamento->empresa, $equipamento->proprietario])) . '.');
     }
@@ -59,13 +60,13 @@ class FuelEquipamentoController extends Controller
     {
         $x = XlsxHelper::nova();
         $s = XlsxHelper::folha($x, 'Frota', true);
-        $cab = ['Matrícula', 'Tipo', 'Empresa', 'Proprietário'];
+        $cab = ['Matrícula', 'Tipo', 'Empresa', 'Proprietário', 'Leitura inicial'];
         XlsxHelper::cabecalho($s, 1, $cab);
         $l = 2;
         foreach (FuelEquipamento::orderBy('empresa')->orderBy('matricula')->get() as $e) {
-            XlsxHelper::escrever($s, $l++, [$e->matricula, FuelEquipamento::TIPOS[$e->tipo] ?? '', $e->empresa, $e->proprietario]);
+            XlsxHelper::escrever($s, $l++, [$e->matricula, FuelEquipamento::TIPOS[$e->tipo] ?? '', $e->empresa, $e->proprietario, $e->leitura_inicial]);
         }
-        XlsxHelper::larguras($s, [20, 14, 28, 32]);
+        XlsxHelper::larguras($s, [20, 14, 28, 32, 18]);
 
         return XlsxHelper::descarregar($x, 'Frota_' . now(XlsxHelper::TZ)->format('Ymd') . '.xlsx');
     }

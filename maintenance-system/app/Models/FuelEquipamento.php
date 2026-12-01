@@ -16,7 +16,9 @@ class FuelEquipamento extends Model
 
     protected $table = 'fuel_equipamentos';
 
-    protected $fillable = ['chave', 'matricula', 'tipo', 'empresa', 'proprietario', 'alterado_por'];
+    protected $fillable = ['chave', 'matricula', 'tipo', 'empresa', 'proprietario', 'leitura_inicial', 'alterado_por'];
+
+    protected $casts = ['leitura_inicial' => 'float'];
 
     /** "AAB 006 TT", "aab-006-tt" e "AAB006TT" são o mesmo equipamento. */
     public static function chave(?string $matricula): string
@@ -80,9 +82,10 @@ class FuelEquipamento extends Model
         // De cada coisa, o valor do abastecimento mais recente que a tenha (na leitura, não a maior: pode ser um engano)
         $ultimos = [];
         foreach (FuelLog::whereNotNull('plate_key')->orderBy('date')->orderBy('id')->toBase()
-            ->get(['plate_key', 'km', 'horimetro', 'driver', 'company']) as $l) {
+            ->get(['plate_key', 'km', 'horimetro', 'driver', 'company', 'destino']) as $l) {
             $u = &$ultimos[$l->plate_key];
             $u['km']        = $l->km ?? $u['km'] ?? null;
+            $u['destino']   = $l->destino ?? $u['destino'] ?? null;
             $u['horimetro'] = $l->horimetro ?? $u['horimetro'] ?? null;
             if (! in_array(trim((string) $l->driver), FuelLog::SEM_MOTORISTA, true)) {
                 $u['motorista'] = trim($l->driver);
@@ -103,8 +106,9 @@ class FuelEquipamento extends Model
                 // Quem levou o combustível da última vez; se ainda não abasteceu, a empresa dona
                 'empresa'   => $u['empresa'] ?? $e->empresa,
                 'motorista' => $u['motorista'] ?? null,
-                'km'        => isset($u['km']) ? (float) $u['km'] : null,
-                'horimetro' => isset($u['horimetro']) ? (float) $u['horimetro'] : null,
+                'destino'   => $u['destino'] ?? null,
+                'km'        => isset($u['km']) ? (float) $u['km'] : ($e->emHoras() ? null : $e->leitura_inicial),
+                'horimetro' => isset($u['horimetro']) ? (float) $u['horimetro'] : ($e->emHoras() ? $e->leitura_inicial : null),
             ];
         });
     }

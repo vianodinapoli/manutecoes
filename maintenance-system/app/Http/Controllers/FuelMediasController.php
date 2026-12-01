@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\FolhaMediasXlsx;
 use App\Exports\MediasCombustivelXlsx;
 use App\Models\FuelEquipamento;
 use App\Services\MediasCombustivel;
@@ -33,6 +34,19 @@ class FuelMediasController extends Controller
         $f = MediasCombustivel::filtros($request->query());
 
         return MediasCombustivelXlsx::gerar($this->medias->grupo($grupo, $f), self::TITULOS[$grupo], $f);
+    }
+
+    /** Folha do dia, por empresa: ver, imprimir ou Excel. */
+    public function folha(Request $request, string $grupo)
+    {
+        $v = validator($request->query(), ['data' => 'nullable|date_format:Y-m-d', 'empresa' => 'nullable|string|max:100'])->valid();
+        $data    = $v['data'] ?? now('Africa/Maputo')->toDateString();
+        $empresa = trim($v['empresa'] ?? '');
+        $m       = $this->medias->folha($grupo, $data, $empresa);
+
+        return $request->boolean('excel')
+            ? FolhaMediasXlsx::gerar($m, self::TITULOS[$grupo], $data)
+            : view('fuel.folha', $m + ['grupo' => $grupo, 'titulo' => self::TITULOS[$grupo], 'data' => $data, 'empresa' => $empresa]);
     }
 
     /** A página pergunta de poucos em poucos segundos se houve algum abastecimento. */

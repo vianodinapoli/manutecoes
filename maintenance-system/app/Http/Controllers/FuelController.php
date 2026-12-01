@@ -53,6 +53,7 @@ class FuelController extends Controller
             'contagemRegistos'     => (int) $totais->sum('n'),
             'saldosEmpresas'       => $saldos,
             'equipamentos'         => FuelEquipamento::paraFormularios(),
+            'destinos'             => FuelLog::destinos(),
             'pedidosPendentes'     => FuelRequest::pendentes()->count(),
             'tanquesFiltro'        => Tank::withTrashed()->orderBy('nome')->get(['id', 'nome', 'deleted_at']),
             'apagarTanque'         => $this->dadosParaApagar($tanques, $dividas),
@@ -115,7 +116,7 @@ class FuelController extends Controller
                 DB::raw("'' as company"), 'fuel_entries.quantity',
                 DB::raw("'' as operator"), DB::raw("'' as driver"),
                 DB::raw('NULL as start_counter'), DB::raw('NULL as end_counter'),
-                DB::raw('NULL as km'), DB::raw('NULL as horimetro'), DB::raw('NULL as notes'),
+                DB::raw('NULL as km'), DB::raw('NULL as horimetro'), DB::raw('NULL as destino'), DB::raw('NULL as notes'),
                 'tanks.nome as tanque_nome', DB::raw("'ENTRADA' as tipo"), 'fuel_entries.created_at'
             );
 
@@ -125,7 +126,7 @@ class FuelController extends Controller
                 'fuel_logs.id', 'fuel_logs.date', 'fuel_logs.plate as ident',
                 'fuel_logs.company', 'fuel_logs.quantity', 'fuel_logs.operator', 'fuel_logs.driver',
                 'fuel_logs.start_counter', 'fuel_logs.end_counter',
-                'fuel_logs.km', 'fuel_logs.horimetro', 'fuel_logs.notes',
+                'fuel_logs.km', 'fuel_logs.horimetro', 'fuel_logs.destino', 'fuel_logs.notes',
                 'tanks.nome as tanque_nome', DB::raw("'SAÍDA' as tipo"), 'fuel_logs.created_at'
             );
 
@@ -144,7 +145,7 @@ class FuelController extends Controller
 
         if ($f['q'] !== '') {
             $q->where(function ($w) use ($f) {
-                foreach (['ident', 'company', 'driver', 'operator', 'tanque_nome', 'notes'] as $coluna) {
+                foreach (['ident', 'company', 'driver', 'operator', 'tanque_nome', 'destino', 'notes'] as $coluna) {
                     $w->orWhere($coluna, 'LIKE', "%{$f['q']}%");
                 }
             });
@@ -204,6 +205,7 @@ class FuelController extends Controller
             'company'       => 'nullable|string|max:100',
             'operator'      => 'nullable|string|max:100',
             'driver'        => 'nullable|string|max:100',
+            'destino'       => 'nullable|string|max:100',
             'notes'         => 'nullable|string|max:255',
         ], self::MENSAGENS);
         [$leitura, $tipo] = MediasCombustivel::leitura($request);
@@ -223,6 +225,7 @@ class FuelController extends Controller
                 'quantity'      => $quantidade,
                 'operator'      => ($dados['operator'] ?? null) ?: (auth()->user()->name ?? 'Sistema'),
                 'driver'        => ($dados['driver'] ?? null) ?: 'Não informado',
+                'destino'       => trim($dados['destino'] ?? '') ?: null,
                 'notes'         => ($dados['notes'] ?? null) ?: null,
             ] + $leitura);
 
@@ -363,6 +366,7 @@ class FuelController extends Controller
             'company'       => 'nullable|string|max:100',
             'km'            => 'nullable|integer|min:0|max:99999999',
             'horimetro'     => 'nullable|numeric|min:0|max:99999999',
+            'destino'       => 'nullable|string|max:100',
             'notes'         => 'nullable|string|max:255',
         ], self::MENSAGENS);
 

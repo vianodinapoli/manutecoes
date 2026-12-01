@@ -52,10 +52,10 @@ class FuelMediasTest extends TestCase
     public function test_abastecer_actualiza_logo_a_media(): void
     {
         $this->abastecer(['litros' => 200])->assertSessionHas('success', fn ($m) => str_contains($m, 'ainda sem média'));
-        $this->abastecer(['litros' => 160, 'leitura' => 10400])->assertSessionHas('success', fn ($m) => str_contains($m, '40 L/100 km'));
+        $this->abastecer(['litros' => 160, 'leitura' => 10400])->assertSessionHas('success', fn ($m) => str_contains($m, '40,00 L/100 km'));
         // a mesma viatura escrita de outra forma, no tablet
         $this->postJson('/api/fuel/saidas', $this->dados(['plate' => 'abc 1', 'litros' => 190, 'leitura' => 10900]))->assertCreated()
-            ->assertJsonPath('message', 'Abastecimento registado: 190L. Média de ABC-1: 38,9 L/100 km (este abastecimento: 38 L/100 km).');
+            ->assertJsonPath('message', 'Abastecimento registado: 190L. Média de ABC-1: 38,89 L/100 km (este abastecimento: 38,00 L/100 km).');
 
         $l = $this->grupo()['linhas']->sole();
         $this->assertSame([350.0, 900.0, 38.89, 3], [$l['litros'], $l['feito'], $l['media'], $l['abastecimentos']]);
@@ -77,7 +77,7 @@ class FuelMediasTest extends TestCase
             return $this->postJson("/api/fuel/pedidos/$p/atender", ['tank_id' => $this->tank->id, 'start_counter' => 0, 'end_counter' => $litros, 'company' => 'FEM'])->assertOk();
         };
         $pedir(100.5, 50);
-        $this->assertStringContainsString('Média de GER-02: 5 L/h', $pedir(120.5, 100)->json('message'));
+        $this->assertStringContainsString('Média de GER-02: 5,00 L/h', $pedir(120.5, 100)->json('message'));
 
         $l = $this->grupo('maquinas')['linhas']->sole();
         $this->assertSame(['maquina', 'FEM', 5.0], [$l['equipamento']->tipo, $l['equipamento']->empresa, $l['media']]);
@@ -188,5 +188,53 @@ class FuelMediasTest extends TestCase
             $this->post('/combustivel', $x);
             $this->assertSame($tipo, FuelEquipamento::where('chave', FuelEquipamento::chave($placa))->sole()->tipo);
         }
+    }
+
+    /** A folha da Bymoze de 30/07/2026, feita à mão pela equipa. */
+    public function test_folha_do_dia_da_bymoze(): void
+    {
+        $folha = [['AOM 280 MC', 'TETE', 39157, 40350, 430, 'Hermínio', 36.04], ['AOM 464 MC', 'TETE/MANICA', 42737, 44061, 460, 'Paulo', 34.74],
+            ['AKH 678 MP', 'TETE/FAW', 145598, 146831, 385, 'Pedro', 31.22], ['AKH 829 MP', 'TETE', 149439, 150640, 419, 'Ibraimo', 34.89],
+            ['AAA 835 ZB', 'TETE', 366685, 367894, 418, 'Omar', 34.57], ['AAA 845 ZB', 'TETE', 4997, 6203, 415, 'Esmael', 34.41],
+            ['AAA 846 ZB', 'TETE', 246853, 248053, 392, 'Nelson', 32.67], ['AGP 184 MP', 'Tete', 476873, 478071, 440, 'José', 36.73]];
+        foreach ($folha as [$m, $d, $ant, $act, $l, $mot]) {
+            FuelEquipamento::create(['chave' => FuelEquipamento::chave($m), 'matricula' => $m, 'tipo' => 'camiao', 'empresa' => 'BYMOZE', 'leitura_inicial' => $ant]);
+            $this->abastecer(['date' => '2026-07-30', 'plate' => $m, 'litros' => $l, 'leitura' => $act, 'driver' => $mot, 'destino' => $d, 'company' => 'BYMOZE']);
+        }
+        $this->abastecer(['date' => '2026-07-31', 'plate' => 'AOM 280 MC', 'litros' => 100, 'leitura' => 40650]); // outro dia: não entra
+
+        $e = app(MediasCombustivel::class)->folha('camioes', '2026-07-30', 'Bymoze')['empresas']->sole();
+        $esperado = collect($folha)->keyBy(0);
+        foreach ($e['linhas'] as $l) {
+            [$m, $d, $ant, $act, $lt, $mot, $media] = $esperado[$l['equipamento']->matricula];
+            $this->assertEquals([$d, $ant, $act, $act - $ant, $lt, $media, $mot, null], [$l['destino'], $l['anterior'], $l['actual'], $l['feito'], $l['litros'], $l['media'], $l['motorista'], $l['nota']]);
+        }
+        $this->assertEquals([8, 9764, 3359, 34.4], [$e['linhas']->count(), $e['feito'], $e['litros'], $e['media']]);
+
+        $g = $this->grupo('camioes', ['ate' => '2026-07-30']);
+        $tete = $g['porDestino']->first(fn ($x) => strtoupper($x['nome']) === 'TETE'); // TETE e Tete são o mesmo
+        $this->assertSame([6, 6], [$tete['vezes'], $tete['equipamentos']]);
+        $this->assertSame(36.73, $g['porMotorista']->firstWhere('nome', 'José')['media']);
+
+        $this->get('/combustivel/medias/camioes/folha?data=2026-07-30')->assertOk()->assertSee('BYMOZE')->assertSee('TETE/MANICA')->assertSee('34,40');
+        $this->get('/combustivel/medias/camioes/folha?data=2026-07-30&excel=1')->assertOk();
+        $this->get('/combustivel/medias/camioes/folha?data=xpto')->assertOk();
+        $this->get('/combustivel/medias/camioes')->assertOk()->assertSee('Por destino')->assertSee('Hermínio');
+        $this->get('/combustivel/medias/camioes/excel')->assertOk();
+        $this->getJson('/api/fuel')->assertOk()->assertJsonCount(3, 'destinos');
+        $this->get('/combustivel')->assertOk();
+        $this->get('/combustivel/exportar/excel')->assertOk();
+    }
+
+    public function test_folha_explica_as_linhas_sem_media_e_leitura_inicial_absurda(): void
+    {
+        $this->abastecer(['plate' => 'A-1']);
+        $this->abastecer(['plate' => 'B-1', 'leitura_tipo' => 'nenhuma', 'leitura' => null, 'sem_leitura' => 'Avariado']);
+        FuelEquipamento::create(['chave' => 'C1', 'matricula' => 'C-1', 'tipo' => 'camiao', 'empresa' => 'Outra', 'leitura_inicial' => 500]);
+        $this->abastecer(['plate' => 'C-1', 'leitura' => 90000]);
+        $notas = app(MediasCombustivel::class)->folha('camioes', '2026-12-01')['empresas']->flatMap(fn ($e) => $e['linhas'])->mapWithKeys(fn ($l) => [$l['equipamento']->matricula => $l['nota']]);
+        $this->assertSame('Sem leitura anterior para comparar', $notas['A-1']);
+        $this->assertSame('Sem leitura: Avariado', $notas['B-1']);
+        $this->assertSame('Leitura: salto demasiado grande', $notas['C-1']);
     }
 }

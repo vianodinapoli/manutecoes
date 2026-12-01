@@ -1,6 +1,6 @@
 @php
     $tipos = \App\Models\FuelEquipamento::TIPOS;
-    $rotulos = ['tipo' => 'Tipo', 'empresa' => 'Empresa', 'proprietario' => 'Proprietário'];
+    $rotulos = ['tipo' => 'Tipo', 'empresa' => 'Empresa', 'proprietario' => 'Proprietário', 'leitura_inicial' => 'Leitura inicial'];
     $ver = fn ($campo, $v) => $v === null || $v === '' ? '—' : ($campo === 'tipo' ? ($tipos[$v] ?? $v) : $v);
 @endphp
 
@@ -51,7 +51,7 @@
 
         @if($previsao['novos'])
         <div class="md-lbl">Novos</div>
-        <div class="md-rolar mb-2"><table class="table table-sm md-tab mb-0"><thead><tr><th>Matrícula</th><th>Tipo</th><th>Empresa</th><th>Proprietário</th></tr></thead><tbody>
+        <div class="md-rolar mb-2"><table class="table table-sm md-tab mb-0"><thead><tr><th>Matrícula</th><th>Tipo</th><th>Empresa</th><th>Proprietário</th><th>Leitura inicial</th></tr></thead><tbody>
             @foreach($previsao['novos'] as $x)<tr><td class="fw-bold text-nowrap">{{ $x['matricula'] }}</td>@foreach(array_keys($rotulos) as $c)<td>{{ $ver($c, $x['dados'][$c] ?? null) }}</td>@endforeach</tr>@endforeach
         </tbody></table></div>
         @endif
@@ -75,7 +75,7 @@
                 <select id="l_tipo" name="tipo" class="form-select form-select-sm">@foreach($tipos as $k => $r)<option value="{{ $k }}">{{ $r }}</option>@endforeach<option value="">Fica por classificar</option></select></div>
             <div class="col-12 col-md-2"><button class="btn btn-primary btn-sm w-100">Ver o que muda</button></div>
         </form>
-        <div class="text-muted mt-2" style="font-size:.76rem;">Colunas: <b>Matrícula</b> (obrigatória), <b>Tipo</b>, <b>Empresa</b> e <b>Proprietário</b>, por qualquer ordem. A empresa é a que junta os camiões nas médias. Uma célula vazia não apaga o que já existe. Nada é gravado antes de confirmar.</div>
+        <div class="text-muted mt-2" style="font-size:.76rem;">Colunas: <b>Matrícula</b> (obrigatória), <b>Tipo</b>, <b>Empresa</b>, <b>Proprietário</b> e <b>Leitura inicial</b> (o km anterior ao primeiro abastecimento, para haver média logo no primeiro), por qualquer ordem. A empresa é a que junta os camiões nas médias. Uma célula vazia não apaga o que já existe. Nada é gravado antes de confirmar.</div>
     </div>
     @endif
 
@@ -90,17 +90,17 @@
 
     <div class="md-card">
         <div class="table-responsive"><table class="table md-tab mb-0">
-            <thead><tr><th>Matrícula / ID</th><th>Tipo</th><th>Empresa</th><th>Proprietário</th><th>Último motorista</th><th></th></tr></thead>
+            <thead><tr><th>Matrícula / ID</th><th>Tipo</th><th>Empresa</th><th>Proprietário</th><th>Último motorista</th><th class="text-end">Leitura inicial</th><th></th></tr></thead>
             <tbody>
             @forelse($equipamentos as $e)
             <tr>
                 <td class="fw-bold text-nowrap">{{ $e->matricula }}</td>
                 <td>@if($e->tipo){{ $tipos[$e->tipo] }}@else<span class="badge bg-warning text-dark">Por classificar</span>@endif</td>
-                <td>{{ $e->empresa ?? '—' }}</td><td>{{ $e->proprietario ?? '—' }}</td><td>{{ $e->motorista ?? '—' }}</td>
-                <td class="text-end"><button type="button" class="btn btn-sm btn-light" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="{{ $e->tipo }}" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" aria-label="Editar {{ $e->matricula }}"><i class="bi bi-pencil"></i></button></td>
+                <td>{{ $e->empresa ?? '—' }}</td><td>{{ $e->proprietario ?? '—' }}</td><td>{{ $e->motorista ?? '—' }}</td><td class="text-end">{{ \App\Services\MediasCombustivel::num($e->leitura_inicial) }}</td>
+                <td class="text-end"><button type="button" class="btn btn-sm btn-light" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="{{ $e->tipo }}" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}" aria-label="Editar {{ $e->matricula }}"><i class="bi bi-pencil"></i></button></td>
             </tr>
             @empty
-            <tr><td colspan="6" class="text-center text-muted py-4">Sem equipamentos para mostrar.</td></tr>
+            <tr><td colspan="7" class="text-center text-muted py-4">Sem equipamentos para mostrar.</td></tr>
             @endforelse
             </tbody>
         </table></div>

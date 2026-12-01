@@ -14,6 +14,8 @@
                 <input type="text" name="empresa" id="eq_emp" class="form-control mb-3" maxlength="100" list="eq_empresas">
                 <label class="md-lbl" for="eq_prop">Proprietário</label>
                 <input type="text" name="proprietario" id="eq_prop" class="form-control" maxlength="100" placeholder="Nome da pessoa, se houver">
+                <label class="md-lbl mt-3" for="eq_leit">Leitura inicial (km ou horas)</label>
+                <input type="number" name="leitura_inicial" id="eq_leit" class="form-control" min="0" step="0.1" placeholder="Antes do primeiro abastecimento, se souber">
                 <datalist id="eq_empresas">@foreach($nomes as $n)<option value="{{ $n }}">@endforeach</datalist>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary fw-bold">Guardar</button></div>
@@ -30,6 +32,7 @@ document.addEventListener('click', e => {
     document.getElementById('eq_titulo').textContent = b.dataset.matricula;
     document.getElementById('eq_tipo').value = b.dataset.tipo;
     document.getElementById('eq_emp').value = b.dataset.empresa;
+    document.getElementById('eq_leit').value = b.dataset.leitura;
     document.getElementById('eq_prop').value = b.dataset.proprietario;
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEquip')).show();
 });

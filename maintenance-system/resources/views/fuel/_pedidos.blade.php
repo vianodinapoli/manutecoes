@@ -55,6 +55,7 @@
                 </select>
             </div>
             @endif
+            <div class="col-md-6"><label class="form-label-sm">Destino</label><input type="text" name="destino" class="form-control" list="destinos-list" maxlength="100" placeholder="Opcional"></div>
             <div class="col-md-6"><label class="form-label-sm">Nota</label><input type="text" name="notes" class="form-control" maxlength="150" placeholder="Opcional"></div>
             <div class="col-12" data-motivo hidden>
                 <label class="form-label-sm text-danger">Deu mais do que o pedido: porquê? *</label>

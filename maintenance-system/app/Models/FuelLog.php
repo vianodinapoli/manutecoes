@@ -20,6 +20,7 @@ class FuelLog extends Model
         'km',
         'horimetro',
         'sem_leitura',
+        'destino',
         'notes'
     ];
 
@@ -34,6 +35,13 @@ class FuelLog extends Model
         return self::select('driver')->whereColumn('fuel_logs.plate_key', 'fuel_equipamentos.chave')
             ->whereNotNull('driver')->whereNotIn('driver', self::SEM_MOTORISTA)
             ->orderByDesc('date')->orderByDesc('id')->limit(1);
+    }
+
+    /** Destinos já usados, para sugerir. Maiúsculas e minúsculas contam como o mesmo. */
+    public static function destinos()
+    {
+        return self::whereNotNull('destino')->selectRaw('MAX(destino) d, COUNT(*) n')->groupByRaw('UPPER(TRIM(destino))')
+            ->orderByDesc('n')->limit(60)->pluck('d');
     }
 
     protected static function booted(): void

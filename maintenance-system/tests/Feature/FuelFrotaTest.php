@@ -97,9 +97,9 @@ class FuelFrotaTest extends TestCase
 
     public function test_csv_e_lista_descarregada_voltam_a_entrar(): void
     {
-        $csv = UploadedFile::fake()->createWithContent('l.csv', "Matricula;Empresa;Dono\nAAA-1;FEM;Nelo\n");
+        $csv = UploadedFile::fake()->createWithContent('l.csv', "Matricula;Empresa;Dono;KMS anterior\nAAA-1;FEM;Nelo;39.157\n");
         $this->post('/combustivel/equipamentos/confirmar', ['lista' => $this->token($this->subir($csv))])->assertSessionHas('success', '1 equipamento gravado.');
-        $this->assertSame('Nelo', FuelEquipamento::sole()->proprietario);
+        $this->assertSame(['Nelo', 39157.0], array_values(FuelEquipamento::sole()->only(['proprietario', 'leitura_inicial'])));
 
         $f = tempnam(sys_get_temp_dir(), 'm') . '.xlsx';
         file_put_contents($f, $this->get('/combustivel/equipamentos/modelo')->assertOk()->streamedContent());

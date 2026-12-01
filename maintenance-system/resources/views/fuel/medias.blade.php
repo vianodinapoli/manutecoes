@@ -34,7 +34,8 @@
             <h1 class="h5 fw-bold mb-0"><i class="bi bi-speedometer2 me-2 text-success"></i>Médias de consumo: {{ $titulo }}</h1>
             <div class="text-muted" style="font-size:.78rem;">Actualiza-se sozinha a cada abastecimento · {{ $un }}</div>
         </div>
-        <div class="d-flex gap-2"><a href="{{ route('fuel.equipamentos') }}" class="btn btn-outline-secondary btn-sm fw-bold"><i class="bi bi-people me-1"></i>Frota e proprietários</a>
+        <div class="d-flex flex-wrap gap-2"><a href="{{ route('fuel.medias.folha', ['grupo' => $grupo] + ($f['empresa'] !== '' ? ['empresa' => $f['empresa']] : [])) }}" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-calendar-day me-1"></i>Folha do dia</a>
+        <a href="{{ route('fuel.equipamentos') }}" class="btn btn-outline-secondary btn-sm fw-bold"><i class="bi bi-people me-1"></i>Frota e proprietários</a>
         <a href="{{ route('fuel.medias.excel', ['grupo' => $grupo] + array_filter($f, fn ($v) => $v !== null && $v !== '')) }}" class="btn btn-outline-success btn-sm fw-bold"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a></div>
     </div>
 
@@ -67,14 +68,14 @@
             <b><i class="bi bi-exclamation-triangle-fill me-1"></i>Por classificar: {{ $porClassificar->count() }}</b> · não contam para as médias enquanto não se disser o que são.
             <div class="d-flex flex-wrap gap-2 mt-2">
                 @foreach($porClassificar as $e)
-                <button type="button" class="btn btn-sm btn-outline-dark" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}">{{ $e->matricula }}</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}">{{ $e->matricula }}</button>
                 @endforeach
             </div>
         </div>
         @endif
 
         <div class="row g-2 mb-3">
-            @foreach([['Média geral', M::num($total['media']), $un], ['Abastecido', M::num($total['abastecido'], 0), 'L'], [$fez . ($emHoras ? ' trabalhadas' : ' percorridos'), M::num($total['feito'], 0), $un1], [$titulo, $linhas->count(), '']] as [$r, $v, $u])
+            @foreach([['Média geral', M::med($total['media']), $un], ['Abastecido', M::num($total['abastecido'], 0), 'L'], [$fez . ($emHoras ? ' trabalhadas' : ' percorridos'), M::num($total['feito'], 0), $un1], [$titulo, $linhas->count(), '']] as [$r, $v, $u])
             <div class="col-6 col-lg-3"><div class="md-card p-3 h-100"><div class="md-lbl">{{ $r }}</div><div class="md-val">{{ $v }} <small>{{ $u }}</small></div></div></div>
             @endforeach
         </div>
@@ -87,7 +88,7 @@
             <div class="col-12 col-sm-6 col-xl-3">
                 <a class="md-card md-emp p-3 {{ $esta ? 'activa' : '' }}" href="{{ $e['nome'] === 'Sem empresa' ? '#tabela' : $com(['empresa' => $esta ? '' : $e['nome']]) }}">
                     <div class="fw-bold text-truncate">{{ $e['nome'] }}</div>
-                    <div class="md-val text-success">{{ M::num($e['media']) }} <small>{{ $un }}</small></div>
+                    <div class="md-val text-success">{{ M::med($e['media']) }} <small>{{ $un }}</small></div>
                     <div class="text-muted" style="font-size:.76rem;">{{ $e['equipamentos'] }} {{ mb_strtolower($e['equipamentos'] === 1 ? rtrim(['camioes' => 'camião', 'viaturas' => 'viatura', 'maquinas' => 'máquina'][$grupo]) : $titulo) }} · {{ M::num($e['abastecido'], 0) }} L · {{ M::num($e['feito'], 0) }} {{ $un1 }}</div>
                 </a>
             </div>
@@ -99,7 +100,7 @@
             <div class="table-responsive">
                 <table class="table md-tab mb-0">
                     <thead><tr>
-                        <th>Matrícula / ID</th><th>Empresa</th><th>Proprietário</th><th>{{ $emHoras ? 'Operador' : 'Motorista' }}</th><th class="text-end">Abast.</th><th class="text-end">Litros</th><th class="text-end">{{ $fez }}</th>
+                        <th>Matrícula / ID</th><th>Empresa</th><th>Proprietário</th><th>{{ $emHoras ? 'Operador' : 'Motorista' }}</th>@unless($emHoras)<th>Destino</th>@endunless<th class="text-end">Abast.</th><th class="text-end">Litros</th><th class="text-end">{{ $fez }}</th>
                         <th class="text-end">Média ({{ $un }})</th>@unless($emHoras)<th class="text-end">km/L</th>@endunless<th class="text-end">Último</th><th>Estado</th><th></th>
                     </tr></thead>
                     <tbody>
@@ -110,29 +111,30 @@
                         <td>{{ $e->empresa ?? '—' }}</td>
                         <td>{{ $e->proprietario ?? '—' }}</td>
                         <td>{{ $l['motoristas'][0] ?? '—' }}@if(count($l['motoristas']) > 1) <span class="badge bg-light text-dark border" title="{{ implode(', ', $l['motoristas']) }}">+{{ count($l['motoristas']) - 1 }}</span>@endif</td>
+                        @unless($emHoras)<td>{{ $l['destinos'][0] ?? '—' }}@if(count($l['destinos']) > 1) <span class="badge bg-light text-dark border" title="{{ implode(', ', $l['destinos']) }}">+{{ count($l['destinos']) - 1 }}</span>@endif</td>@endunless
                         <td class="text-end">{{ $l['abastecimentos'] }}</td>
                         <td class="text-end">{{ M::num($l['abastecido'], 0) }}</td>
                         <td class="text-end">{{ M::num($l['feito'], $emHoras ? 1 : 0) }}</td>
-                        <td class="text-end fw-bold">{{ M::num($l['media']) }}</td>
+                        <td class="text-end fw-bold">{{ M::med($l['media']) }}</td>
                         @unless($emHoras)<td class="text-end">{{ $l['litros'] > 0 && $l['feito'] > 0 ? M::num($l['feito'] / $l['litros'], 2) : '—' }}</td>@endunless
-                        <td class="text-end">{{ M::num($l['ultima']) }}</td>
+                        <td class="text-end">{{ M::med($l['ultima']) }}</td>
                         <td>
                             @if($l['alerta'])<span class="badge bg-danger">+{{ $l['alerta'] }}% do normal</span>@endif
                             @if($l['avisos'])<span class="badge bg-warning text-dark">{{ count($l['avisos']) }} {{ count($l['avisos']) === 1 ? 'leitura' : 'leituras' }} a corrigir</span>@endif
                             @if($l['media'] === null)<span class="badge bg-secondary">Sem dados suficientes</span>@elseif(! $l['alerta'] && ! $l['avisos'])<span class="badge bg-success">Normal</span>@endif
                         </td>
-                        <td class="text-end"><button type="button" class="btn btn-sm btn-light" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="{{ $e->tipo }}" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" aria-label="Editar {{ $e->matricula }}"><i class="bi bi-pencil"></i></button></td>
+                        <td class="text-end"><button type="button" class="btn btn-sm btn-light" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="{{ $e->tipo }}" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}" aria-label="Editar {{ $e->matricula }}"><i class="bi bi-pencil"></i></button></td>
                     </tr>
-                    <tr class="md-det" data-det="{{ $e->id }}" hidden><td colspan="12">
+                    <tr class="md-det" data-det="{{ $e->id }}" hidden><td colspan="13">
                         @foreach($l['avisos'] as $a)
                         <div class="text-danger mb-1" style="font-size:.8rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $dia($a['data']) }}: leitura {{ M::num($a['leitura']) }} {{ $un1 }}, {{ $a['erro'] }} (antes {{ M::num($a['anterior']) }}).
                             <a href="{{ route('fuel.index', ['q' => $e->matricula, 'from_date' => $a['data'], 'to_date' => $a['data']]) }}">Corrigir</a></div>
                         @endforeach
                         @if($l['sem_leitura'])<div class="text-muted mb-1" style="font-size:.8rem;">{{ $l['sem_leitura'] }} {{ $l['sem_leitura'] === 1 ? 'abastecimento' : 'abastecimentos' }} sem leitura de {{ $emHoras ? 'horímetro' : 'km' }}: os litros contam até à leitura seguinte.</div>@endif
                         @if($l['intervalos'])
-                        <table class="table table-sm mb-1"><thead><tr><th>Data</th><th>{{ $emHoras ? 'Operador' : 'Motorista' }}</th><th class="text-end">De</th><th class="text-end">Até</th><th class="text-end">{{ $fez }}</th><th class="text-end">Litros</th><th class="text-end">{{ $un }}</th></tr></thead><tbody>
+                        <table class="table table-sm mb-1"><thead><tr><th>Data</th><th>{{ $emHoras ? 'Operador' : 'Motorista' }}</th><th>Destino</th><th class="text-end">{{ $fez }} anterior</th><th class="text-end">{{ $fez }} actual</th><th class="text-end">{{ $fez }} {{ $emHoras ? 'feitas' : 'feitos' }}</th><th class="text-end">Litros</th><th class="text-end">{{ $un }}</th></tr></thead><tbody>
                             @foreach(array_slice(array_reverse($l['intervalos']), 0, 10) as $i)
-                            <tr><td>{{ $dia($i['data']) }}</td><td>{{ $i['motorista'] ?? '—' }}</td><td class="text-end">{{ M::num($i['de']) }}</td><td class="text-end">{{ M::num($i['ate']) }}</td><td class="text-end">{{ M::num($i['feito']) }}</td><td class="text-end">{{ M::num($i['litros']) }}</td><td class="text-end fw-bold">{{ M::num($i['media']) }}</td></tr>
+                            <tr><td>{{ $dia($i['data']) }}</td><td>{{ $i['motorista'] ?? '—' }}</td><td>{{ $i['destino'] ?? '—' }}</td><td class="text-end">{{ M::num($i['de']) }}</td><td class="text-end">{{ M::num($i['ate']) }}</td><td class="text-end">{{ M::num($i['feito']) }}</td><td class="text-end">{{ M::num($i['litros']) }}</td><td class="text-end fw-bold">{{ M::med($i['media']) }}</td></tr>
                             @endforeach
                         </tbody></table>
                         @if(count($l['intervalos']) > 10)<div class="text-muted" style="font-size:.76rem;">Últimos 10 de {{ count($l['intervalos']) }}. Todos no Excel.</div>@endif
@@ -141,11 +143,23 @@
                         @endif
                     </td></tr>
                     @empty
-                    <tr><td colspan="12" class="text-center text-muted py-4">Sem abastecimentos para mostrar.</td></tr>
+                    <tr><td colspan="13" class="text-center text-muted py-4">Sem abastecimentos para mostrar.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
             </div>
+        </div>
+        <div class="row g-3 mt-1">
+            @foreach([[$emHoras ? 'Por operador' : 'Por motorista', $porMotorista], ['Por destino', $porDestino]] as [$nome, $grupoLinhas])
+            @continue($grupoLinhas->isEmpty())
+            <div class="col-12 col-xl-6"><div class="md-card h-100">
+                <div class="md-lbl p-3 pb-0 mb-0">{{ $nome }}</div>
+                <div class="table-responsive"><table class="table md-tab mb-0">
+                    <thead><tr><th>Nome</th><th class="text-end">Vezes</th><th class="text-end">{{ $titulo }}</th><th class="text-end">{{ $fez }}</th><th class="text-end">Litros</th><th class="text-end">{{ $un }}</th></tr></thead>
+                    <tbody>@foreach($grupoLinhas as $g)<tr><td class="fw-bold">{{ $g['nome'] }}</td><td class="text-end">{{ $g['vezes'] }}</td><td class="text-end">{{ $g['equipamentos'] }}</td><td class="text-end">{{ M::num($g['feito'], $emHoras ? 1 : 0) }}</td><td class="text-end">{{ M::num($g['litros'], 0) }}</td><td class="text-end fw-bold">{{ M::med($g['media']) }}</td></tr>@endforeach</tbody>
+                </table></div>
+            </div></div>
+            @endforeach
         </div>
         <p class="text-muted mt-2 mb-0" style="font-size:.76rem;">Média = litros abastecidos depois da primeira leitura ÷ {{ $emHoras ? 'horas trabalhadas' : 'km percorridos × 100' }}. A da empresa usa os totais de todos os seus equipamentos. Alerta: o último intervalo gastou mais de 20% acima do normal do próprio equipamento.</p>
     </div>

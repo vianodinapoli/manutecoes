@@ -26,6 +26,10 @@ class MediasCombustivel
     private const MAX_KM_DIA = 1500;
     private const MAX_HORAS_DIA = 24;
 
+    /** O mesmo, da leitura inicial até ao primeiro abastecimento. */
+    private const MAX_INICIAL_KM = 10000;
+    private const MAX_INICIAL_H = 1000;
+
     /* ── leitura pedida em cada abastecimento ── */
 
     /** Valida a leitura da saída. Aceita também o campo "km" sozinho (versões anteriores do tablet). */
@@ -61,11 +65,12 @@ class MediasCombustivel
     /* ── cálculo ── */
 
     /** Médias de um equipamento, a partir de todos os seus abastecimentos. */
-    public function calcular(Collection $logs, bool $emHoras, ?string $de = null, ?string $ate = null): array
+    public function calcular(Collection $logs, bool $emHoras, ?string $de = null, ?string $ate = null, ?float $inicial = null): array
     {
         $campo = $emHoras ? 'horimetro' : 'km';
         $max   = $emHoras ? self::MAX_HORAS_DIA : self::MAX_KM_DIA;
-        $base  = null;
+        $base  = $inicial;
+        $baseDia = null; // a leitura inicial não tem data
         $litros = 0.0;
         $todos = $avisos = [];
 
@@ -84,17 +89,19 @@ class MediasCombustivel
             }
 
             $feito = round($atual - $base, 1);
-            $dias  = max(1, (int) round((strtotime($this->dia($log->date)) - strtotime($baseDia)) / 86400) + 1);
+            $limite = $baseDia === null
+                ? ($emHoras ? self::MAX_INICIAL_H : self::MAX_INICIAL_KM)
+                : $max * max(1, (int) round((strtotime($this->dia($log->date)) - strtotime($baseDia)) / 86400) + 1);
 
             if ($feito == 0.0) {
                 continue; // dois abastecimentos seguidos no mesmo sítio: os litros passam para a leitura seguinte
             }
-            if ($feito < 0 || $feito > $max * $dias) {
+            if ($feito < 0 || $feito > $limite) {
                 $avisos[] = ['log_id' => $log->id, 'data' => $this->dia($log->date), 'leitura' => $atual, 'anterior' => $base,
                     'erro' => $feito < 0 ? 'menor do que a anterior' : 'salto demasiado grande'];
             } else {
                 $todos[] = ['log_id' => $log->id, 'data' => $this->dia($log->date), 'de' => $base, 'ate' => $atual, 'litros' => $litros,
-                    'motorista' => $this->motorista($log), 'feito' => $feito, 'media' => $this->media($litros, $feito, $emHoras)];
+                    'motorista' => $this->motorista($log), 'destino' => $log->destino, 'feito' => $feito, 'media' => $this->media($litros, $feito, $emHoras)];
             }
             [$base, $baseDia, $litros] = [$atual, $this->dia($log->date), 0.0];
         }
@@ -161,16 +168,17 @@ class MediasCombustivel
                 || collect([$e->empresa, $e->proprietario, $e->motorista])->contains(fn ($t) => str_contains(DividasCombustivel::chave($t), DividasCombustivel::chave($f['q'])))));
 
         $logs = FuelLog::whereIn('plate_key', FuelEquipamento::where('tipo', $tipo)->select('chave'))
-            ->get(['id', 'date', 'plate_key', 'quantity', 'km', 'horimetro', 'sem_leitura', 'driver'])->groupBy('plate_key');
+            ->get(['id', 'date', 'plate_key', 'quantity', 'km', 'horimetro', 'sem_leitura', 'driver', 'destino'])->groupBy('plate_key');
 
         $linhas = $equipamentos->map(function ($e) use ($logs, $emHoras, $f) {
             $meus = $logs->get($e->chave, collect());
             $periodo = $meus->filter(fn ($l) => (! $f['de'] || $this->dia($l->date) >= $f['de']) && (! $f['ate'] || $this->dia($l->date) <= $f['ate']));
 
             return ['equipamento' => $e, 'abastecimentos' => $periodo->count(), 'abastecido' => (float) $periodo->sum('quantity'),
+                'destinos' => $periodo->sortByDesc(fn ($l) => [$this->dia($l->date), $l->id])->pluck('destino')->filter()->unique(fn ($n) => DividasCombustivel::chave($n))->values()->all(),
                 'motoristas' => $periodo->sortByDesc(fn ($l) => [$this->dia($l->date), $l->id])->map(fn ($l) => $this->motorista($l))->filter()->unique(fn ($n) => DividasCombustivel::chave($n))->values()->all(),
                 'sem_leitura' => $periodo->whereNull($emHoras ? 'horimetro' : 'km')->count()]
-                + $this->calcular($meus, $emHoras, $f['de'], $f['ate']);
+                + $this->calcular($meus, $emHoras, $f['de'], $f['ate'], $e->leitura_inicial);
         })->filter(fn ($l) => $l['abastecimentos'] > 0)->values();
 
         // Média da empresa: total de litros ÷ total feito (não é a média das médias)
@@ -183,7 +191,21 @@ class MediasCombustivel
             'media'        => $this->media($g->sum('litros'), $g->sum('feito'), $emHoras),
         ])->sortBy(fn ($e) => [$e['nome'] === 'Sem empresa', -$e['abastecido']])->values();
 
+        // Cada intervalo conta para quem abasteceu e para o destino desse abastecimento
+        $intervalos = $linhas->flatMap(fn ($l) => array_map(fn ($i) => $i + ['matricula' => $l['equipamento']->matricula], $l['intervalos']));
+        $por = fn (string $campo) => $intervalos->filter(fn ($i) => (string) $i[$campo] !== '')->groupBy(fn ($i) => DividasCombustivel::chave($i[$campo]))
+            ->map(fn ($g) => [
+                'nome'   => $g->last()[$campo],
+                'vezes'  => $g->count(),
+                'equipamentos' => $g->pluck('matricula')->unique()->count(),
+                'litros' => $g->sum('litros'),
+                'feito'  => $g->sum('feito'),
+                'media'  => $this->media($g->sum('litros'), $g->sum('feito'), $emHoras),
+            ])->sortByDesc('media')->values();
+
         return [
+            'porMotorista' => $por('motorista'),
+            'porDestino'   => $por('destino'),
             'linhas'    => $linhas->sortBy([fn ($a, $b) => [$b['alerta'] ?? 0, $b['media'] ?? -1] <=> [$a['alerta'] ?? 0, $a['media'] ?? -1]])->values(),
             'empresas'  => $empresas,
             'total'     => ['litros' => $linhas->sum('litros'), 'feito' => $linhas->sum('feito'), 'abastecido' => $linhas->sum('abastecido'),
@@ -193,13 +215,65 @@ class MediasCombustivel
         ];
     }
 
+    /**
+     * Folha do dia: cada abastecimento com a leitura anterior, a actual, o que se fez e a média, por empresa.
+     * "Litros" são os do intervalo: incluem os abastecimentos sem leitura que ficaram para trás.
+     */
+    public function folha(string $grupo, string $data, string $empresa = ''): array
+    {
+        $tipo    = self::GRUPOS[$grupo];
+        $emHoras = $tipo === 'maquina';
+        $campo   = $emHoras ? 'horimetro' : 'km';
+        $doDia   = FuelLog::whereDate('date', $data)->whereIn('plate_key', FuelEquipamento::where('tipo', $tipo)->select('chave'))->pluck('plate_key')->unique();
+        $equip   = FuelEquipamento::whereIn('chave', $doDia)->get();
+        $logs    = FuelLog::whereIn('plate_key', $doDia)->whereDate('date', '<=', $data)->get()->groupBy('plate_key');
+
+        $linhas = $equip->flatMap(function ($e) use ($logs, $emHoras, $campo, $data) {
+            $meus = $logs[$e->chave];
+            $m    = $this->calcular($meus, $emHoras, null, null, $e->leitura_inicial);
+            $int  = collect($m['intervalos'])->keyBy('log_id');
+            $av   = collect($m['avisos'])->keyBy('log_id');
+
+            return $meus->filter(fn ($l) => $this->dia($l->date) === $data)->sortBy('id')->map(function ($l) use ($e, $int, $av, $campo) {
+                $i = $int->get($l->id);
+                $a = $av->get($l->id);
+
+                return [
+                    'equipamento' => $e, 'log' => $l, 'destino' => $l->destino, 'motorista' => $this->motorista($l),
+                    'anterior' => $i['de'] ?? $a['anterior'] ?? null, 'actual' => $l->$campo === null ? null : (float) $l->$campo,
+                    'feito' => $i['feito'] ?? null, 'abastecido' => (float) $l->quantity, 'litros' => $i['litros'] ?? null, 'media' => $i['media'] ?? null,
+                    'nota' => match (true) {
+                        $i !== null      => abs($i['litros'] - (float) $l->quantity) > 0.01 ? 'Inclui ' . self::num($i['litros'] - (float) $l->quantity) . ' L de abastecimentos anteriores' : null,
+                        $a !== null      => 'Leitura: ' . $a['erro'],
+                        $l->$campo === null => 'Sem leitura' . ($l->sem_leitura ? ": {$l->sem_leitura}" : ''),
+                        default          => 'Sem leitura anterior para comparar',
+                    },
+                ];
+            });
+        });
+
+        $empresas = $linhas->groupBy(fn ($l) => DividasCombustivel::chave($l['equipamento']->empresa))
+            ->when($empresa !== '', fn ($c) => $c->filter(fn ($g, $k) => $k === DividasCombustivel::chave($empresa)))
+            ->map(fn ($g) => [
+                'nome'       => $g->first()['equipamento']->empresa ?: 'Sem empresa',
+                'linhas'     => $g->sortBy(fn ($l) => [$l['equipamento']->matricula, $l['log']->id])->values(),
+                'feito'      => $g->sum('feito'),
+                'abastecido' => $g->sum('abastecido'),
+                'litros'     => $g->sum('litros'),
+                'media'      => $this->media((float) $g->sum('litros'), (float) $g->sum('feito'), $emHoras),
+            ])->sortBy('nome')->values();
+
+        return ['empresas' => $empresas, 'emHoras' => $emHoras,
+            'nomes' => FuelEquipamento::where('tipo', $tipo)->whereNotNull('empresa')->pluck('empresa')->unique(fn ($n) => DividasCombustivel::chave($n))->sort()->values()];
+    }
+
     /** Muda quando há um abastecimento novo, corrigido ou eliminado, ou um equipamento reclassificado. */
     public static function sinal(): string
     {
         return md5(json_encode([
             // updated_at só tem segundos: as somas apanham duas mudanças no mesmo segundo
-            FuelLog::selectRaw('COUNT(*) n, MAX(id) i, MAX(updated_at) u, SUM(quantity) q, SUM(km) k, SUM(horimetro) h')->toBase()->first(),
-            FuelEquipamento::orderBy('id')->toBase()->get(['id', 'tipo', 'empresa', 'proprietario']),
+            FuelLog::selectRaw('COUNT(*) n, MAX(id) i, MAX(updated_at) u, SUM(quantity) q, SUM(km) k, SUM(horimetro) h, COUNT(destino) d')->toBase()->first(),
+            FuelEquipamento::orderBy('id')->toBase()->get(['id', 'tipo', 'empresa', 'proprietario', 'leitura_inicial']),
         ]));
     }
 
@@ -212,7 +286,7 @@ class MediasCombustivel
             return "{$e->matricula} está por classificar (camião, viatura ou máquina): ainda não conta para as médias.";
         }
         $horas = $e->emHoras();
-        $m     = $this->calcular(FuelLog::where('plate_key', $e->chave)->get(['id', 'date', 'quantity', 'km', 'horimetro']), $horas);
+        $m     = $this->calcular(FuelLog::where('plate_key', $e->chave)->get(['id', 'date', 'quantity', 'km', 'horimetro']), $horas, null, null, $e->leitura_inicial);
 
         foreach ($m['avisos'] as $a) {
             if ($a['log_id'] === $log->id) {
@@ -227,14 +301,20 @@ class MediasCombustivel
         $un   = self::unidade($horas);
         $este = collect($m['intervalos'])->firstWhere('log_id', $log->id);
 
-        return "Média de {$e->matricula}: " . self::num($m['media']) . " $un"
-            . ($este ? ' (este abastecimento: ' . self::num($este['media']) . " $un)" : '') . '.'
+        return "Média de {$e->matricula}: " . self::med($m['media']) . " $un"
+            . ($este ? ' (este abastecimento: ' . self::med($este['media']) . " $un)" : '') . '.'
             . ($este && $m['alerta'] && end($m['intervalos'])['log_id'] === $log->id ? " Gastou mais {$m['alerta']}% do que o normal." : '');
     }
 
     public static function unidade(bool $emHoras): string
     {
         return $emHoras ? 'L/h' : 'L/100 km';
+    }
+
+    /** Médias: sempre duas casas. */
+    public static function med(?float $n): string
+    {
+        return $n === null ? '—' : number_format($n, 2, ',', '.');
     }
 
     public static function num(?float $n, int $casas = 1): string

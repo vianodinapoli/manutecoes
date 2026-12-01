@@ -340,7 +340,12 @@
                             <input type="text" name="sem_leitura" id="sd_porque" class="form-control" minlength="5" maxlength="150" placeholder="Ex.: conta-km avariado" value="{{ old('sem_leitura') }}" disabled>
                         </div>
                         <div class="col-12" id="sd_dica" style="font-size:.76rem;" aria-live="polite" hidden></div>
-                        <div class="col-12">
+                        <div class="col-md-5">
+                            <label class="form-label-sm" for="sd_destino">Destino</label>
+                            <input type="text" name="destino" id="sd_destino" class="form-control" list="destinos-list" maxlength="100" autocomplete="off" placeholder="Ex.: Tete" value="{{ old('destino') }}">
+                            <datalist id="destinos-list">@foreach($destinos as $d)<option value="{{ $d }}">@endforeach</datalist>
+                        </div>
+                        <div class="col-md-7">
                             <label class="form-label-sm">Nota</label>
                             <input type="text" name="notes" class="form-control" maxlength="255" placeholder="Opcional" value="{{ old('notes') }}">
                         </div>
@@ -465,6 +470,9 @@
                         @endif
                         @if(isset($item->horimetro))
                         <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-clock-history"></i> {{ number_format($item->horimetro,1,',','.') }} h</span>
+                        @endif
+                        @if(!empty($item->destino))
+                        <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-geo-alt"></i> {{ $item->destino }}</span>
                         @endif
                         @if(!empty($item->notes))
                         <br><span class="text-muted fst-italic" style="font-size:.7rem;"><i class="bi bi-chat-left-text"></i> {{ $item->notes }}</span>
@@ -848,6 +856,10 @@
                             <input type="number" name="horimetro" id="edit_horimetro" class="form-control" min="0" step="0.1">
                         </div>
                         <div class="col-12">
+                            <label class="form-label-sm">Destino</label>
+                            <input type="text" name="destino" id="edit_destino" class="form-control" list="destinos-list" maxlength="100">
+                        </div>
+                        <div class="col-12">
                             <label class="form-label-sm">Nota</label>
                             <input type="text" name="notes" id="edit_notes" class="form-control" maxlength="255">
                         </div>
@@ -1050,6 +1062,7 @@ $(document).ready(function(){
         preencher('tipo', e && e.tipo);
         preencher('company', e && e.empresa);
         preencher('driver', e && e.motorista);
+        preencher('destino', e && e.destino);
         if (e && e.tipo && $('#sd_leitura_tipo').val() !== 'nenhuma') $('#sd_leitura_tipo').val(e.tipo === 'maquina' ? 'horimetro' : 'km');
         verLeitura();
     });
@@ -1073,6 +1086,7 @@ $(document).ready(function(){
                 $('#edit_company').val(data.company);
                 $('#edit_km').val(data.km);
                 $('#edit_horimetro').val(data.horimetro);
+                $('#edit_destino').val(data.destino);
                 $('#edit_notes').val(data.notes);
                 new bootstrap.Modal(document.getElementById('editLogModal')).show();
             }).fail(function(){ showToast('Erro ao buscar dados.', 'error'); });

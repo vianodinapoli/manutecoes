@@ -134,6 +134,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/combustivel/pedidos/{pedido}/recusar', [FuelRequestController::class, 'recusar']) ->name('fuel.requests.refuse');
         Route::get('/combustivel/medias/sinal',              [FuelMediasController::class, 'sinal'])->name('fuel.medias.sinal');
         Route::get('/combustivel/medias/{grupo}',            [FuelMediasController::class, 'index'])->name('fuel.medias')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
+        Route::get('/combustivel/medias/{grupo}/folha',       [FuelMediasController::class, 'folha'])->name('fuel.medias.folha')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
         Route::get('/combustivel/medias/{grupo}/excel',      [FuelMediasController::class, 'excel'])->name('fuel.medias.excel')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
         Route::get('/combustivel/equipamentos',               [FuelEquipamentoController::class, 'index'])->name('fuel.equipamentos');
         Route::get('/combustivel/equipamentos/modelo',        [FuelEquipamentoController::class, 'modelo'])->name('fuel.equipamentos.modelo');

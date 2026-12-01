@@ -652,7 +652,7 @@
                         <span class="ni-text">Movimentos</span>
                     </x-nav-link>
                     @foreach($menuMedias as $g => [$rotulo, $icone])
-                    <x-nav-link :href="route('fuel.medias', $g)" :active="request()->routeIs('fuel.medias') && request()->route('grupo') === $g" class="nav-item">
+                    <x-nav-link :href="route('fuel.medias', $g)" :active="request()->routeIs('fuel.medias', 'fuel.medias.folha') && request()->route('grupo') === $g" class="nav-item">
                         <i class="fas {{ $icone }} ni-icon"></i>
                         <span class="ni-text">{{ $rotulo }}</span>
                     </x-nav-link>

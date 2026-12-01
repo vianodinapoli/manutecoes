@@ -24,7 +24,9 @@ class ListaEquipamentos
         'tipo'         => ['tipo', 'tipodeequipamento'],
         'empresa'      => ['empresa', 'empresadona', 'transportadora', 'companhia'],
         // "Motorista" só serve se não houver coluna de proprietário
-        'proprietario' => ['proprietario', 'proprietariodocamiao', 'nomedoproprietario', 'dono', 'responsavel', 'motorista', 'nomedomotorista'],
+        'proprietario' => ['proprietario', 'proprietariodocamiao', 'nomedoproprietario', 'dono', 'responsavel', 'motorista', 'nomedomotorista', 'driver'],
+        // Km ou horímetro antes do primeiro abastecimento
+        'leitura_inicial' => ['leiturainicial', 'kminicial', 'kmsinicial', 'kmanterior', 'kmsanterior', 'horimetroinicial', 'horimetroanterior'],
     ];
 
     private const LIMITES = ['matricula' => 50, 'empresa' => 100, 'proprietario' => 100];
@@ -50,7 +52,7 @@ class ListaEquipamentos
             }
             $vistos[$chave] = $n;
 
-            $novo = array_filter(['tipo' => $tipo, 'empresa' => $d['empresa'] ?? '', 'proprietario' => $d['proprietario'] ?? ''], fn ($v) => $v !== null && $v !== '');
+            $novo = array_filter(['tipo' => $tipo, 'empresa' => $d['empresa'] ?? '', 'proprietario' => $d['proprietario'] ?? '', 'leitura_inicial' => $this->numero($d['leitura_inicial'] ?? '')], fn ($v) => $v !== null && $v !== '');
             $e = $actuais->get($chave);
 
             if (! $e) {
@@ -59,7 +61,7 @@ class ListaEquipamentos
             }
             // O tipo escolhido no ecrã só serve para quem ainda não tem nenhum
             $novo += $e->tipo === null ? array_filter(['tipo' => $tipoPorOmissao]) : [];
-            $muda = array_filter($novo, fn ($v, $c) => $v !== (string) $e->$c, ARRAY_FILTER_USE_BOTH);
+            $muda = array_filter($novo, fn ($v, $c) => $c === 'leitura_inicial' ? $v !== $e->$c : $v !== (string) $e->$c, ARRAY_FILTER_USE_BOTH);
             if ($muda) {
                 $r['mudam'][] = ['chave' => $chave, 'matricula' => $e->matricula, 'dados' => $muda, 'antes' => $e->only(array_keys($muda))];
             } else {
@@ -121,10 +123,10 @@ class ListaEquipamentos
         }
 
         if ($colunas === null) {
-            throw ValidationException::withMessages(['ficheiro' => 'Não encontrei a coluna “Matrícula”. A primeira linha deve ter os títulos: Matrícula, Tipo, Empresa, Proprietário.']);
+            throw ValidationException::withMessages(['ficheiro' => 'Não encontrei a coluna “Matrícula”. A primeira linha deve ter os títulos: Matrícula, Tipo, Empresa, Proprietário, Leitura inicial.']);
         }
         if (! array_diff_key($colunas, ['matricula' => 1])) {
-            throw ValidationException::withMessages(['ficheiro' => 'A lista só tem matrículas. Junte pelo menos uma destas colunas: Empresa, Proprietário ou Tipo.']);
+            throw ValidationException::withMessages(['ficheiro' => 'A lista só tem matrículas. Junte pelo menos uma destas colunas: Empresa, Proprietário, Tipo ou Leitura inicial.']);
         }
         if (! $linhas) {
             throw ValidationException::withMessages(['ficheiro' => 'A lista não tem nenhuma matrícula.']);
@@ -169,7 +171,21 @@ class ListaEquipamentos
             }
         }
 
+        if (($d['leitura_inicial'] ?? '') !== '' && $this->numero($d['leitura_inicial']) === null) {
+            return "Leitura inicial inválida: “{$d['leitura_inicial']}”.";
+        }
+
         return ($d['tipo'] ?? '') !== '' && $this->tipo($d['tipo']) === null ? "Tipo desconhecido: “{$d['tipo']}”. Use Camião, Viatura ou Máquina." : null;
+    }
+
+    /** "39 157", "39.157" e "39157,5" são números válidos. */
+    private function numero(string $v): ?float
+    {
+        $v = str_replace(' ', '', $v);
+        $v = preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $v) ? str_replace('.', '', $v) : $v;
+        $v = str_replace(',', '.', $v);
+
+        return is_numeric($v) && $v >= 0 && $v < 1e8 ? round((float) $v, 1) : null;
     }
 
     private function tipo(string $texto): ?string

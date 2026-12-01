@@ -13,7 +13,7 @@ final class RelatorioCombustivelXlsx
         $s   = XlsxHelper::folha($x, 'Movimentos', true);
         $dia = fn ($d) => $d ? Carbon::parse($d)->format('d/m/Y') : '—';
         $cab = ['Data', 'Tipo', 'Tanque', 'Identificação', 'Empresa', 'Contador inicial', 'Contador final',
-                'Entrada (L)', 'Saída (L)', 'Operador', 'Motorista', 'Km', 'Nota'];
+                'Entrada (L)', 'Saída (L)', 'Operador', 'Motorista', 'Km', 'Nota', 'Horímetro', 'Destino'];
 
         $periodo = $f['from_date'] || $f['to_date'] ? $dia($f['from_date']) . '  →  ' . $dia($f['to_date']) : 'Todo o período';
         XlsxHelper::titulo($s, 'Relatório de combustível', $periodo, count($cab));
@@ -27,7 +27,7 @@ final class RelatorioCombustivelXlsx
                 XlsxHelper::dia(Carbon::parse($m->date)), $m->tipo, $m->tanque_nome, $m->ident, $m->company,
                 $num($m->start_counter), $num($m->end_counter),
                 $entrada ? (float) $m->quantity : null, $entrada ? null : (float) $m->quantity,
-                $m->operator, $m->driver, $num($m->km), $m->notes,
+                $m->operator, $m->driver, $num($m->km), $m->notes, $num($m->horimetro), $m->destino,
             ]);
         }
 
@@ -41,7 +41,7 @@ final class RelatorioCombustivelXlsx
             XlsxHelper::totais($s, $l, count($cab));
             XlsxHelper::tabela($s, 4, $fim, count($cab));
         }
-        XlsxHelper::larguras($s, [12, 11, 20, 20, 20, 15, 15, 13, 13, 20, 20, 11, 30]);
+        XlsxHelper::larguras($s, [12, 11, 20, 20, 20, 15, 15, 13, 13, 20, 20, 11, 30, 12, 22]);
 
         return XlsxHelper::descarregar($x, 'Relatorio_Combustivel_' . now(XlsxHelper::TZ)->format('Ymd') . '.xlsx');
     }

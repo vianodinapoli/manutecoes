@@ -81,6 +81,7 @@ class PedidosCombustivel
             'company'       => 'required|string|max:100',
             'notes'         => 'nullable|string|max:150',
             'motivo'        => 'nullable|string|max:500',
+            'destino'       => 'nullable|string|max:100',
             'tipo'          => 'nullable|in:' . implode(',', array_keys(FuelEquipamento::TIPOS)),
         ], [
             'tank_id.required' => 'Escolha o tanque.',
@@ -122,6 +123,7 @@ class PedidosCombustivel
                 'operator'      => $request->user()->name,
                 'driver'        => $pedido->operador,
                 'km'            => $pedido->leitura_tipo === 'km' ? (int) round($pedido->leitura) : null,
+                'destino'       => trim($dados['destino'] ?? '') ?: null,
                 'horimetro'     => $pedido->leitura_tipo === 'horimetro' ? $pedido->leitura : null,
                 'notes'         => $notas ? mb_substr(implode(' · ', $notas), 0, 255) : null,
             ]);
