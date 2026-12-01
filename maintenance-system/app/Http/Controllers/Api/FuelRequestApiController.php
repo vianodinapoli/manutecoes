@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\FuelRequest;
+use App\Services\NotificacoesPush;
 use App\Services\PedidosCombustivel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,11 @@ class FuelRequestApiController extends Controller
     public function store(Request $request): JsonResponse
     {
         [$pedido, $duplicado] = $this->pedidos->criar($request);
+
+        // Depois da resposta: quem pede não espera pelas notificações. Um reenvio não avisa outra vez.
+        if (! $duplicado) {
+            dispatch(fn () => app(NotificacoesPush::class)->novoPedido($pedido))->afterResponse();
+        }
 
         return response()->json([
             'success'   => true,

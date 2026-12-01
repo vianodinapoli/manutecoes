@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DischargeApiController;
 use App\Http\Controllers\Api\FuelApiController;
 use App\Http\Controllers\Api\FuelRequestApiController;
 use App\Http\Controllers\Api\MachineController;
+use App\Http\Controllers\Api\PushApiController;
 use App\Http\Controllers\Api\RequisitionController;
 use App\Http\Controllers\Api\StockController;
 use Illuminate\Http\Request;
@@ -52,6 +53,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index']);
         Route::get('/operations/{operation}/reports/confirmed', [\App\Http\Controllers\OperationReportController::class, 'confirmed']);
+    });
+
+    // Notificações nos telemóveis
+    Route::middleware('can:acesso combustivel')->prefix('push')->group(function () {
+        Route::get('/chave',       [PushApiController::class, 'chave']);
+        Route::post('/activar',    [PushApiController::class, 'activar']);
+        Route::post('/desligar',   [PushApiController::class, 'desligar']);
+        Route::post('/teste',      [PushApiController::class, 'teste'])->middleware('throttle:5,1');
     });
 
     // Combustível
