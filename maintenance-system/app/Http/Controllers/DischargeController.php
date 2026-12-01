@@ -57,9 +57,12 @@ class DischargeController extends Controller
         $operation = DischargeOperation::findOrFail($request->operation_id);
         abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
-        [$items, $qtys] = $this->quantidades($request, $operation, null);
+        DB::transaction(function () use ($request) {
+            // Bloqueia a operação ANTES de ler o saldo: dois registos ao mesmo tempo não ultrapassam o plano
+            $operation = DischargeOperation::lockForUpdate()->findOrFail($request->operation_id);
+            abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
-        DB::transaction(function () use ($request, $operation, $items, $qtys) {
+            [$items, $qtys] = $this->quantidades($request, $operation, null);
             $transp = $this->resolverTransportadora($operation, $request->transportadora);
 
             $discharge = Discharge::create([
@@ -159,9 +162,12 @@ class DischargeController extends Controller
             'items.*'          => 'nullable|numeric|min:0',
         ]);
 
-        [$items, $qtys] = $this->quantidades($request, $operation, $discharge);
+        DB::transaction(function () use ($request, $discharge) {
+            // Bloqueia a operação ANTES de ler o saldo: dois registos ao mesmo tempo não ultrapassam o plano
+            $operation = DischargeOperation::lockForUpdate()->findOrFail($discharge->operation_id);
+            abort_if($operation->isArchived(), 403, 'Operação arquivada.');
 
-        DB::transaction(function () use ($request, $operation, $discharge, $items, $qtys) {
+            [$items, $qtys] = $this->quantidades($request, $operation, $discharge);
             $transp = $this->resolverTransportadora($operation, $request->transportadora);
 
             $discharge->update([

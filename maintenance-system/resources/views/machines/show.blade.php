@@ -1,5 +1,5 @@
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
 <style>
     .page-wrap{max-width:1100px;margin:0 auto;padding:32px 24px 48px}

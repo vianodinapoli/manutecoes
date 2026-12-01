@@ -187,10 +187,10 @@
 
 </div>
 
-<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
+<script src="{{ asset('vendor/chartjs/chart.umd.js') }}"></script>
 
 <script>
 $(document).ready(function () {
@@ -202,7 +202,7 @@ $(document).ready(function () {
     };
 
     $('#tabelaSaidas').DataTable({
-        language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
+        language: { url: '{{ asset('vendor/datatables/pt-PT.json') }}' },
         pageLength: 8,
         order: [[8, 'desc']],
         dom: '<"d-flex justify-content-between align-items-center mb-3"f>rt<"d-flex justify-content-between align-items-center mt-3"ip>'

@@ -8,14 +8,14 @@
     <title>SGL - Creativ demo</title>
 
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
-    <script src="https://code.jquery.com/jquery-3.7.0.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('vendor/fontawesome/css/all.min.css') }}" rel="stylesheet">
+    <script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
+    <script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/jquery.dataTables.min.css') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
@@ -445,10 +445,40 @@
         .toast-progress-bar.error   { background: #dc2626; }
         .toast-progress-bar.warning { background: #d97706; }
         .toast-progress-bar.info    { background: #2563eb; }
+
+        /* ── TELEMÓVEL / TABLET: o menu passa a gaveta por cima do conteúdo ── */
+        .sb-open-btn, .sb-backdrop { display: none; }
+        @media (max-width: 991.98px) {
+            #sidebar, #sidebar.collapsed {
+                position: fixed; inset: 0 auto 0 0;
+                width: min(280px, 84vw); min-height: 0; height: 100vh; height: 100dvh;
+                z-index: 1041;
+                transform: translateX(-100%); visibility: hidden;
+                transition: transform var(--dur) var(--ease), visibility 0s linear var(--dur);
+            }
+            body.sb-open #sidebar { transform: none; visibility: visible; transition-delay: 0s; }
+            body.sb-open { overflow: hidden; }
+            body.sb-open .sb-backdrop {
+                display: block; position: fixed; inset: 0; z-index: 1040; background: rgba(15,23,42,.5);
+            }
+            .sb-open-btn {
+                display: inline-flex; align-items: center; justify-content: center;
+                width: 44px; height: 44px; margin-right: 10px; flex-shrink: 0;
+                border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #374151;
+            }
+            .sb-toggle { width: 40px; height: 40px; }
+            .nav-item, .sb-dropdown-trigger { min-height: 44px; }
+            .content-body { padding: 12px 4px; }
+            .page-header { padding: 0 16px; height: auto; min-height: 56px; }
+            .toast-wrap { left: 16px; right: 16px; bottom: 16px; align-items: flex-end; }
+            .toast-item { min-width: 0; max-width: 100%; }
+        }
+        @media print { #sidebar, .sb-backdrop, .sb-open-btn { display: none !important; } }
     </style>
 </head>
 <body class="font-sans antialiased">
 <div class="layout-wrap">
+    <div class="sb-backdrop" id="sbBackdrop"></div>
 
     {{-- ═══════════════════════════════
          SIDEBAR
@@ -464,7 +494,7 @@
                 <div class="sb-brand-name">SGL - CREATIV DEMO</div>
                 <div class="sb-brand-sub">Sistema de Gestão </div>
             </div>
-            <button id="toggleBtn" class="sb-toggle" title="Colapsar">
+            <button id="toggleBtn" class="sb-toggle" title="Menu" aria-label="Fechar ou colapsar o menu">
                 <i class="fas fa-bars" style="font-size:11px;"></i>
             </button>
         </div>
@@ -787,7 +817,7 @@
 </div>
 
 {{-- Scripts --}}
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script>
@@ -826,11 +856,29 @@
         var sidebar = document.getElementById('sidebar');
         var btn     = document.getElementById('toggleBtn');
 
-        if (localStorage.getItem('sb-collapsed') === '1') {
-            sidebar.classList.add('collapsed');
+        var abrir   = document.getElementById('sbOpenBtn');
+        var gaveta  = window.matchMedia('(max-width: 991.98px)');
+
+        function mostrarGaveta(aberta) {
+            document.body.classList.toggle('sb-open', aberta);
+            abrir.setAttribute('aria-expanded', aberta ? 'true' : 'false');
         }
+        // Na gaveta o menu está sempre completo; "colapsado" só existe em ecrã grande
+        function ajustarEcra() {
+            mostrarGaveta(false);
+            sidebar.classList.toggle('collapsed', !gaveta.matches && localStorage.getItem('sb-collapsed') === '1');
+        }
+        ajustarEcra();
+        gaveta.addEventListener('change', ajustarEcra);
+
+        abrir.addEventListener('click', function () { mostrarGaveta(true); btn.focus(); });
+        document.getElementById('sbBackdrop').addEventListener('click', function () { mostrarGaveta(false); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && document.body.classList.contains('sb-open')) { mostrarGaveta(false); abrir.focus(); }
+        });
 
         btn.addEventListener('click', function () {
+            if (gaveta.matches) { mostrarGaveta(false); abrir.focus(); return; }
             sidebar.classList.toggle('collapsed');
             localStorage.setItem('sb-collapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
         });

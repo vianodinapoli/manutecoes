@@ -6,32 +6,110 @@ use App\Models\FuelLog;
 use App\Models\FuelEntry;
 use App\Models\FuelSettlement;
 use App\Models\Tank;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class FuelController extends Controller
 {
+    private const MENSAGENS = [
+        'end_counter.gt' => 'O contador final tem de ser maior que o inicial.',
+    ];
+
+    private const POR_PAGINA = 25;
+
     public function index(Request $request)
     {
-        $tanques  = Tank::all();
-        $fromDate = $request->from_date;
-        $toDate   = $request->to_date;
-        $tankId   = $request->filter_tank_id;
-        $company  = $request->company;
+        $tanques = Tank::all();
+        $filtros = $this->filtros($request);
 
-        $queryEntradas = DB::table('fuel_entries')
+        $movimentos = $this->ordenar($this->movimentos($filtros), $filtros)
+            ->paginate(self::POR_PAGINA)
+            ->withQueryString();
+
+        // Totais de TODOS os movimentos filtrados, não só da página
+        $totais = $this->movimentos($filtros)
+            ->selectRaw('tipo, COUNT(*) as n, SUM(quantity) as litros')
+            ->groupBy('tipo')->get()->keyBy('tipo');
+
+        [$labelsCompostas, $datasets] = $this->grafico($filtros);
+
+        return view('fuel.index', [
+            'tanques'              => $tanques,
+            'movimentos'           => $movimentos,
+            'filtros'              => $filtros,
+            'labelsCompostas'      => $labelsCompostas,
+            'datasets'             => $datasets,
+            'totalConsumidoFiltro' => (float) ($totais['SAÍDA']->litros ?? 0),
+            'totalEntradaFiltro'   => (float) ($totais['ENTRADA']->litros ?? 0),
+            'contagemRegistos'     => (int) $totais->sum('n'),
+            'saldosEmpresas'       => $this->saldosEmpresas(),
+        ]);
+    }
+
+    /** Todos os movimentos filtrados (para o PDF). */
+    public function exportarJson(Request $request)
+    {
+        $filtros = $this->filtros($request);
+
+        return response()->json($this->ordenar($this->movimentos($filtros), $filtros)->get());
+    }
+
+    /** Todos os movimentos filtrados, em Excel. */
+    public function exportarExcel(Request $request)
+    {
+        $filtros = $this->filtros($request);
+
+        return \App\Exports\RelatorioCombustivelXlsx::gerar(
+            $this->ordenar($this->movimentos($filtros), $filtros)->get(),
+            $filtros
+        );
+    }
+
+    /* ── consultas ── */
+
+    private function filtros(Request $request): array
+    {
+        // Um filtro inválido no endereço é ignorado, em vez de dar erro
+        $v = validator($request->query(), [
+            'from_date'      => 'nullable|date_format:Y-m-d',
+            'to_date'        => 'nullable|date_format:Y-m-d',
+            'filter_tank_id' => 'nullable|integer',
+            'company'        => 'nullable|string|max:100',
+            'q'              => 'nullable|string|max:100',
+            'ordem'          => 'nullable|in:date,quantity',
+            'dir'            => 'nullable|in:asc,desc',
+        ])->valid();
+
+        return [
+            'from_date'      => $v['from_date'] ?? null,
+            'to_date'        => $v['to_date'] ?? null,
+            'filter_tank_id' => $v['filter_tank_id'] ?? null,
+            'company'        => $v['company'] ?? null,
+            'q'              => trim($v['q'] ?? ''),
+            'ordem'          => $v['ordem'] ?? 'date',
+            'dir'            => $v['dir'] ?? 'desc',
+        ];
+    }
+
+    /** Entradas + saídas numa só consulta, já filtradas. */
+    private function movimentos(array $f): Builder
+    {
+        $entradas = DB::table('fuel_entries')
             ->leftJoin('tanks', 'fuel_entries.tank_id', '=', 'tanks.id')
             ->select(
                 'fuel_entries.id', 'fuel_entries.date',
                 'fuel_entries.supplier as ident',
                 DB::raw("'' as company"), 'fuel_entries.quantity',
                 DB::raw("'' as operator"), DB::raw("'' as driver"),
-                DB::raw("NULL as start_counter"), DB::raw("NULL as end_counter"),
-                DB::raw("NULL as km"), DB::raw("NULL as notes"),
+                DB::raw('NULL as start_counter'), DB::raw('NULL as end_counter'),
+                DB::raw('NULL as km'), DB::raw('NULL as notes'),
                 'tanks.nome as tanque_nome', DB::raw("'ENTRADA' as tipo"), 'fuel_entries.created_at'
             );
 
-        $querySaidas = DB::table('fuel_logs')
+        $saidas = DB::table('fuel_logs')
             ->leftJoin('tanks', 'fuel_logs.tank_id', '=', 'tanks.id')
             ->select(
                 'fuel_logs.id', 'fuel_logs.date', 'fuel_logs.plate as ident',
@@ -41,86 +119,67 @@ class FuelController extends Controller
                 'tanks.nome as tanque_nome', DB::raw("'SAÍDA' as tipo"), 'fuel_logs.created_at'
             );
 
-        if ($fromDate) { $queryEntradas->where('fuel_entries.date', '>=', $fromDate); $querySaidas->where('fuel_logs.date', '>=', $fromDate); }
-        if ($toDate)   { $queryEntradas->where('fuel_entries.date', '<=', $toDate);   $querySaidas->where('fuel_logs.date', '<=', $toDate); }
-        if ($tankId)   { $queryEntradas->where('fuel_entries.tank_id', $tankId);       $querySaidas->where('fuel_logs.tank_id', $tankId); }
-
-        if ($company) {
-            $querySaidas->where('fuel_logs.company', 'LIKE', "%{$company}%");
-            $historico = $querySaidas->orderBy('date', 'desc')->get();
-        } else {
-            $historico = $queryEntradas->union($querySaidas)->orderBy('date', 'desc')->get();
+        foreach (['fuel_entries' => $entradas, 'fuel_logs' => $saidas] as $tabela => $q) {
+            if ($f['from_date'])      { $q->where("$tabela.date", '>=', $f['from_date']); }
+            if ($f['to_date'])        { $q->where("$tabela.date", '<=', $f['to_date']); }
+            if ($f['filter_tank_id']) { $q->where("$tabela.tank_id", $f['filter_tank_id']); }
         }
 
-        $totalConsumidoFiltro = $historico->where('tipo', 'SAÍDA')->sum('quantity');
-        $totalEntradaFiltro   = $historico->where('tipo', 'ENTRADA')->sum('quantity');
-        $contagemRegistos     = $historico->count();
-        $capacidadeTotal      = $tanques->sum('capacidade');
-        $restante             = $tanques->sum('stock_atual');
-        $percentagem          = $capacidadeTotal > 0 ? ($restante / $capacidadeTotal) * 100 : 0;
+        // Entradas não têm empresa: filtrar por empresa exclui-as
+        if ($f['company']) {
+            $saidas->where('fuel_logs.company', 'LIKE', "%{$f['company']}%");
+        }
 
-        // ── Gráfico ──
-        $ultimasDatas          = $historico->pluck('date')->unique()->sort()->take(-10);
-        $movimentosProcessados = collect();
-        foreach ($historico->whereIn('date', $ultimasDatas) as $reg) {
-            $nomeTanque  = trim($reg->tanque_nome);
-            $nomeEmpresa = trim($reg->company);
-            if ($reg->tipo == 'SAÍDA') {
-                $movimentosProcessados->push(['date' => $reg->date, 'label' => $nomeTanque,  'tipo' => 'SAÍDA',   'quantity' => $reg->quantity]);
-                if (!empty($nomeEmpresa) && $nomeEmpresa !== 'N/A' && strtolower($nomeEmpresa) !== strtolower($nomeTanque))
-                    $movimentosProcessados->push(['date' => $reg->date, 'label' => $nomeEmpresa, 'tipo' => 'SAÍDA', 'quantity' => $reg->quantity]);
-            } else {
-                $movimentosProcessados->push(['date' => $reg->date, 'label' => $nomeTanque, 'tipo' => 'ENTRADA', 'quantity' => $reg->quantity]);
+        $q = DB::query()->fromSub($f['company'] ? $saidas : $entradas->unionAll($saidas), 'm');
+
+        if ($f['q'] !== '') {
+            $q->where(function ($w) use ($f) {
+                foreach (['ident', 'company', 'driver', 'operator', 'tanque_nome', 'notes'] as $coluna) {
+                    $w->orWhere($coluna, 'LIKE', "%{$f['q']}%");
+                }
+            });
+        }
+
+        return $q;
+    }
+
+    private function ordenar(Builder $q, array $f): Builder
+    {
+        return $q->orderBy($f['ordem'], $f['dir'])->orderByDesc('created_at')->orderByDesc('tipo')->orderByDesc('id');
+    }
+
+    /** Últimos 10 dias com movimento, por tanque e por empresa. */
+    private function grafico(array $filtros): array
+    {
+        $datas = $this->movimentos($filtros)->distinct()->orderByDesc('date')->limit(10)->pluck('date');
+
+        $linhas = $this->movimentos($filtros)->whereIn('date', $datas)
+            ->selectRaw('date, tipo, tanque_nome, company, SUM(quantity) as quantity')
+            ->groupBy('date', 'tipo', 'tanque_nome', 'company')
+            ->orderByDesc('date')->get();
+
+        $barras = [];
+        $somar = function ($reg, string $label) use (&$barras) {
+            $chave = $reg->date . '|' . $label;
+            $barras[$chave] ??= ['label' => [date('d/m', strtotime($reg->date)), $label], 'SAÍDA' => 0, 'ENTRADA' => 0];
+            $barras[$chave][$reg->tipo] += $reg->quantity;
+        };
+
+        foreach ($linhas as $reg) {
+            $tanque  = trim((string) $reg->tanque_nome);
+            $empresa = trim((string) $reg->company);
+
+            $somar($reg, $tanque);
+            if ($reg->tipo === 'SAÍDA' && $empresa !== '' && $empresa !== 'N/A' && $this->chave($empresa) !== $this->chave($tanque)) {
+                $somar($reg, $empresa);
             }
         }
-        $dadosAgrupados  = $movimentosProcessados->groupBy(fn($i) => date('d/m', strtotime($i['date'])) . ' - ' . $i['label']);
-        $labelsCompostas = $dataSaidas = $dataEntradas = [];
-        foreach ($dadosAgrupados as $chave => $movs) {
-            $labelsCompostas[] = explode(' - ', $chave);
-            $dataSaidas[]      = $movs->where('tipo', 'SAÍDA')->sum('quantity');
-            $dataEntradas[]    = $movs->where('tipo', 'ENTRADA')->sum('quantity');
-        }
-        $datasets = [
-            ['label' => 'Saídas (Consumo)',  'data' => $dataSaidas,   'backgroundColor' => '#db5246', 'stack' => 'combustivel', 'borderRadius' => 4],
-            ['label' => 'Entradas (Atesto)', 'data' => $dataEntradas, 'backgroundColor' => '#62c48e', 'stack' => 'combustivel', 'borderRadius' => 4],
-        ];
+        $barras = collect($barras)->values();
 
-        // ── Saldos por empresa (global, sem filtro de data) ──
-        $saidasPorEmpresa = DB::table('fuel_logs')
-            ->join('tanks', 'fuel_logs.tank_id', '=', 'tanks.id')
-            ->select('fuel_logs.company', DB::raw('SUM(fuel_logs.quantity) as total'), DB::raw('COUNT(*) as movimentos'))
-            ->whereNotNull('fuel_logs.company')
-            ->where('fuel_logs.company', '!=', '')
-            ->where('fuel_logs.company', '!=', 'N/A')
-            ->whereRaw('LOWER(TRIM(fuel_logs.company)) != LOWER(TRIM(tanks.owner))') // só dívida cruzada
-            ->groupBy('fuel_logs.company')
-            ->orderByDesc('total')
-            ->get();
-
-        $acertosPorEmpresa = DB::table('fuel_settlements')
-            ->select('company', DB::raw('SUM(quantity) as total_acertado'))
-            ->groupBy('company')->get()->keyBy('company');
-
-        $saldosEmpresas = [];
-        foreach ($saidasPorEmpresa as $row) {
-            $acertado = isset($acertosPorEmpresa[$row->company]) ? (float) $acertosPorEmpresa[$row->company]->total_acertado : 0;
-            $divida   = max(0, (float) $row->total - $acertado);
-            $saldosEmpresas[$row->company] = [
-                'saidas'     => (float) $row->total,
-                'acertado'   => $acertado,
-                'divida'     => $divida,
-                'movimentos' => (int) $row->movimentos,
-                'historico'  => DB::table('fuel_logs')->where('company', $row->company)->orderBy('date', 'desc')->limit(3)->get(['date', 'quantity', 'plate']),
-                'acertos'    => DB::table('fuel_settlements')->where('company', $row->company)->orderBy('date', 'desc')->limit(3)->get(['date', 'quantity', 'notes']),
-            ];
-        }
-        uasort($saldosEmpresas, fn($a, $b) => $b['divida'] <=> $a['divida']);
-
-        return view('fuel.index', compact(
-            'tanques', 'historico', 'labelsCompostas', 'datasets',
-            'totalConsumidoFiltro', 'totalEntradaFiltro', 'contagemRegistos',
-            'capacidadeTotal', 'restante', 'percentagem', 'saldosEmpresas'
-        ));
+        return [$barras->pluck('label')->all(), [
+            ['label' => 'Saídas (Consumo)',  'data' => $barras->pluck('SAÍDA')->all(),   'backgroundColor' => '#db5246', 'stack' => 'combustivel', 'borderRadius' => 4],
+            ['label' => 'Entradas (Atesto)', 'data' => $barras->pluck('ENTRADA')->all(), 'backgroundColor' => '#62c48e', 'stack' => 'combustivel', 'borderRadius' => 4],
+        ]];
     }
 
     // ── Criar Novo Tanque ──
@@ -146,37 +205,80 @@ class FuelController extends Controller
         return redirect()->route('fuel.index')->with('success', 'Tanque "' . trim($data['nome']) . '" criado com sucesso.');
     }
 
+    // ── Editar Tanque (nome, proprietário e capacidade; o stock só muda por movimentos) ──
+    public function updateTank(Request $request, Tank $tank)
+    {
+        $data = $request->validate([
+            'nome'       => ['required', 'string', 'max:100', Rule::unique('tanks', 'nome')->ignore($tank->id)->where(
+                // dois tanques antigos com o mesmo nome: só se valida quando o nome muda
+                fn ($q) => $request->input('nome') === $tank->nome ? $q->whereRaw('1 = 0') : $q
+            )],
+            'owner'      => 'required|string|max:100',
+            'capacidade' => 'required|numeric|min:' . max(1, $tank->stock_atual),
+        ], [
+            'nome.unique'    => 'Já existe um tanque com esse nome.',
+            'capacidade.min' => 'A capacidade não pode ser menor que o stock actual.',
+        ]);
+
+        $tank->update(array_map('trim', $data));
+
+        return redirect()->route('fuel.index')->with('success', 'Tanque "' . $tank->nome . '" atualizado.');
+    }
+
     // ── Registar Saída ──
     public function store(Request $request)
     {
-        $request->validate([
-            'tank_id' => 'required|exists:tanks,id', 'date' => 'required|date',
-            'plate' => 'required', 'start_counter' => 'required|numeric', 'end_counter' => 'required|numeric',
-            'km' => 'nullable|integer|min:0', 'notes' => 'nullable|string|max:255',
-        ]);
-        $quantidade = $request->end_counter - $request->start_counter;
-        FuelLog::create([
-            'tank_id' => $request->tank_id, 'date' => $request->date, 'plate' => $request->plate,
-            'company' => $request->company ?? 'N/A',
-            'start_counter' => $request->start_counter, 'end_counter' => $request->end_counter,
-            'quantity' => $quantidade,
-            'operator' => $request->operator ?? auth()->user()->name ?? 'Sistema',
-            'driver'   => $request->driver ?? 'Não informado',
-            'km'       => $request->km,
-            'notes'    => $request->notes ?: null,
-        ]);
-        $tanque = Tank::find($request->tank_id);
-        if ($tanque) { $tanque->stock_atual -= $quantidade; $tanque->save(); }
+        $dados = $request->validate([
+            'tank_id'       => 'required|exists:tanks,id',
+            'date'          => 'required|date',
+            'plate'         => 'required|string|max:50',
+            'start_counter' => 'required|numeric|min:0',
+            'end_counter'   => 'required|numeric|gt:start_counter',
+            'company'       => 'nullable|string|max:100',
+            'operator'      => 'nullable|string|max:100',
+            'driver'        => 'nullable|string|max:100',
+            'km'            => 'nullable|integer|min:0',
+            'notes'         => 'nullable|string|max:255',
+        ], self::MENSAGENS);
+
+        $quantidade = $dados['end_counter'] - $dados['start_counter'];
+
+        DB::transaction(function () use ($dados, $quantidade) {
+            Tank::movimentar([$dados['tank_id'] => -$quantidade], 'end_counter');
+
+            FuelLog::create([
+                'tank_id'       => $dados['tank_id'],
+                'date'          => $dados['date'],
+                'plate'         => $dados['plate'],
+                'company'       => ($dados['company'] ?? null) ?: 'N/A',
+                'start_counter' => $dados['start_counter'],
+                'end_counter'   => $dados['end_counter'],
+                'quantity'      => $quantidade,
+                'operator'      => ($dados['operator'] ?? null) ?: (auth()->user()->name ?? 'Sistema'),
+                'driver'        => ($dados['driver'] ?? null) ?: 'Não informado',
+                'km'            => $dados['km'] ?? null,
+                'notes'         => ($dados['notes'] ?? null) ?: null,
+            ]);
+        });
+
         return redirect()->back()->with('success', 'Abastecimento registado!');
     }
 
     // ── Registar Entrada ──
     public function storeEntry(Request $request)
     {
-        $request->validate(['tank_id' => 'required|exists:tanks,id', 'quantity' => 'required|numeric|min:0', 'date' => 'required|date']);
-        FuelEntry::create(['date' => $request->date, 'quantity' => $request->quantity, 'supplier' => $request->supplier, 'tank_id' => $request->tank_id]);
-        $tanque = Tank::find($request->tank_id);
-        if ($tanque) { $tanque->stock_atual += $request->quantity; $tanque->save(); }
+        $dados = $request->validate([
+            'tank_id'  => 'required|exists:tanks,id',
+            'quantity' => 'required|numeric|min:1',
+            'date'     => 'required|date',
+            'supplier' => 'nullable|string|max:255',
+        ]);
+
+        DB::transaction(function () use ($dados) {
+            Tank::movimentar([$dados['tank_id'] => (float) $dados['quantity']]);
+            FuelEntry::create($dados);
+        });
+
         return redirect()->back()->with('success', 'Stock reforçado!');
     }
 
@@ -191,28 +293,32 @@ class FuelController extends Controller
             'notes'    => 'nullable|string|max:255',
         ]);
 
-        $totalSaidas  = FuelLog::where('company', $request->company)->sum('quantity');
-        $totalAcertos = FuelSettlement::where('company', $request->company)->sum('quantity');
-        $divida       = $totalSaidas - $totalAcertos;
+        [$divida, $dono] = DB::transaction(function () use ($request) {
+            // Bloqueia o tanque antes de ler a dívida: duas devoluções ao mesmo tempo não a ultrapassam.
+            // O dono do tanque que recebe é quem recebe a devolução.
+            $tanque = Tank::lockForUpdate()->findOrFail($request->tank_id);
+            $divida = $this->dividaAoDono($request->company, $tanque->owner);
 
-        if ($request->quantity > $divida) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Não pode devolver ' . number_format($request->quantity, 0) . 'L. A dívida actual é de ' . number_format($divida, 0) . 'L.',
-            ], 422);
-        }
+            if ($request->quantity > $divida) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'Não pode devolver ' . number_format($request->quantity, 0, ',', '.') . 'L. A dívida actual a '
+                        . ($tanque->owner ?: 'este tanque (sem proprietário)') . ' é de ' . number_format($divida, 0, ',', '.') . 'L.',
+                ]);
+            }
 
-        FuelSettlement::create([
-            'company'    => $request->company,
-            'tank_id'    => $request->tank_id,
-            'date'       => $request->date,
-            'quantity'   => $request->quantity,
-            'notes'      => $request->notes,
-            'created_by' => auth()->id(),
-        ]);
+            Tank::movimentar([$request->tank_id => (float) $request->quantity]);
 
-        $tanque = Tank::find($request->tank_id);
-        if ($tanque) { $tanque->stock_atual += $request->quantity; $tanque->save(); }
+            FuelSettlement::create([
+                'company'    => $request->company,
+                'tank_id'    => $request->tank_id,
+                'date'       => $request->date,
+                'quantity'   => $request->quantity,
+                'notes'      => $request->notes,
+                'created_by' => auth()->id(),
+            ]);
+
+            return [$divida, $tanque->owner];
+        });
 
         $novasDivida = max(0, $divida - $request->quantity);
 
@@ -220,59 +326,179 @@ class FuelController extends Controller
             'success'     => true,
             'nova_divida' => $novasDivida,
             'message'     => $novasDivida == 0
-                ? $request->company . ' está quite! Dívida totalmente liquidada.'
-                : 'Devolvidos ' . number_format($request->quantity, 0) . 'L. Dívida restante: ' . number_format($novasDivida, 0) . 'L.',
+                ? $request->company . ' está quite com ' . $dono . '!'
+                : 'Devolvidos ' . number_format($request->quantity, 0, ',', '.') . 'L. Dívida restante a ' . $dono . ': ' . number_format($novasDivida, 0, ',', '.') . 'L.',
         ]);
     }
 
     // ── Atualizar Entrada ──
     public function updateEntry(Request $request, $id)
     {
-        $request->validate(['tank_id' => 'required|exists:tanks,id', 'date' => 'required|date', 'quantity' => 'required|numeric|min:1', 'supplier' => 'nullable|string|max:255']);
-        $entry = FuelEntry::findOrFail($id);
-        $tank  = Tank::findOrFail($entry->tank_id);
-        $tank->stock_atual -= $entry->quantity;
-        if ($entry->tank_id != $request->tank_id) { $tank->save(); $tank = Tank::findOrFail($request->tank_id); }
-        $tank->stock_atual += $request->quantity;
-        $tank->save();
-        $entry->update(['tank_id' => $request->tank_id, 'date' => $request->date, 'quantity' => $request->quantity, 'supplier' => $request->supplier]);
+        $dados = $request->validate([
+            'tank_id'  => 'required|exists:tanks,id',
+            'date'     => 'required|date',
+            'quantity' => 'required|numeric|min:1',
+            'supplier' => 'nullable|string|max:255',
+        ]);
+
+        DB::transaction(function () use ($dados, $id) {
+            $entry = FuelEntry::lockForUpdate()->findOrFail($id);
+
+            Tank::movimentar($this->somar(
+                [$entry->tank_id, -$entry->quantity],
+                [$dados['tank_id'], (float) $dados['quantity']],
+            ));
+
+            $entry->update($dados);
+        });
+
         return redirect()->route('fuel.index')->with('success', 'Entrada atualizada.');
     }
 
     // ── Eliminar Saída — devolve litros ao tanque ──
     public function destroyLog($id)
     {
-        $log    = FuelLog::findOrFail($id);
-        $tanque = Tank::find($log->tank_id);
-        if ($tanque) { $tanque->stock_atual += $log->quantity; $tanque->save(); }
-        $log->delete();
+        DB::transaction(function () use ($id) {
+            $log = FuelLog::lockForUpdate()->findOrFail($id);
+            Tank::movimentar($this->somar([$log->tank_id, $log->quantity]));
+            $log->delete();
+        });
+
         return response()->json(['success' => true]);
     }
 
     // ── Eliminar Entrada — remove litros do tanque ──
     public function destroyEntry($id)
     {
-        $entry  = FuelEntry::findOrFail($id);
-        $tanque = Tank::find($entry->tank_id);
-        if ($tanque) { $tanque->stock_atual -= $entry->quantity; if ($tanque->stock_atual < 0) $tanque->stock_atual = 0; $tanque->save(); }
-        $entry->delete();
+        DB::transaction(function () use ($id) {
+            $entry = FuelEntry::lockForUpdate()->findOrFail($id);
+            Tank::movimentar($this->somar([$entry->tank_id, -$entry->quantity]));
+            $entry->delete();
+        });
+
         return response()->json(['success' => true]);
     }
 
-    public function editLog($id)      { return view('fuel.edit_log', ['log' => FuelLog::findOrFail($id), 'tanques' => Tank::all()]); }
     public function getLogJson($id)   { return response()->json(FuelLog::findOrFail($id)); }
     public function getEntryJson($id) { return response()->json(FuelEntry::findOrFail($id)); }
 
     // ── Atualizar Saída ──
     public function updateLog(Request $request, $id)
     {
-        $log    = FuelLog::findOrFail($id);
-        $tanque = Tank::find($log->tank_id);
-        if ($tanque) $tanque->stock_atual += $log->quantity;
-        $quantidade = $request->end_counter - $request->start_counter;
-        $request->validate(['km' => 'nullable|integer|min:0', 'notes' => 'nullable|string|max:255']);
-        $log->update(array_merge($request->all(), ['quantity' => $quantidade]));
-        if ($tanque) { $tanque->stock_atual -= $quantidade; $tanque->save(); }
+        $dados = $request->validate([
+            'tank_id'       => 'sometimes|required|exists:tanks,id',
+            'date'          => 'sometimes|required|date',
+            'plate'         => 'required|string|max:50',
+            'start_counter' => 'required|numeric|min:0',
+            'end_counter'   => 'required|numeric|gt:start_counter',
+            'company'       => 'nullable|string|max:100',
+            'km'            => 'nullable|integer|min:0',
+            'notes'         => 'nullable|string|max:255',
+        ], self::MENSAGENS);
+
+        $quantidade = $dados['end_counter'] - $dados['start_counter'];
+
+        if (array_key_exists('company', $dados)) {
+            $dados['company'] = $dados['company'] ?: 'N/A';
+        }
+
+        DB::transaction(function () use ($dados, $quantidade, $id) {
+            $log = FuelLog::lockForUpdate()->findOrFail($id);
+
+            Tank::movimentar($this->somar(
+                [$log->tank_id, $log->quantity],
+                [$dados['tank_id'] ?? $log->tank_id, -$quantidade],
+            ), 'end_counter');
+
+            $log->update($dados + ['quantity' => $quantidade]);
+        });
+
         return response()->json(['success' => true, 'message' => 'Atualizado com sucesso!']);
+    }
+
+    /* ── helpers ── */
+
+    /** Soma movimentos [tank_id, litros] por tanque (o mesmo tanque só conta pelo saldo). */
+    private function somar(array ...$movimentos): array
+    {
+        $totais = [];
+        foreach ($movimentos as [$tankId, $litros]) {
+            $totais[(int) $tankId] = ($totais[(int) $tankId] ?? 0) + $litros;
+        }
+
+        return $totais;
+    }
+
+    /** Nome da empresa para comparar: sem espaços a mais nem diferenças de maiúsculas. */
+    private function chave(?string $nome): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $nome)));
+    }
+
+    /**
+     * Dívida por empresa E por dono do tanque: o que a empresa tira de tanques de outro proprietário,
+     * menos o que devolveu aos tanques desse mesmo proprietário. Ex.: a Portocargas abastece num tanque
+     * da Bymoze → deve à Bymoze; devolver num tanque da FEM não abate essa dívida.
+     * Tanques sem proprietário e saídas sem empresa não geram dívida.
+     */
+    private function saldosEmpresas(): array
+    {
+        $saidas = DB::table('fuel_logs')
+            ->join('tanks', 'fuel_logs.tank_id', '=', 'tanks.id')
+            ->selectRaw('fuel_logs.company, tanks.owner, SUM(fuel_logs.quantity) as litros, COUNT(*) as movimentos')
+            ->groupBy('fuel_logs.company', 'tanks.owner')
+            ->get();
+
+        $devolucoes = DB::table('fuel_settlements')
+            ->join('tanks', 'fuel_settlements.tank_id', '=', 'tanks.id')
+            ->selectRaw('fuel_settlements.company, tanks.owner, SUM(fuel_settlements.quantity) as litros')
+            ->groupBy('fuel_settlements.company', 'tanks.owner')
+            ->get();
+
+        $acertos = [];
+        foreach ($devolucoes as $d) {
+            $empresa = $this->chave($d->company);
+            $dono    = $this->chave($d->owner);
+            $acertos[$empresa][$dono] = ($acertos[$empresa][$dono] ?? 0) + (float) $d->litros;
+        }
+
+        $saldos = [];
+        foreach ($saidas as $r) {
+            $empresa = $this->chave($r->company);
+            $dono    = $this->chave($r->owner);
+            if (in_array($empresa, ['', 'n/a'], true) || $dono === '' || $empresa === $dono) {
+                continue;
+            }
+
+            $saldos[$empresa] ??= ['empresa' => trim($r->company), 'movimentos' => 0, 'credores' => []];
+            $saldos[$empresa]['movimentos'] += (int) $r->movimentos;
+            $saldos[$empresa]['credores'][$dono] ??= ['nome' => trim($r->owner), 'saidas' => 0.0];
+            $saldos[$empresa]['credores'][$dono]['saidas'] += (float) $r->litros;
+        }
+
+        foreach ($saldos as $empresa => &$s) {
+            foreach ($s['credores'] as $dono => &$c) {
+                // Só conta até ao que deve a este dono: o excesso não paga a dívida a outro
+                $c['acertado'] = min($c['saidas'], $acertos[$empresa][$dono] ?? 0.0);
+                $c['divida']   = $c['saidas'] - $c['acertado'];
+            }
+            unset($c);
+
+            uasort($s['credores'], fn ($a, $b) => $b['divida'] <=> $a['divida']);
+            foreach (['saidas', 'acertado', 'divida'] as $campo) {
+                $s[$campo] = (float) array_sum(array_column($s['credores'], $campo));
+            }
+        }
+        unset($s);
+
+        uasort($saldos, fn ($a, $b) => $b['divida'] <=> $a['divida']);
+
+        return $saldos;
+    }
+
+    /** Dívida de uma empresa ao dono de um tanque (mesma regra dos cartões). */
+    private function dividaAoDono(string $empresa, ?string $dono): float
+    {
+        return $this->saldosEmpresas()[$this->chave($empresa)]['credores'][$this->chave($dono)]['divida'] ?? 0.0;
     }
 }

@@ -18,11 +18,11 @@ class DischargeOperationController extends Controller
                 'items',
                 // camiões que ainda não chegaram à balança (base do alerta amarelo/vermelho)
                 'discharges' => fn ($q) => $q->whereIn('status', ['pending', 'in_transit'])
-                                             ->whereNotNull('hora_saida_porto'),
+                                             ->where(fn ($w) => $w->whereNotNull('saiu_porto_em')->orWhereNotNull('hora_saida_porto')),
             ])
             ->withCount([
                 'discharges',
-                'discharges as pendentes_count'   => fn ($q) => $q->whereIn('status', ['pending', 'in_transit']),
+                'discharges as pendentes_count'   => fn ($q) => $q->where('status', '!=', 'confirmed'),
                 'discharges as confirmadas_count' => fn ($q) => $q->where('status', 'confirmed'),
             ])
             ->withSum('discharges', 'peso_liquido')
@@ -30,10 +30,11 @@ class DischargeOperationController extends Controller
             ->latest()
             ->get();
 
-        // Saída do porto mais antiga entre os camiões por chegar à balança (data + hora_saida_porto)
+        // Saída do porto mais antiga entre os camiões por chegar à balança
         $operations->each(function ($op) {
             $ts = $op->discharges
-                ->map(fn ($d) => Carbon::parse($d->data->format('Y-m-d') . ' ' . substr((string) $d->hora_saida_porto, 0, 5))->timestamp)
+                ->map(fn ($d) => $d->inicioTransito()?->timestamp)
+                ->filter()
                 ->min();
 
             $op->pendente_desde = $ts ? Carbon::createFromTimestamp($ts) : null;
@@ -114,13 +115,13 @@ class DischargeOperationController extends Controller
         $operation->load(['items', 'startedBy', 'archivedBy']);
 
         $discharges = $operation->discharges()
-            ->with(['items.operationItem', 'registeredBy', 'confirmedBy'])
+            ->with(['items.operationItem', 'registeredBy', 'confirmedBy', 'atrasoJustificadoPor'])
             ->orderBy('data')->orderBy('id')
             ->get();
 
         $kgUn        = fn ($it) => $it->unidade === 'tonelada' ? 1000 : (float) $it->peso_unitario_kg;
         $confirmadas = $discharges->where('status', 'confirmed');
-        $pendentes   = $discharges->whereIn('status', ['pending', 'in_transit']);
+        $pendentes   = $discharges->where('status', '!=', 'confirmed');
 
         // ── 1. Resumo ──
         $portoKg    = (float) $discharges->sum('peso_total_estimado');
@@ -321,7 +322,7 @@ class DischargeOperationController extends Controller
         ];
 
         // ── Critérios aplicados (para constar no relatório) ──
-        $estados = ['in_transit' => 'Em trânsito', 'confirmed' => 'Confirmado', 'pending' => 'Pendente'];
+        $estados = \App\Models\Discharge::$statusLabels;
         $criterios = [];
         if (! empty($f['de']))  { $criterios[] = 'De: ' . Carbon::parse($f['de'])->format('d/m/Y'); }
         if (! empty($f['ate'])) { $criterios[] = 'Até: ' . Carbon::parse($f['ate'])->format('d/m/Y'); }

@@ -1,6 +1,6 @@
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+<link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
 
 <style>
     .kpi-card{background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:16px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
@@ -338,8 +338,8 @@
     </div>
 </div>
 
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
 <script>
 var dtTable;
 var activeFilters = { estado: '', tipo: '', localizacao: '' };
@@ -347,7 +347,7 @@ var _deleteUrl = '';
 
 $(document).ready(function () {
     dtTable = $('#machinesTable').DataTable({
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
+        language: { url: '{{ asset('vendor/datatables/pt-PT.json') }}' },
         pageLength: 10,
         order: [[0, 'asc']],
         columnDefs: [{ orderable: false, targets: -1 }]

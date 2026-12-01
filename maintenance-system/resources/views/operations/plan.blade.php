@@ -1,5 +1,5 @@
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
 <style>
     .page-title{font-size:1.05rem;font-weight:700;color:#1e293b;margin:0}
@@ -20,7 +20,7 @@
     #planTable tfoot td{font-weight:800;border-top:2px solid #e9ecef}
 </style>
 
-<div class="container-fluid py-3 px-4">
+<div class="container-fluid py-3 px-3 px-md-4">
 
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>

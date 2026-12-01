@@ -1,5 +1,5 @@
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
 <style>
     /* ── Cabeçalho ───────────────────────────────────────── */
@@ -126,8 +126,8 @@
                 $desde = ($op->pendentes_count > 0 && $op->pendente_desde)
                     ? \Carbon\Carbon::parse($op->pendente_desde)
                     : null;
-                $min = $desde ? (int) abs($desde->diffInMinutes(now())) : 0;
-                $nivel = $desde ? ($min >= 80 ? 'danger' : ($min >= 60 ? 'warn' : '')) : '';
+                $min = $desde ? max(0, (int) $desde->diffInMinutes(now())) : 0;
+                $nivel = $desde ? ($min >= config('operacoes.atraso_vermelho_min', 80) ? 'danger' : ($min >= config('operacoes.atraso_laranja_min', 60) ? 'warn' : '')) : '';
 
                 $chegada = $op->data_chegada ? \Carbon\Carbon::parse($op->data_chegada)->format('d/m/Y') : null;
                 $podeApagar = auth()->user()->hasRole('super-admin');
@@ -252,9 +252,9 @@
 @include('operations._modal')
 
 <script>
-    // ── Alertas de tempo (laranja a 1h00, vermelho a 1h20) ───────────
-const LIMITE_AMARELO = 60;
-const LIMITE_VERMELHO = 80;
+    // ── Alertas de tempo: limites em config/operacoes.php ───────────
+    const LIMITE_AMARELO = @js((int) config('operacoes.atraso_laranja_min', 60));
+    const LIMITE_VERMELHO = @js((int) config('operacoes.atraso_vermelho_min', 80));
 
     function atualizarAlertas() {
         document.querySelectorAll('.op-card[data-desde]').forEach(card => {

@@ -112,6 +112,12 @@
         .marca span { transform: rotate(-12deg); font-size: 34px; font-weight: 900; letter-spacing: 4px;
                       color: rgba(253,126,20,.16); border: 5px solid rgba(253,126,20,.16); padding: 2px 20px; border-radius: 8px; }
 
+        /* ecrã mais estreito que a folha: desliza em vez de cortar o ticket */
+        @media screen and (max-width: 210mm) {
+            html { overflow-x: auto; }
+            .toolbar { left: 0; width: 100vw; }
+            .folha { max-width: none; margin: 16px 0; }
+        }
         @media print {
             body { background: #fff; }
             .toolbar, .guias { display: none !important; }

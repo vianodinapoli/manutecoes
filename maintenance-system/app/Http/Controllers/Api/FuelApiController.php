@@ -100,7 +100,7 @@ class FuelApiController extends Controller
         $quantidade = $dados['end_counter'] - $dados['start_counter'];
 
         $log = DB::transaction(function () use ($dados, $quantidade, $request) {
-            $tanque = Tank::lockForUpdate()->findOrFail($dados['tank_id']);
+            Tank::movimentar([$dados['tank_id'] => -$quantidade], 'end_counter');
 
             $log = FuelLog::create([
                 'tank_id'       => $dados['tank_id'],
@@ -116,9 +116,6 @@ class FuelApiController extends Controller
                 'km'            => $dados['km'] ?? null,
                 'notes'         => ($dados['notes'] ?? null) ?: null,
             ]);
-
-            $tanque->stock_atual -= $quantidade;
-            $tanque->save();
 
             return $log;
         });
@@ -142,7 +139,7 @@ class FuelApiController extends Controller
         ]);
 
         $entrada = DB::transaction(function () use ($dados) {
-            $tanque = Tank::lockForUpdate()->findOrFail($dados['tank_id']);
+            Tank::movimentar([$dados['tank_id'] => (float) $dados['quantity']]);
 
             $entrada = FuelEntry::create([
                 'date'     => $dados['date'],
@@ -150,9 +147,6 @@ class FuelApiController extends Controller
                 'supplier' => $dados['supplier'] ?? null,
                 'tank_id'  => $dados['tank_id'],
             ]);
-
-            $tanque->stock_atual += $dados['quantity'];
-            $tanque->save();
 
             return $entrada;
         });

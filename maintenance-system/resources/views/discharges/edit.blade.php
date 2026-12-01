@@ -44,11 +44,6 @@
                    value="{{ old('numero_guia', $discharge->numero_guia) }}" required>
             @error('numero_guia')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Hora de Saída do Porto</label>
-            <input type="time" name="hora_saida_porto" class="form-control"
-                   value="{{ old('hora_saida_porto', $discharge->hora_saida_porto) }}">
-        </div>
     </div>
 
     {{-- Transporte --}}

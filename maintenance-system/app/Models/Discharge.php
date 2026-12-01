@@ -112,7 +112,7 @@ class Discharge extends Model
         }
 
         if ($this->data && $this->hora_saida_porto) {
-            return Carbon::parse($this->data->format('Y-m-d') . ' ' . substr((string) $this->hora_saida_porto, 0, 5));
+            return Carbon::parse($this->data->format('Y-m-d') . ' ' . substr((string) $this->hora_saida_porto, 0, 5), 'Africa/Maputo');
         }
 
         return null;

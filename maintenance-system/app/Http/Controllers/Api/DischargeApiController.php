@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Discharge;
 use App\Models\DischargeOperation;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class DischargeApiController extends Controller
@@ -31,7 +33,16 @@ class DischargeApiController extends Controller
 
     public function store(Request $request)
     {
+        // Reenvio do tablet (o servidor já guardou mas a resposta perdeu-se):
+        // devolve o registo que já existe, sem criar outro e sem validar a guia de novo.
+        $uuid = $request->input('client_uuid');
+        $uuid = is_string($uuid) ? Str::lower($uuid) : $uuid;
+        if (Str::isUuid($uuid) && $existente = Discharge::where('client_uuid', $uuid)->first()) {
+            return $this->respostaRegistada($existente, true);
+        }
+
         $request->validate([
+            'client_uuid'      => 'nullable|uuid',
             'operation_id'     => 'required|exists:discharge_operations,id',
             'data'             => 'required|date',
             'motorista'        => 'required|string|max:100',
@@ -55,41 +66,62 @@ class DischargeApiController extends Controller
         $operation = DischargeOperation::findOrFail($request->operation_id);
         abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
-        [$items, $qtys] = $this->quantidades($request, $operation, null);
+        try {
+            $discharge = DB::transaction(function () use ($request, $uuid) {
+                // Bloqueia a operação ANTES de ler o saldo: dois registos ao mesmo tempo não ultrapassam o plano
+                $operation = DischargeOperation::lockForUpdate()->findOrFail($request->operation_id);
+                abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
-        $discharge = DB::transaction(function () use ($request, $operation, $items, $qtys) {
-            $transp = $this->resolverTransportadora($operation, $request->transportadora);
+                [$items, $qtys] = $this->quantidades($request, $operation, null);
+                $transp = $this->resolverTransportadora($operation, $request->transportadora);
 
-            $discharge = Discharge::create([
-                'operation_id'     => $operation->id,
-                'data'             => $request->data,
-                'motorista'        => $request->motorista,
-                'matricula'        => $request->matricula,
-                'transportadora'   => $transp,
-                'tipo_atrelado'    => $request->tipo_atrelado,
-                'numero_guia'      => $request->numero_guia,
-                'registado_por'    => auth()->id(),
-                'status'           => 'loaded',
-                'carregado_em'     => now(),
-                'carregado_por'    => auth()->id(),
-            ] + $this->totais($items, $qtys));
+                $discharge = new Discharge([
+                    'operation_id'     => $operation->id,
+                    'data'             => $request->data,
+                    'motorista'        => $request->motorista,
+                    'matricula'        => $request->matricula,
+                    'transportadora'   => $transp,
+                    'tipo_atrelado'    => $request->tipo_atrelado,
+                    'numero_guia'      => $request->numero_guia,
+                    'registado_por'    => auth()->id(),
+                    'status'           => 'loaded',
+                    'carregado_em'     => now(),
+                    'carregado_por'    => auth()->id(),
+                ] + $this->totais($items, $qtys));
+                $discharge->client_uuid = $uuid ?: null;
+                $discharge->save();
 
-            $this->gravarItens($discharge, $qtys);
+                $this->gravarItens($discharge, $qtys);
 
-            $discharge->signature()->create([
-                'nome'         => $request->motorista,
-                'imagem'       => $request->assinatura,
-                'assinado_por' => auth()->id(),
-            ]);
+                $discharge->signature()->create([
+                    'nome'         => $request->motorista,
+                    'imagem'       => $request->assinatura,
+                    'assinado_por' => auth()->id(),
+                ]);
 
-            return $discharge;
-        });
+                return $discharge;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Dois envios simultâneos do mesmo registo: o outro ganhou, devolve esse.
+            $existente = $uuid ? Discharge::where('client_uuid', $uuid)->first() : null;
+            if (! $existente) {
+                throw $e;
+            }
 
+            return $this->respostaRegistada($existente, true);
+        }
+
+        return $this->respostaRegistada($discharge, false);
+    }
+
+    private function respostaRegistada(Discharge $discharge, bool $duplicado)
+    {
         return response()->json([
-            'id'      => $discharge->id,
-            'status'  => 'loaded',
-            'message' => 'Camião carregado e registado. Aguarda a saída do porto.',
-        ], 201);
+            'id'        => $discharge->id,
+            'status'    => $discharge->status,
+            'message'   => 'Camião carregado e registado. Aguarda a saída do porto.',
+            'duplicado' => $duplicado,
+        ], $duplicado ? 200 : 201);
     }
 
     /**

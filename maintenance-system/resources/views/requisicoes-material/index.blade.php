@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @push('styles')
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
 <style>
 /* ── Design tokens FEM ── */
 :root {
@@ -1163,8 +1163,8 @@
 
 
 @push('scripts')
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
 <script>
 // ════════════════════════════════════════════
 // Helpers de Modal
@@ -1176,7 +1176,7 @@ function hideModal(id) { bootstrap.Modal.getInstance(document.getElementById(id)
 // DataTable
 // ════════════════════════════════════════════
 const table = $('#tblRequisicoes').DataTable({
-    language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
+    language: { url: '{{ asset('vendor/datatables/pt-PT.json') }}' },
     order: [[0, 'desc']],
     pageLength: 15,
     columnDefs: [{ orderable: false, targets: -1 }],

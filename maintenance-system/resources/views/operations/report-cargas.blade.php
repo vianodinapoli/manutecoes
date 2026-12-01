@@ -10,7 +10,7 @@
         $q     = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
         $refDoc = 'CARGAS-' . str_pad($operation->id, 4, '0', STR_PAD_LEFT) . '/' . now()->format('Y');
         $maxCargas = max(1, (int) $porTransp->max('cargas'));
-        $stLbl = ['confirmed' => 'Confirmado', 'in_transit' => 'Em trânsito', 'pending' => 'Pendente'];
+        $stLbl = \App\Models\Discharge::$statusLabels;
         $extras = $operation->transportadorasExtra();
     @endphp
 
@@ -85,6 +85,18 @@
         .assin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 34px; page-break-inside: avoid; }
         .assin div { border-top: 1px solid #1e293b; padding-top: 4px; text-align: center; font-size: 10px; color: #475569; }
 
+        /* ecrã pequeno (não afecta a impressão) */
+        @media screen and (max-width: 1023.98px) { .page { overflow-x: auto; } }
+        @media screen and (max-width: 767.98px) {
+            .toolbar { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+            .toolbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+            .toolbar > div > span { display: none; }
+            .page { margin: 0; padding: 16px 14px; overflow-x: auto; }
+            .doc-head { flex-wrap: wrap; gap: 10px; }
+            .doc-meta { text-align: left; }
+            .ficha, .cards { grid-template-columns: repeat(2, 1fr); }
+            .assin { grid-template-columns: 1fr; gap: 34px; }
+        }
         @media print {
             body { background: #fff; }
             .toolbar { display: none !important; }

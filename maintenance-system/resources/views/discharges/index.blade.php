@@ -1,6 +1,6 @@
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
 @php
     $readonly  = $operation->isArchived();
@@ -571,6 +571,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     </tr>
                 </thead>
                 <tbody>
+                {{-- Com centenas de camiões, os espaços da indentação pesavam mais do que os dados --}}
+                @php ob_start(); @endphp
                 @foreach($discharges as $d)
                 @php
                     $dataD = \Carbon\Carbon::parse($d->data);
@@ -605,12 +607,10 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     // Alerta porto -> balança: só camiões que ainda não chegaram à balança
                     $desde = null;
                     if (in_array($d->status, ['pending', 'in_transit'], true) && ($d->saiu_porto_em || $d->hora_saida_porto)) {
-                        $desde = $d->saiu_porto_em
-                            ? $d->saiu_porto_em->copy()
-                            : \Carbon\Carbon::parse($dataD->format('Y-m-d') . ' ' . substr((string) $d->hora_saida_porto, 0, 5), 'Africa/Maputo');
+                        $desde = $d->inicioTransito()?->copy();
                     }
                     $minSla = $desde ? max(0, (int) $desde->diffInMinutes(now(), false)) : null;
-                    $sla    = $minSla === null ? '' : ($minSla >= 120 ? 'danger' : ($minSla >= 80 ? 'warn' : 'ok'));
+                    $sla    = $minSla === null ? '' : ($d->nivelAtraso($minSla) ?: 'ok');
 
                     // Ordenação: por atender primeiro (em trânsito, a pesar, pendente, carregado), confirmados no fim.
                     // Dentro de cada grupo: os mais antigos primeiro; nos confirmados, os mais recentes primeiro.
@@ -704,7 +704,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <td class="text-center" style="white-space:nowrap;">
                         @if($desde)
                         <span class="sla-dot sla-{{ $sla }}"
-                              title="Saiu do porto às {{ $desde->copy()->timezone('Africa/Maputo')->format('H:i') }}. Amarelo aos 80 min, vermelho aos 120 min."></span><span
+                              title="Saiu do porto às {{ $desde->copy()->timezone('Africa/Maputo')->format('H:i') }}. Laranja aos {{ config('operacoes.atraso_laranja_min', 60) }} min, vermelho aos {{ config('operacoes.atraso_vermelho_min', 80) }} min."></span><span
                               class="sla-tempo" data-tempo style="font-size:.7rem;color:#64748b;">{{ $minSla }}m</span>
                         @elseif($d->tempo_transporte)
                         <span style="font-size:.7rem;color:#64748b;"><i class="bi bi-clock" style="font-size:.62rem;"></i> {{ $d->tempo_transporte }}m</span>
@@ -787,6 +787,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     </td>
                 </tr>
                 @endforeach
+                @php echo preg_replace('/>\s+</', '> <', ob_get_clean()); @endphp
                 </tbody>
             </table>
         </div>
@@ -1046,9 +1047,9 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
     @include('operations._modal')
 @endunless
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
 
 <script>
 let dtTable;
@@ -1058,10 +1059,10 @@ let _itensBalanca = [];
 const SLA_AMARELO  = @json((int) config('operacoes.atraso_laranja_min', 60));
 const SLA_VERMELHO = @json((int) config('operacoes.atraso_vermelho_min', 80));
 
-// Tempo real: pergunta ao servidor a cada 2 s se algo mudou; recarga de segurança a cada 60 s
-const URL_SINAL       = @json(route('operations.sinal'));
+// Tempo real: pergunta ao servidor a cada 2 s se ESTA operação mudou; recarga de segurança a cada 5 min
+const URL_SINAL       = @js(route('operations.sinal', ['operacao' => $operation->id]));
 const SINAL_MS        = 2000;
-const AUTO_REFRESH_MS = 60000;
+const AUTO_REFRESH_MS = 300000;
 let _autoOcupado = false;
 let _ultimoSinal = null;
 
@@ -1072,7 +1073,7 @@ function esc(s){
 
 $(document).ready(function(){
     dtTable = $('#dTable').DataTable({
-        language:{ url:'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
+        language:{ url:'{{ asset('vendor/datatables/pt-PT.json') }}' },
         // Por atender primeiro (em trânsito, a pesar, pendente, carregado); confirmados no fim
         order:[[7,'asc']],
         columnDefs:[{ orderable:false, targets:[8] }],

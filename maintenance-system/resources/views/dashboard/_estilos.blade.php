@@ -1,5 +1,5 @@
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+<link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
 
 <style>
     /* ── Separadores entre dashboards ── */
@@ -65,4 +65,8 @@
     .dataTables_wrapper .dataTables_info,.dataTables_wrapper .dataTables_paginate{font-size:.75rem;color:#94a3b8;margin-top:10px}
     .dataTables_wrapper .paginate_button{border-radius:6px!important;font-size:.75rem!important}
     .dataTables_wrapper .paginate_button.current{background:#1e293b!important;color:#fff!important;border:none!important;border-radius:6px!important}
+    @media (max-width: 575.98px) {
+        .kpi-card { padding: 12px; gap: 10px; }
+        .kpi-value { font-size: 1.15rem; white-space: nowrap; }
+    }
 </style>

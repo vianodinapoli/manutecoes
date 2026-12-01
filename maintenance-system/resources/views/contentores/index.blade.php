@@ -3,7 +3,7 @@
     @include('components.skeleton-loading')
     @include('dashboard._estilos')
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
     <style>
         .ct-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.68rem; font-weight:600; white-space:nowrap; }
@@ -371,7 +371,7 @@
 </div>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ asset('vendor/chartjs/chart.umd.js') }}"></script>
 <script>
 $(document).ready(function () {
 
@@ -417,7 +417,7 @@ $(document).ready(function () {
 
     /* ── Tabela ── */
     const tabela = $('#tabelaContentores').DataTable({
-        language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
+        language: { url: '{{ asset('vendor/datatables/pt-PT.json') }}' },
         pageLength: 10,
         order: [[7, 'desc']],
         columnDefs: [{ orderable: false, targets: 9 }],

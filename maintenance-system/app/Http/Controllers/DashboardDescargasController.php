@@ -8,8 +8,7 @@ use Illuminate\Support\Facades\DB;
 class DashboardDescargasController extends Controller
 {
     // Estados de uma descarga (camião) ainda NÃO confirmada na balança
-    // (os mesmos que o menu lateral usa para o contador)
-    private const ESTADOS_POR_CONFIRMAR = ['pending', 'in_transit'];
+    private const ESTADOS_POR_CONFIRMAR = ['loaded', 'pending', 'in_transit', 'weighing'];
 
     public function index()
     {
@@ -46,7 +45,7 @@ class DashboardDescargasController extends Controller
             });
 
         $porConfirmar = $linhas->filter(fn ($l) => in_array($l->status, self::ESTADOS_POR_CONFIRMAR, true));
-        $confirmadas  = $linhas->reject(fn ($l) => in_array($l->status, self::ESTADOS_POR_CONFIRMAR, true));
+        $confirmadas  = $linhas->where('status', 'confirmed');
 
         $recebidoOp = $confirmadas->groupBy('operation_id')
             ->map(fn ($g) => (float) $g->sum('valor'));

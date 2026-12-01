@@ -119,19 +119,18 @@ Route::middleware('auth')->group(function () {
         Route::post('/combustivel/store',          [FuelController::class, 'store'])           ->name('fuel.store.alt');
         Route::post('/combustivel/entry',          [FuelController::class, 'storeEntry'])      ->name('fuel.entry.store');
         Route::post('/combustivel/tanks/store',    [FuelController::class, 'storeTank'])       ->name('fuel.tanks.store');
+        Route::put('/combustivel/tanks/{tank}',     [FuelController::class, 'updateTank'])      ->name('fuel.tanks.update');
+        Route::get('/combustivel/exportar/json',    [FuelController::class, 'exportarJson'])    ->name('fuel.export.json');
+        Route::get('/combustivel/exportar/excel',   [FuelController::class, 'exportarExcel'])   ->name('fuel.export.excel');
         Route::post('/combustivel/fuel-settlement',[FuelController::class, 'storeSettlement']) ->name('fuel.settlement.store');
-        Route::get('/fuel-log/{id}/edit',          [FuelController::class, 'editLog'])         ->name('fuel.log.edit');
         Route::put('/fuel-log/{id}',               [FuelController::class, 'updateLog'])       ->name('fuel.log.update');
         Route::delete('/fuel-log/{id}',            [FuelController::class, 'destroyLog'])      ->name('fuel.log.destroy');
-        Route::get('/fuel-entry/{id}/edit',        [FuelController::class, 'editEntry'])       ->name('fuel.entry.edit');
         Route::put('/fuel-entry/{id}',             [FuelController::class, 'updateEntry'])     ->name('fuel.entry.update');
         Route::delete('/fuel-entry/{id}',          [FuelController::class, 'destroyEntry'])    ->name('fuel.entry.destroy');
         Route::get('/fuel-log/{id}/json',          [FuelController::class, 'getLogJson'])      ->name('fuel.log.json');
         Route::get('/fuel-entry/{id}/json',        [FuelController::class, 'getEntryJson'])    ->name('fuel.entry.json');
-        Route::post('/fuel/tanks', [FuelController::class, 'storeTank'])->name('fuel.tanks.store');
 
         Route::get('/fuel',            [FuelApiController::class, 'index']);
-        Route::post('/fuel/tanks',     [FuelApiController::class, 'storeTank']);
         Route::post('/fuel/saidas',    [FuelApiController::class, 'storeSaida']);
         Route::post('/fuel/entradas',  [FuelApiController::class, 'storeEntrada']);
     });
@@ -149,11 +148,14 @@ Route::middleware('auth')->group(function () {
 
         // Sinal leve para o auto-refresh (muda sempre que há alteração em operações ou camiões)
         Route::get('operations/sinal', function () {
+            // Dentro de uma operação só interessam as mudanças dessa operação
+            $id  = request()->integer('operacao');
+            $ops = \App\Models\DischargeOperation::query()->when($id, fn ($q) => $q->whereKey($id));
+            $cam = \App\Models\Discharge::query()->when($id, fn ($q) => $q->where('operation_id', $id));
+
             $sinal = md5(implode('|', [
-                \App\Models\DischargeOperation::count(),
-                \App\Models\DischargeOperation::max('updated_at'),
-                \App\Models\Discharge::count(),
-                \App\Models\Discharge::max('updated_at'),
+                (clone $ops)->count(), $ops->max('updated_at'),
+                (clone $cam)->count(), $cam->max('updated_at'),
             ]));
 
             return response()->json(['s' => $sinal])

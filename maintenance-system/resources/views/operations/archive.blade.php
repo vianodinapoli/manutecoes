@@ -1,6 +1,6 @@
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
 <style>
     .page-title{font-size:1.05rem;font-weight:700;color:#1e293b;margin:0}
@@ -13,9 +13,9 @@
                font-size:.6rem;padding:1px 6px;margin:1px 2px 1px 0}
 </style>
 
-<div class="container-fluid py-3 px-4">
+<div class="container-fluid py-3 px-3 px-md-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <div class="page-title"><i class="bi bi-archive me-2" style="color:#64748b;"></i>Arquivo de Operações</div>
             <div class="page-sub">Operações de descarga concluídas</div>
@@ -30,7 +30,7 @@
     @endif
 
     <div class="table-card">
-        <div class="p-2 pt-3">
+        <div class="p-2 pt-3 table-responsive">
             <table class="table table-hover align-middle mb-0" id="aTable" style="width:100%">
                 <thead>
                     <tr>
@@ -93,13 +93,13 @@
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+<script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/jquery.dataTables.min.js') }}"></script>
+<script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
 <script>
     $(function () {
         $('#aTable').DataTable({
-            language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-PT.json' },
+            language: { url: '{{ asset('vendor/datatables/pt-PT.json') }}' },
             order: [[8, 'desc']],
             columnDefs: [{ orderable: false, targets: [7, 9] }],
             pageLength: 15,

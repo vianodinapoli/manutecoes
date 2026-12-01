@@ -29,7 +29,8 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // O SQLite ignora lockForUpdate(): é o IMMEDIATE que impede dois registos simultâneos de lerem o mesmo saldo
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

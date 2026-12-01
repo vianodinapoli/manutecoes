@@ -8,12 +8,10 @@
 @endphp
 
 <x-app-layout>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script src="{{ asset('vendor/chartjs/chart.umd.js') }}"></script>
 
 <style>
     .kpi-card{background:#fff;border-radius:14px;border:1px solid #e9ecef;padding:16px 20px;box-shadow:0 2px 8px rgba(0,0,0,.04);transition:transform .15s,box-shadow .15s;height:100%;position:relative;overflow:hidden}
@@ -24,6 +22,8 @@
     .kpi-label{font-size:.65rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#adb5bd;margin-bottom:6px}
     .kpi-value{font-size:1.7rem;font-weight:800;line-height:1;margin-bottom:2px}
     .kpi-sub{font-size:.72rem;color:#adb5bd}
+    .kpi-owner{position:relative;z-index:1;margin-top:6px;padding:2px 8px;border:1px solid #e9ecef;border-radius:6px;background:#f8f9fa;color:#495057;font-size:.68rem;font-weight:600;max-width:100%}
+    .kpi-owner.falta{background:#fff3cd;border-color:#ffe08a;color:#856404}
     .kpi-icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:2rem;opacity:.08}
     .panel-card{background:#fff;border-radius:14px;border:1px solid #e9ecef;box-shadow:0 2px 8px rgba(0,0,0,.04)}
     .panel-title{font-size:.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#adb5bd;display:flex;align-items:center;gap:8px}
@@ -54,10 +54,6 @@
     .form-label-sm{font-size:.72rem;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#6c757d;margin-bottom:4px}
     .form-control,.form-select{border-radius:8px;border:1px solid #dee2e6;font-size:.85rem;background:#f8f9fa}
     .form-control:focus,.form-select:focus{border-color:#0d6efd;box-shadow:0 0 0 3px rgba(13,110,253,.1);background:#fff}
-    div.dataTables_wrapper div.dataTables_filter input{border-radius:8px;border:1px solid #dee2e6;padding:6px 12px;font-size:.82rem}
-    div.dataTables_wrapper div.dataTables_length select{border-radius:8px;border:1px solid #dee2e6;padding:4px 8px;font-size:.82rem}
-    .dt-buttons{display:flex;gap:6px}
-    .dt-button{border-radius:8px!important;font-size:.78rem!important;font-weight:600!important;padding:5px 14px!important;border:1px solid #dee2e6!important}
     .saldo-section-title{font-size:.68rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#6c757d;display:flex;align-items:center;gap:8px;padding:0 2px;margin-bottom:10px}
     .saldo-section-title::after{content:'';flex:1;height:1px;background:#e9ecef}
     .empresa-card{background:#fff;border-radius:12px;border:1px solid #e9ecef;box-shadow:0 1px 6px rgba(0,0,0,.05);padding:12px 14px;min-width:170px;max-width:210px;flex:1;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s}
@@ -70,6 +66,10 @@
     .empresa-card-litros.deve{color:#dc3545}
     .empresa-card-litros.quite{color:#198754}
     .empresa-card-label{font-size:.6rem;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:#adb5bd;margin-bottom:8px}
+    .empresa-credor{display:flex;justify-content:space-between;gap:8px;font-size:.68rem;color:#495057;line-height:1.5}
+    .empresa-credor span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .empresa-credor b{color:#dc3545;white-space:nowrap}
+    .empresa-credor.pago b{color:#198754}
     .empresa-card-divider{height:1px;background:#f1f3f5;margin:8px 0}
     .empresa-card-stats{display:flex;gap:10px}
     .empresa-card-stat{display:flex;flex-direction:column;gap:1px}
@@ -107,17 +107,33 @@
     .btn-delete-confirm{background:#dc2626;color:#fff;box-shadow:0 2px 8px rgba(220,38,38,.3)}.btn-delete-confirm:hover{background:#b91c1c}
     .btn-delete-confirm:disabled{background:#f87171;cursor:not-allowed;box-shadow:none}
     @media print{.no-print{display:none!important}}
+    @media (max-width:767.98px){
+        .page-actions{width:100%}
+        .page-actions .btn{flex:1 1 auto}
+        .filter-panel{padding:14px}
+        .filter-item{flex:1 1 140px}
+        .filter-item select,.filter-item input{width:100%;min-width:0}
+        .filter-item select,.filter-item input,.form-control,.form-select{font-size:16px}
+        .btn-filter{flex:1 1 auto;justify-content:center}
+        .empresa-card{flex:1 1 calc(50% - 8px);min-width:140px;max-width:none}
+    }
+    @media (pointer:coarse){
+        .action-btn,.btn-acertar{width:38px;height:38px}
+        .empresa-card-name{padding-right:42px}
+        .kpi-owner{min-height:36px}
+        .btn-filter,.page-actions .btn{min-height:42px}
+    }
 </style>
 
-<div class="container-fluid py-4 px-4">
+<div class="container-fluid py-3 py-md-4 px-3 px-md-4">
 
     {{-- HEADER --}}
-    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 no-print">
         <div>
             <h4 class="fw-bold text-dark mb-1"><i class="bi bi-fuel-pump-fill text-success me-2"></i>Gestão de Combustível</h4>
             <p class="text-muted small mb-0">Controlo de abastecimentos e stock de tanques</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2 page-actions">
             <button class="btn btn-outline-dark btn-sm fw-bold px-3" onclick="window.print()"><i class="bi bi-printer me-1"></i> Imprimir</button>
             <button class="btn btn-outline-success btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#modalTanque"><i class="bi bi-database-add me-1"></i> Novo Tanque</button>
             <button class="btn btn-success btn-sm fw-bold px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalEntrada"><i class="bi bi-plus-lg me-1"></i> Atestar Tanque</button>
@@ -128,14 +144,20 @@
     <div class="row g-3 mb-3 no-print">
         @foreach($tanques as $i => $tanque)
         @php $colors=['green','blue','teal','gold','purple','red']; $icons=['fuel-pump-fill','droplet-fill','water','archive-fill','database-fill','fuel-pump']; @endphp
-        <div class="col-6 col-md-2">
+        <div class="col-6 col-md-4 col-xl-2">
             <div class="kpi-card {{ $colors[$i%6] }}">
                 <div class="kpi-label">{{ $tanque->nome }}</div>
                 <div class="kpi-value" style="font-size:1.3rem;color:{{ $tanque->percentagem<15?'#dc3545':'#198754' }};">{{ number_format($tanque->percentagem,0) }}%</div>
                 <div class="kpi-sub">{{ number_format($tanque->stock_atual,0,',','.') }}L disponíveis</div>
+                <button type="button" class="kpi-owner {{ $tanque->owner ? '' : 'falta' }}" data-edit-tank
+                        data-tank="{{ json_encode(['url' => route('fuel.tanks.update', $tanque), 'nome' => $tanque->nome, 'owner' => $tanque->owner, 'capacidade' => $tanque->capacidade]) }}"
+                        title="Editar tanque">
+                    <i class="bi bi-{{ $tanque->owner ? 'building' : 'exclamation-triangle-fill' }}"></i>
+                    {{ $tanque->owner ?: 'Definir proprietário' }} <i class="bi bi-pencil"></i>
+                </button>
                 <i class="bi bi-{{ $icons[$i%6] }} kpi-icon"></i>
                 <div style="position:absolute;bottom:0;left:4px;right:0;height:3px;background:#f1f3f5;border-radius:0 0 14px 0;">
-                    <div style="height:100%;width:{{ $tanque->percentagem }}%;background:{{ $tanque->percentagem<15?'#dc3545':'#198754' }};border-radius:inherit;transition:width 1s;"></div>
+                    <div style="height:100%;width:{{ max(0, min(100, $tanque->percentagem)) }}%;background:{{ $tanque->percentagem<15?'#dc3545':'#198754' }};border-radius:inherit;transition:width 1s;"></div>
                 </div>
             </div>
         </div>
@@ -152,15 +174,16 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
             @php $maxDivida = collect($saldosEmpresas)->max('saidas') ?: 1; @endphp
-            @foreach($saldosEmpresas as $empresa => $dados)
+            @foreach($saldosEmpresas as $dados)
             @php
+                $empresa   = $dados['empresa'];
                 $zerada    = $dados['divida'] == 0;
                 $pctAcerto = $dados['saidas'] > 0 ? min(100, ($dados['acertado'] / $dados['saidas']) * 100) : 0;
                 $pctBar    = min(100, ($dados['saidas'] / $maxDivida) * 100);
             @endphp
             <div class="empresa-card {{ $zerada ? 'zerada' : '' }}">
                 <button class="btn-acertar"
-                    @if(!$zerada) onclick="abrirModalAcerto('{{ addslashes($empresa) }}', {{ $dados['divida'] }}, {{ json_encode($tanques) }})" @endif
+                    @if(!$zerada) onclick="abrirModalAcerto({{ json_encode($empresa) }}, {{ json_encode(collect($dados['credores'])->where('divida', '>', 0)->values()) }})" @endif
                     title="{{ $zerada ? 'Dívida liquidada' : 'Registar devolução' }}"
                     {{ $zerada ? 'disabled' : '' }}>
                     <i class="bi bi-{{ $zerada ? 'check-lg' : 'arrow-counterclockwise' }}"></i>
@@ -170,6 +193,12 @@
                     {{ $zerada ? '0L' : number_format($dados['divida'],0,',','.').'L' }}
                 </div>
                 <div class="empresa-card-label">{{ $zerada ? '✓ quite' : 'em dívida' }}</div>
+                @foreach($dados['credores'] as $c)
+                <div class="empresa-credor {{ $c['divida'] > 0 ? '' : 'pago' }}">
+                    <span>a {{ $c['nome'] }}</span>
+                    <b>{{ $c['divida'] > 0 ? number_format($c['divida'],0,',','.').'L' : '✓' }}</b>
+                </div>
+                @endforeach
                 @if($dados['acertado'] > 0)
                 <div class="empresa-card-progress">
                     <div class="empresa-card-progress-fill" style="width:{{ $pctAcerto }}%;"></div>
@@ -215,7 +244,7 @@
     {{-- PAINEL PRINCIPAL --}}
     <div class="row g-3 mb-3 no-print">
         <div class="col-lg-7">
-            <div class="panel-card p-4 h-100">
+            <div class="panel-card p-3 p-md-4 h-100">
                 <div class="panel-title mb-3"><i class="bi bi-fuel-pump text-success"></i> Registar Abastecimento</div>
                 <form action="{{ route('fuel.store') }}" method="POST">
                     @csrf
@@ -225,7 +254,7 @@
                             <select name="tank_id" class="form-select" required>
                                 <option value="" disabled selected>Escolha o tanque...</option>
                                 @foreach($tanques as $tanque)
-                                <option value="{{ $tanque->id }}">{{ $tanque->nome }} ({{ number_format($tanque->stock_atual,0) }}L)</option>
+                                <option value="{{ $tanque->id }}" @selected(old('plate') && old('tank_id') == $tanque->id)>{{ $tanque->nome }} ({{ number_format($tanque->stock_atual,0) }}L)</option>
                                 @endforeach
                             </select>
                         </div>
@@ -235,15 +264,15 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label-sm">Viatura</label>
-                            <input type="text" name="plate" class="form-control" placeholder="Matrícula" required>
+                            <input type="text" name="plate" class="form-control" placeholder="Matrícula" value="{{ old('plate') }}" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Contador Inicial</label>
-                            <input type="number" name="start_counter" id="ci" class="form-control" oninput="calc()" required>
+                            <input type="number" name="start_counter" id="ci" class="form-control" min="0" step="any" oninput="calc()" value="{{ old('start_counter') }}" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Contador Final</label>
-                            <input type="number" name="end_counter" id="cf" class="form-control" oninput="calc()" required>
+                            <input type="number" name="end_counter" id="cf" class="form-control" min="0" step="any" oninput="calc()" value="{{ old('end_counter') }}" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm" style="color:#198754;">Total (L)</label>
@@ -251,7 +280,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Empresa</label>
-                            <input type="text" name="company" list="empresas-list" class="form-control" placeholder="Selecione ou digite...">
+                            <input type="text" name="company" list="empresas-list" class="form-control" placeholder="Selecione ou digite..." value="{{ old('company') }}">
                             <datalist id="empresas-list">
                                 <option value="Fem">
                                 <option value="Bymoze">
@@ -261,19 +290,19 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Operador</label>
-                            <input type="text" name="operator" class="form-control">
+                            <input type="text" name="operator" class="form-control" value="{{ old('operator') }}">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Motorista</label>
-                            <input type="text" name="driver" class="form-control">
+                            <input type="text" name="driver" class="form-control" value="{{ old('driver') }}">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Km da Viatura</label>
-                            <input type="number" name="km" class="form-control" min="0" step="1" placeholder="Km actual">
+                            <input type="number" name="km" class="form-control" min="0" step="1" placeholder="Km actual" value="{{ old('km') }}">
                         </div>
                         <div class="col-md-8">
                             <label class="form-label-sm">Nota</label>
-                            <input type="text" name="notes" class="form-control" maxlength="255" placeholder="Opcional">
+                            <input type="text" name="notes" class="form-control" maxlength="255" placeholder="Opcional" value="{{ old('notes') }}">
                         </div>
                         <div class="col-12 text-end pt-1">
                             <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm" style="border-radius:8px;">
@@ -295,7 +324,7 @@
                             <span style="font-size:.72rem;font-weight:700;color:{{ $tanque->percentagem<15?'#dc3545':'#198754' }};">{{ number_format($tanque->percentagem,1) }}%</span>
                         </div>
                         <div class="tank-visor">
-                            <div class="tank-level {{ $tanque->percentagem<15?'low':'' }}" style="width:{{ $tanque->percentagem }}%;"></div>
+                            <div class="tank-level {{ $tanque->percentagem<15?'low':'' }}" style="width:{{ max(0, min(100, $tanque->percentagem)) }}%;"></div>
                             <div class="tank-text">{{ number_format($tanque->stock_atual,0,',','.') }}L / {{ number_format($tanque->capacidade,0,',','.') }}L</div>
                         </div>
                     </div>
@@ -306,7 +335,7 @@
     </div>
 
     {{-- GRÁFICO --}}
-    <div class="panel-card p-4 mb-3 no-print">
+    <div class="panel-card p-3 p-md-4 mb-3 no-print">
         <div class="panel-title mb-3"><i class="bi bi-graph-up text-primary"></i> Consumo Diário por Empresa (L)</div>
         <div style="height:260px;position:relative;"><canvas id="consumptionChart"></canvas></div>
     </div>
@@ -318,11 +347,11 @@
             <div class="filter-group">
                 <div class="filter-item">
                     <label>Data Início</label>
-                    <input type="date" name="from_date" id="js_from" value="{{ request('from_date') }}">
+                    <input type="date" name="from_date" id="js_from" value="{{ $filtros['from_date'] }}">
                 </div>
                 <div class="filter-item">
                     <label>Data Fim</label>
-                    <input type="date" name="to_date" id="js_to" value="{{ request('to_date') }}">
+                    <input type="date" name="to_date" id="js_to" value="{{ $filtros['to_date'] }}">
                 </div>
                 <div class="filter-item">
                     <label>Tanque</label>
@@ -333,18 +362,25 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="d-flex gap-2 align-items-end">
+                <div class="filter-item">
+                    <label>Procurar</label>
+                    <input type="search" name="q" value="{{ $filtros['q'] }}" maxlength="100" placeholder="Matrícula, empresa, motorista...">
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-end">
                     <button type="submit" class="btn-filter btn-filter-apply"><i class="bi bi-search"></i> Filtrar</button>
                     <a href="{{ route('fuel.index') }}" class="btn-filter btn-filter-clear"><i class="bi bi-x-lg"></i> Limpar</a>
                     <button type="button" class="btn-filter btn-filter-pdf" onclick="gerarRelatorioPDF()">
                         <i class="bi bi-file-earmark-arrow-down"></i> Exportar PDF
                     </button>
+                    <a href="{{ route('fuel.export.excel', request()->query()) }}" class="btn-filter btn-filter-clear">
+                        <i class="bi bi-file-earmark-excel"></i> Excel
+                    </a>
                 </div>
             </div>
         </form>
 
-        @if(request('from_date') || request('company') || request('filter_tank_id'))
-        <div class="d-flex align-items-center gap-3 mt-3 pt-3 border-top">
+        @if($filtros['from_date'] || $filtros['to_date'] || $filtros['company'] || $filtros['filter_tank_id'] || $filtros['q'] !== '')
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-3 pt-3 border-top">
             <span style="font-size:.72rem;color:#6c757d;font-weight:600;">RESUMO:</span>
             <span style="font-size:.72rem;">{{ $contagemRegistos }} registos</span>
             <span class="tipo-badge saida"><i class="bi bi-arrow-down-circle-fill"></i> Saídas: {{ number_format($totalConsumidoFiltro,0) }}L</span>
@@ -355,29 +391,24 @@
 
     {{-- TABELA --}}
     <div class="table-card">
+        @php
+            $ordenarUrl = fn ($col) => request()->fullUrlWithQuery(['ordem' => $col, 'page' => null,
+                'dir' => $filtros['ordem'] === $col && $filtros['dir'] === 'desc' ? 'asc' : 'desc']);
+            $seta = fn ($col) => $filtros['ordem'] === $col ? ($filtros['dir'] === 'desc' ? '▼' : '▲') : '';
+        @endphp
         <div class="p-3">
+            <div class="table-responsive">
             <table id="fuelTable" class="table table-hover align-middle mb-0 w-100">
                 <thead>
                     <tr>
-                        <th>DATA</th><th>TIPO</th><th>TANQUE</th><th>IDENTIFICAÇÃO</th>
-                        <th class="text-center">CONTADORES</th><th class="text-end">QUANTIDADE</th>
+                        <th><a href="{{ $ordenarUrl('date') }}" class="text-reset text-decoration-none">DATA {{ $seta('date') }}</a></th><th>TIPO</th><th>TANQUE</th><th>IDENTIFICAÇÃO</th>
+                        <th class="text-center">CONTADORES</th><th class="text-end"><a href="{{ $ordenarUrl('quantity') }}" class="text-reset text-decoration-none">QUANTIDADE {{ $seta('quantity') }}</a></th>
                         <th>OPERADOR / MOTORISTA</th><th class="text-center no-print">AÇÕES</th>
                     </tr>
                 </thead>
                 <tbody>
-                @foreach($historico as $item)
-                <tr data-date="{{ date('d/m/Y', strtotime($item->date)) }}"
-                    data-tipo="{{ $item->tipo }}"
-                    data-tanque="{{ $item->tanque_nome }}"
-                    data-ident="{{ $item->ident }}"
-                    data-company="{{ $item->company }}"
-                    data-contadores="{{ $item->start_counter !== null ? number_format($item->start_counter,0).' → '.number_format($item->end_counter,0) : '—' }}"
-                    data-qty="{{ $item->tipo == 'ENTRADA' ? '+'.number_format($item->quantity,0) : '-'.number_format($item->quantity,0) }}"
-                    data-qty-raw="{{ $item->quantity }}"
-                    data-tipo-raw="{{ $item->tipo }}"
-                    data-operador="{{ trim(($item->operator ?? '').' '.($item->driver ?? '')) }}"
-                    data-km="{{ $item->km ?? '' }}"
-                    data-notes="{{ $item->notes ?? '' }}">
+                @forelse($movimentos as $item)
+                <tr>
                     <td><span class="fw-bold text-dark" style="font-size:.8rem;">{{ date('d/m/Y', strtotime($item->date)) }}</span></td>
                     <td>
                         <span class="tipo-badge {{ $item->tipo == 'ENTRADA' ? 'entrada' : 'saida' }}">
@@ -433,9 +464,18 @@
                         </div>
                     </td>
                 </tr>
-                @endforeach
+                @empty
+                <tr><td colspan="8" class="text-center text-muted py-4">Sem movimentos para estes filtros.</td></tr>
+                @endforelse
                 </tbody>
             </table>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 no-print">
+                <span class="text-muted" style="font-size:.75rem;">
+                    {{ $movimentos->firstItem() ?? 0 }}–{{ $movimentos->lastItem() ?? 0 }} de {{ number_format($movimentos->total(),0,',','.') }} movimentos
+                </span>
+                <div class="overflow-auto">{{ $movimentos->onEachSide(1)->links('pagination::bootstrap-4') }}</div>
+            </div>
         </div>
     </div>
 </div>
@@ -503,6 +543,40 @@
     </div>
 </div>
 
+{{-- MODAL: Editar Tanque --}}
+<div class="modal fade" id="modalEditarTanque" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <div class="modal-header border-0" style="background:#1a56db;">
+                <h6 class="modal-title fw-bold text-white"><i class="bi bi-pencil-square me-2"></i>Editar Tanque</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form method="POST" id="formEditarTanque">
+                @csrf @method('PUT')
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label-sm" for="edit_tank_nome">Nome do Tanque</label>
+                        <input type="text" name="nome" id="edit_tank_nome" class="form-control" maxlength="100" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label-sm" for="edit_tank_owner">Proprietário (Empresa)</label>
+                        <input type="text" name="owner" id="edit_tank_owner" list="owners-list" class="form-control" maxlength="100" required>
+                        <div style="font-size:.65rem;color:#6c757d;margin-top:4px;"><i class="bi bi-info-circle me-1"></i>Saídas para outra empresa contam como dívida, incluindo as já registadas.</div>
+                    </div>
+                    <div>
+                        <label class="form-label-sm" for="edit_tank_cap">Capacidade (L)</label>
+                        <input type="number" name="capacidade" id="edit_tank_cap" class="form-control" min="1" step="any" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-light btn-sm px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold px-4"><i class="bi bi-check-circle me-1"></i> Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {{-- MODAL: Registar Devolução --}}
 <div class="modal fade" id="modalAcerto" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered" style="max-width:440px;">
@@ -516,7 +590,7 @@
             </div>
             <div class="modal-body p-4">
                 <div class="acerto-divida-display">
-                    <div style="font-size:.62rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#adb5bd;margin-bottom:4px;">Dívida Actual</div>
+                    <div style="font-size:.62rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#adb5bd;margin-bottom:4px;">Dívida a <span id="acerto-credor"></span></div>
                     <div style="display:flex;align-items:baseline;gap:6px;">
                         <span id="acerto-divida-valor" style="font-family:'JetBrains Mono',monospace;font-size:1.6rem;font-weight:700;color:#dc3545;"></span>
                         <span style="font-size:.75rem;color:#adb5bd;">litros</span>
@@ -525,8 +599,8 @@
                 <input type="hidden" id="acerto-company-input">
                 <div class="mb-3">
                     <label class="form-label-sm">Tanque de Destino <span style="color:#dc3545;">*</span></label>
-                    <select id="acerto-tank-select" class="form-select" required></select>
-                    <div style="font-size:.65rem;color:#6c757d;margin-top:4px;"><i class="bi bi-info-circle me-1"></i>O combustível devolvido entra fisicamente neste tanque</div>
+                    <select id="acerto-tank-select" class="form-select" onchange="escolherTanqueAcerto()" required></select>
+                    <div style="font-size:.65rem;color:#6c757d;margin-top:4px;"><i class="bi bi-info-circle me-1"></i>O combustível entra neste tanque e abate a dívida ao dono dele</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label-sm">Data da Devolução <span style="color:#dc3545;">*</span></label>
@@ -575,7 +649,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
             <div class="modal-header bg-success text-white border-0">
-                <h6 class="modal-title fw-bold"><i class="bi bi-truck me-2"></i>Nova Entrada de Cisterna</h6>
+                <h6 class="modal-title fw-bold"><i class="bi bi-truck me-2"></i><span id="entradaTitulo">Nova Entrada de Cisterna</span></h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <form action="{{ route('fuel.storeEntry') }}" method="POST">
@@ -633,11 +707,11 @@
                     <div class="row g-3 mb-3">
                         <div class="col-6">
                             <label class="form-label-sm">Contador Inicial</label>
-                            <input type="number" name="start_counter" id="edit_start" class="form-control" required>
+                            <input type="number" name="start_counter" id="edit_start" class="form-control" min="0" step="any" required>
                         </div>
                         <div class="col-6">
                             <label class="form-label-sm">Contador Final</label>
-                            <input type="number" name="end_counter" id="edit_end" class="form-control" required>
+                            <input type="number" name="end_counter" id="edit_end" class="form-control" min="0" step="any" required>
                         </div>
                     </div>
                     <div>
@@ -670,33 +744,22 @@
     <span id="fuelToastMsg"></span>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
-
 <script>
 var _deleteUrl = null;
 var _deleteRow = null;
 
 // Dados dos tanques injectados pelo PHP — sem lógica PHP dentro do script
+var TANQUES = @js($tanques->map->only(['id', 'nome', 'owner', 'stock_atual'])->values());
 var TANQUES_PDF = {!! json_encode($tanquesParaPDF) !!};
 
 $(document).ready(function(){
-    $('#fuelTable').DataTable({
-        dom: '<"d-flex justify-content-between align-items-center mb-3"Bf>rtip',
-        buttons: [
-            { extend:'excel', text:'<i class="bi bi-file-earmark-excel me-1"></i> Excel', className:'btn btn-sm', title:'Relatorio_Combustivel_{{ date("Ymd") }}' }
-        ],
-        order: [[0,'desc']],
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/pt-PT.json' },
-        pageLength: 20,
-        columnDefs: [{ orderable: false, targets: 7 }]
+    $(document).on('click', '[data-edit-tank]', function(){
+        var t = JSON.parse(this.getAttribute('data-tank'));
+        $('#formEditarTanque').attr('action', t.url);
+        $('#edit_tank_nome').val(t.nome);
+        $('#edit_tank_owner').val(t.owner || '');
+        $('#edit_tank_cap').val(t.capacidade);
+        new bootstrap.Modal(document.getElementById('modalEditarTanque')).show();
     });
 
     $(document).on('click', '.btn-edit', function(){
@@ -715,6 +778,7 @@ $(document).ready(function(){
             }).fail(function(){ showToast('Erro ao buscar dados.', 'error'); });
         } else {
             $.get('/fuel-entry/' + id + '/json', function(data){
+                $('#entradaTitulo').text('Editar Entrada de Cisterna');
                 $('#modalEntrada form').attr('action', '/fuel-entry/' + id);
                 if (!$('#modalEntrada input[name="_method"]').length)
                     $('#modalEntrada form').append('<input type="hidden" name="_method" value="PUT">');
@@ -725,6 +789,30 @@ $(document).ready(function(){
                 new bootstrap.Modal(document.getElementById('modalEntrada')).show();
             }).fail(function(){ showToast('Erro ao buscar dados.', 'error'); });
         }
+    });
+
+    // Ao fechar, o modal volta a ser "nova entrada": senão o próximo atesto substituía a entrada editada
+    var ACAO_NOVA_ENTRADA = $('#modalEntrada form').attr('action');
+    document.getElementById('modalEntrada').addEventListener('hidden.bs.modal', function(){
+        var f = $('#modalEntrada form');
+        f.attr('action', ACAO_NOVA_ENTRADA).find('input[name="_method"]').remove();
+        f[0].reset();
+        $('#entradaTitulo').text('Nova Entrada de Cisterna');
+    });
+
+    $('#editLogForm').on('submit', function(e){
+        e.preventDefault();
+        var btn = $(this).find('[type=submit]').prop('disabled', true);
+        $.ajax({
+            url: '/fuel-log/' + $('#edit_log_id').val(), type: 'POST', data: $(this).serialize(),
+            success: function(res){
+                bootstrap.Modal.getInstance(document.getElementById('editLogModal')).hide();
+                showToast(res.message, 'success');
+                setTimeout(function(){ window.location.reload(); }, 1000);
+            },
+            error: function(xhr){ showToast(mensagemErro(xhr, 'Erro ao guardar. Tenta novamente.'), 'error'); },
+            complete: function(){ btn.prop('disabled', false); }
+        });
     });
 
     $(document).on('click', '.btn-delete', function(){
@@ -757,17 +845,19 @@ $('#confirmOkBtn').on('click', function(){
             closeConfirm();
             _deleteRow.fadeOut(300, function(){ $(this).remove(); });
             showToast('Registo eliminado com sucesso.', 'success');
+            setTimeout(function(){ window.location.reload(); }, 900);
         },
         error: function(xhr){
             closeConfirm();
             if (xhr.status === 200) { _deleteRow.fadeOut(300, function(){ $(this).remove(); }); showToast('Registo eliminado.', 'success'); }
-            else showToast('Erro ao eliminar. Tenta novamente.', 'error');
+            else showToast(mensagemErro(xhr, 'Erro ao eliminar. Tenta novamente.'), 'error');
         }
     });
 });
 
 $('#confirmOverlay').on('click', function(e){ if (e.target === this) closeConfirm(); });
 $(document).on('keydown', function(e){ if (e.key === 'Escape') closeConfirm(); });
+function mensagemErro(xhr, padrao){ return (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : padrao; }
 function closeConfirm(){ $('#confirmOverlay').removeClass('open'); }
 
 function calc(){
@@ -792,33 +882,46 @@ document.addEventListener('DOMContentLoaded', function(){ showToast({!! json_enc
 @if($errors->any())
 document.addEventListener('DOMContentLoaded', function(){
     showToast({!! json_encode($errors->first()) !!}, 'error');
-    @if($errors->has('nome') || $errors->has('owner') || $errors->has('capacidade') || $errors->has('stock_atual'))
+    @if(old('_method') !== 'PUT' && ($errors->has('nome') || $errors->has('owner') || $errors->has('capacidade') || $errors->has('stock_atual')))
     new bootstrap.Modal(document.getElementById('modalTanque')).show();
     @endif
 });
 @endif
 
 var _acertoDivida = 0;
-function abrirModalAcerto(empresa, divida, tanques){
-    _acertoDivida = divida;
+var _acertoCredores = [];
+function chaveEmpresa(n){ return String(n || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function abrirModalAcerto(empresa, credores){
+    _acertoCredores = credores;
     document.getElementById('acerto-empresa-sub').textContent = empresa;
     document.getElementById('acerto-company-input').value = empresa;
-    document.getElementById('acerto-divida-valor').textContent = Number(divida).toLocaleString('pt-PT') + 'L';
-    document.getElementById('acerto-qty-input').value = '';
-    document.getElementById('acerto-qty-input').max = divida;
-    document.getElementById('acerto-qty-slider').max = divida;
-    document.getElementById('acerto-qty-slider').value = 0;
-    document.getElementById('acerto-preview').style.display = 'none';
     document.getElementById('acerto-notes').value = '';
+    // Só os tanques dos donos a quem a empresa deve
     var sel = document.getElementById('acerto-tank-select');
     sel.innerHTML = '';
-    tanques.forEach(function(t){
-        var opt = document.createElement('option');
-        opt.value = t.id;
-        opt.textContent = t.nome + ' (' + Number(t.stock_atual).toLocaleString('pt-PT') + 'L)';
-        sel.appendChild(opt);
+    credores.forEach(function(c){
+        TANQUES.filter(function(t){ return chaveEmpresa(t.owner) === chaveEmpresa(c.nome); }).forEach(function(t){
+            var opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = t.nome + ' · ' + t.owner + ' (' + Number(t.stock_atual).toLocaleString('pt-PT') + 'L)';
+            sel.appendChild(opt);
+        });
     });
+    escolherTanqueAcerto();
     new bootstrap.Modal(document.getElementById('modalAcerto')).show();
+}
+function escolherTanqueAcerto(){
+    var id = document.getElementById('acerto-tank-select').value;
+    var t  = TANQUES.find(function(x){ return String(x.id) === id; });
+    var c  = t && _acertoCredores.find(function(x){ return chaveEmpresa(x.nome) === chaveEmpresa(t.owner); });
+    _acertoDivida = c ? c.divida : 0;
+    document.getElementById('acerto-credor').textContent = c ? c.nome : '—';
+    document.getElementById('acerto-divida-valor').textContent = Number(_acertoDivida).toLocaleString('pt-PT') + 'L';
+    document.getElementById('acerto-qty-input').value = '';
+    document.getElementById('acerto-qty-input').max = _acertoDivida;
+    document.getElementById('acerto-qty-slider').max = _acertoDivida;
+    document.getElementById('acerto-qty-slider').value = 0;
+    document.getElementById('acerto-preview').style.display = 'none';
 }
 function syncSlider(){ var v = parseFloat(document.getElementById('acerto-qty-input').value) || 0; document.getElementById('acerto-qty-slider').value = Math.min(v, _acertoDivida); updatePreview(v); }
 function syncInput(){ var v = parseFloat(document.getElementById('acerto-qty-slider').value) || 0; document.getElementById('acerto-qty-input').value = v; updatePreview(v); }
@@ -870,38 +973,52 @@ document.addEventListener('DOMContentLoaded', function(){
 // ════════════════════════════════════════════
 //  EXPORTAR PDF — design system FEM
 // ════════════════════════════════════════════
-function gerarRelatorioPDF() {
-    var rows = [];
-    var totalEntradas = 0, totalSaidas = 0;
+var URL_PDF = @js(route('fuel.export.json', request()->query()));
 
-    $('#fuelTable tbody tr:visible').each(function(){
-        var r    = $(this);
-        var tipo = r.data('tipo-raw');
-        var qty  = parseFloat(r.data('qty-raw')) || 0;
-        if (tipo === 'ENTRADA') totalEntradas += qty;
-        else totalSaidas += qty;
-        rows.push({
-            date:       r.data('date'),
-            tipo:       tipo,
-            tanque:     r.data('tanque'),
-            ident:      r.data('ident'),
-            company:    r.data('company') || '—',
-            contadores: r.data('contadores'),
-            qty:        r.data('qty') + 'L',
-            km:         r.data('km') || '',
-            notes:      r.data('notes') || '',
-            operador:   r.data('operador') || '—'
-        });
+async function gerarRelatorioPDF() {
+    // A janela abre já, no clique: depois do pedido o navegador bloqueava-a
+    var win = window.open('', '_blank', 'width=1200,height=800');
+    if (!win) { showToast('O navegador bloqueou a janela do relatório. Permita janelas para este site.', 'error'); return; }
+    win.document.write('<p style="font-family:Arial">A preparar o relatório...</p>');
+
+    var movimentos;
+    try {
+        var res = await fetch(URL_PDF, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        movimentos = await res.json();
+    } catch (e) {
+        win.close();
+        showToast('Não foi possível gerar o relatório. Tenta novamente.', 'error');
+        return;
+    }
+
+    // Texto vindo da base de dados: escapado antes de entrar no HTML
+    function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function num(v){ return Number(v).toLocaleString('pt-PT'); }
+
+    var totalEntradas = 0, totalSaidas = 0;
+    var rows = movimentos.map(function(m){
+        var qty = parseFloat(m.quantity) || 0, entrada = m.tipo === 'ENTRADA';
+        if (entrada) totalEntradas += qty; else totalSaidas += qty;
+        return {
+            date:       esc(String(m.date).substring(0, 10).split('-').reverse().join('/')),
+            tipo:       m.tipo,
+            tanque:     esc(m.tanque_nome),
+            ident:      esc(m.ident),
+            company:    esc(m.company) || '—',
+            contadores: m.start_counter !== null ? num(m.start_counter) + ' → ' + num(m.end_counter) : '—',
+            qty:        (entrada ? '+' : '-') + num(qty) + 'L',
+            km:         m.km !== null ? num(m.km) : '',
+            notes:      esc(m.notes),
+            operador:   esc(((m.operator || '') + ' ' + (m.driver || '')).trim()) || '—'
+        };
     });
 
-    if (!rows.length) { showToast('Sem registos para exportar.', 'error'); return; }
+    if (!rows.length) { win.close(); showToast('Sem registos para exportar.', 'error'); return; }
 
-    var dfEl    = document.getElementById('js_from');
-    var dtEl    = document.getElementById('js_to');
-    var tankSel = document.getElementById('js_tank');
-    var df      = dfEl  ? dfEl.value  : '';
-    var dt      = dtEl  ? dtEl.value  : '';
-    var tankTxt = tankSel ? tankSel.options[tankSel.selectedIndex].text : 'Todos';
+    var df      = @js($filtros['from_date'] ?? '');
+    var dt      = @js($filtros['to_date'] ?? '');
+    var tankTxt = esc(@js($tanques->firstWhere('id', $filtros['filter_tank_id'])?->nome ?? 'Todos'));
     var periodoStr = (df || dt)
         ? ((df ? df.split('-').reverse().join('/') : '—') + ' a ' + (dt ? dt.split('-').reverse().join('/') : '—'))
         : 'Todo o período';
@@ -931,14 +1048,14 @@ function gerarRelatorioPDF() {
     var tanquesHtml = TANQUES_PDF.map(function(t){
         var cor = parseFloat(t.pct) < 15 ? '#c60a1a' : '#198754';
         return '<tr>' +
-            '<td style="padding:5px 10px;font-size:10px;">' + t.nome + '</td>' +
+            '<td style="padding:5px 10px;font-size:10px;">' + esc(t.nome) + '</td>' +
             '<td style="padding:5px 10px;font-size:10px;text-align:right;font-weight:bold;">' + t.stock + 'L</td>' +
             '<td style="padding:5px 10px;font-size:10px;text-align:right;color:' + cor + ';font-weight:bold;">' + t.pct + '%</td>' +
             '</tr>';
     }).join('');
 
     var balancoSinal = totalEntradas >= totalSaidas ? '+' : '';
-    var userInfo = '{{ auth()->user()->name }} | {{ auth()->user()->email }}';
+    var userInfo = esc(@js(auth()->user()->name . ' | ' . auth()->user()->email));
 
     var css =
         '*{margin:0;padding:0;box-sizing:border-box}' +
@@ -1027,7 +1144,7 @@ function gerarRelatorioPDF() {
         '<script>window.onload=function(){window.print();}<\/script>' +
         '</body></html>';
 
-    var win = window.open('', '_blank', 'width=1200,height=800');
+    win.document.open();
     win.document.write(html);
     win.document.close();
 }

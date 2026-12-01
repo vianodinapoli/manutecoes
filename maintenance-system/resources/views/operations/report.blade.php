@@ -17,7 +17,7 @@
             'archived' => ['ARQUIVADA', '#64748b'],
             default    => [$operation->status_label, '#64748b'],
         };
-        $kgStatus = fn ($s) => ['confirmed' => 'Confirmado', 'in_transit' => 'Em trânsito', 'pending' => 'Pendente'][$s] ?? $s;
+        $kgStatus = fn ($s) => \App\Models\Discharge::$statusLabels[$s] ?? $s;
         $extras = $operation->transportadorasExtra();
         $motivosAtraso = $discharges->filter(fn ($d) => $d->atrasoJustificado());
         $semJustificar = $discharges->filter(fn ($d) => $d->atrasoSemJustificacao());
@@ -113,6 +113,18 @@
         .assin div { border-top: 1px solid #1e293b; padding-top: 4px; text-align: center; font-size: 10px; color: #475569; }
         .nota { font-size: 9px; color: #94a3b8; margin-top: 8px; }
 
+        /* ecrã pequeno (não afecta a impressão) */
+        @media screen and (max-width: 1023.98px) { .page { overflow-x: auto; } }
+        @media screen and (max-width: 767.98px) {
+            .toolbar { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+            .toolbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+            .toolbar > div > span { display: none; }
+            .page { margin: 0; padding: 16px 14px; overflow-x: auto; }
+            .doc-head { flex-wrap: wrap; gap: 10px; }
+            .doc-meta { text-align: left; }
+            .ficha, .cards { grid-template-columns: repeat(2, 1fr); }
+            .assin { grid-template-columns: 1fr; gap: 34px; }
+        }
         @media print {
             body { background: #fff; }
             .toolbar { display: none !important; }
