@@ -254,4 +254,44 @@ class FuelRequestTest extends TestCase
         $this->get('/combustivel/pedidos/historico')->assertSee('1–20 de 26');
         $this->get('/combustivel/pedidos/historico?page=2')->assertSee('21–26 de 26')->assertSee('ABC-123-MC');
     }
+
+    public function test_lista_do_tablet_todos_para_combustivel_e_so_os_seus_para_os_outros(): void
+    {
+        $a = $this->pedir();
+        $b = $this->pedir(['matricula' => 'XYZ-9', 'operador' => 'Rui']);
+        $outro = User::factory()->create(['name' => 'Outro']);
+        FuelRequest::whereKey($b->id)->update(['pedido_por' => $outro->id, 'pedido_por_nome' => 'Outro']);
+
+        // sem acesso ao combustível: só os seus, mesmo a procurar pelos dos outros
+        $this->getJson('/api/fuel/pedidos/lista')->assertOk()->assertJsonCount(1, 'pedidos')
+            ->assertJsonPath('todos', false)->assertJsonPath('pedidos.0.id', $a->id)->assertJsonPath('pedidos.0.meu', true);
+        $this->getJson('/api/fuel/pedidos/lista?q=XYZ&meus=0')->assertJsonCount(0, 'pedidos')->assertJsonPath('contagens', []);
+
+        Sanctum::actingAs($this->bomba);
+        $this->getJson('/api/fuel/pedidos/lista')->assertJsonCount(2, 'pedidos')->assertJsonPath('todos', true)
+            ->assertJsonPath('pedidos.0.meu', false)->assertJsonPath('pedidos.0.passos.0.acao', 'pedido');
+        $this->getJson('/api/fuel/pedidos/lista?meus=1')->assertJsonCount(0, 'pedidos');
+
+        $this->atender($a)->assertOk();
+        $this->getJson('/api/fuel/pedidos/lista?estado=atendido')->assertJsonCount(1, 'pedidos')
+            ->assertJsonPath('pedidos.0.litros_dados', 40)->assertJsonPath('contagens.pendente', 1)->assertJsonPath('contagens.atendido', 1);
+        $this->getJson('/api/fuel/pedidos/lista?q=rui')->assertJsonCount(1, 'pedidos')->assertJsonPath('pedidos.0.id', $b->id);
+        // valores inválidos são ignorados
+        $this->getJson('/api/fuel/pedidos/lista?estado=xpto&de=ontem')->assertOk()->assertJsonCount(2, 'pedidos');
+    }
+
+    public function test_lista_do_tablet_datas_de_maputo_e_paginas(): void
+    {
+        $p = $this->pedir();
+        // 23:30 UTC de 10/11 já é dia 11 em Maputo
+        FuelRequest::whereKey($p->id)->update(['created_at' => \Carbon\Carbon::parse('2026-11-10 23:30:00', 'UTC')->setTimezone(config('app.timezone'))]);
+        $this->getJson('/api/fuel/pedidos/lista?de=2026-11-11&ate=2026-11-11')->assertJsonCount(1, 'pedidos');
+        $this->getJson('/api/fuel/pedidos/lista?ate=2026-11-10')->assertJsonCount(0, 'pedidos');
+
+        for ($i = 0; $i < 21; $i++) {
+            $this->pedir(['matricula' => "M-{$i}"]);
+        }
+        $this->getJson('/api/fuel/pedidos/lista')->assertJsonCount(20, 'pedidos')->assertJsonPath('paginas', 2)->assertJsonPath('total', 22);
+        $this->getJson('/api/fuel/pedidos/lista?page=2')->assertJsonCount(2, 'pedidos');
+    }
 }

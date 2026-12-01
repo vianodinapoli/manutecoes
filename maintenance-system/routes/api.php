@@ -71,6 +71,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Pedidos: qualquer utilizador pede; só quem tem combustível os trata
         Route::get('/pedidos',  [FuelRequestApiController::class, 'meus']);
+        Route::get('/pedidos/lista', [FuelRequestApiController::class, 'lista']);
         Route::post('/pedidos', [FuelRequestApiController::class, 'store']);
         Route::post('/pedidos/{pedido}/cancelar', [FuelRequestApiController::class, 'cancelar']);
         Route::middleware('can:acesso combustivel')->group(function () {

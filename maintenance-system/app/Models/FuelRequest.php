@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class FuelRequest extends Model
@@ -49,6 +50,33 @@ class FuelRequest extends Model
     public function scopePendentes($q)
     {
         return $q->where('estado', 'pendente');
+    }
+
+    /** Filtros da lista de pedidos, iguais na central e no tablet. Um valor inválido é ignorado. */
+    public static function filtros(array $dados): array
+    {
+        return validator($dados, [
+            'estado' => 'nullable|in:pendente,atendido,recusado,cancelado',
+            'q'      => 'nullable|string|max:100',
+            'de'     => 'nullable|date_format:Y-m-d',
+            'ate'    => 'nullable|date_format:Y-m-d',
+        ])->valid();
+    }
+
+    /** Procura e datas. O estado fica de fora para se poder contar cada um. */
+    public function scopeFiltrar($q, array $f)
+    {
+        // O dia escolhido é o de Maputo; as datas estão guardadas no fuso da aplicação
+        $dia = fn ($d, $fim) => Carbon::parse($d . ($fim ? ' 23:59:59' : ' 00:00:00'), 'Africa/Maputo')->setTimezone(config('app.timezone'));
+
+        return $q
+            ->when($f['de'] ?? null, fn ($q, $d) => $q->where('created_at', '>=', $dia($d, false)))
+            ->when($f['ate'] ?? null, fn ($q, $d) => $q->where('created_at', '<=', $dia($d, true)))
+            ->when(trim($f['q'] ?? ''), fn ($q, $t) => $q->where(function ($w) use ($t) {
+                foreach (['matricula', 'operador', 'referencia', 'local', 'pedido_por_nome', 'tratado_por_nome'] as $c) {
+                    $w->orWhere($c, 'LIKE', "%{$t}%");
+                }
+            }));
     }
 
     public function fuelLog()

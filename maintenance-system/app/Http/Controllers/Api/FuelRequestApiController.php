@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 /**
  * Pedidos de combustível no tablet.
  *   GET  /fuel/pedidos                 os meus pedidos
+ *   GET  /fuel/pedidos/lista           lista com filtros: todos para 'acesso combustivel', senão só os meus
  *   POST /fuel/pedidos                 fazer um pedido (qualquer utilizador com sessão)
  *   POST /fuel/pedidos/{id}/cancelar   cancelar um pedido meu
  *   GET  /fuel/pedidos/pendentes       por atender            (só 'acesso combustivel')
@@ -29,6 +30,29 @@ class FuelRequestApiController extends Controller
                 ->latest('id')->limit(30)->get()->map->payload(),
             'locais'  => FuelRequest::distinct()->orderBy('local')->limit(100)->pluck('local'),
         ]);
+    }
+
+    public function lista(Request $request): JsonResponse
+    {
+        $user  = $request->user();
+        $todos = $user->can('acesso combustivel');
+        $f     = FuelRequest::filtros($request->query());
+
+        $base = FuelRequest::query()->filtrar($f)
+            ->when(! $todos || $request->boolean('meus'), fn ($q) => $q->where('pedido_por', $user->id));
+
+        $contagens = (clone $base)->selectRaw('estado, COUNT(*) as n')->groupBy('estado')->pluck('n', 'estado');
+        $pagina    = $base->with('fuelLog')->when($f['estado'] ?? null, fn ($q, $e) => $q->where('estado', $e))
+            ->latest('id')->paginate(20);
+
+        return response()->json([
+            'pedidos'   => collect($pagina->items())->map(fn ($p) => $p->payload() + ['passos' => $p->passos(), 'meu' => $p->pedido_por === $user->id]),
+            'contagens' => (object) $contagens->all(),
+            'total'     => $pagina->total(),
+            'pagina'    => $pagina->currentPage(),
+            'paginas'   => $pagina->lastPage(),
+            'todos'     => $todos,
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function store(Request $request): JsonResponse
