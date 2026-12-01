@@ -18,6 +18,27 @@ class FuelLog extends Model
         'operator',
         'driver',
         'km',
+        'horimetro',
+        'sem_leitura',
         'notes'
     ];
+
+    protected $casts = ['horimetro' => 'float'];
+
+    /** O que fica escrito quando não se diz o motorista. */
+    public const SEM_MOTORISTA = ['', 'Não informado', 'N/A'];
+
+    /** Subconsulta: motorista do abastecimento mais recente de cada equipamento. */
+    public static function ultimoMotorista()
+    {
+        return self::select('driver')->whereColumn('fuel_logs.plate_key', 'fuel_equipamentos.chave')
+            ->whereNotNull('driver')->whereNotIn('driver', self::SEM_MOTORISTA)
+            ->orderByDesc('date')->orderByDesc('id')->limit(1);
+    }
+
+    protected static function booted(): void
+    {
+        // A chave acompanha sempre a matrícula, mesmo quando é corrigida
+        static::saving(fn (self $log) => $log->plate_key = FuelEquipamento::chave($log->plate));
+    }
 }

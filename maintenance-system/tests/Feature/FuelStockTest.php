@@ -30,7 +30,7 @@ class FuelStockTest extends TestCase
 
     private function saida(array $extra = []): array
     {
-        return $extra + ['tank_id' => $this->tank->id, 'date' => '2026-12-01', 'plate' => 'T1', 'start_counter' => 100, 'end_counter' => 200, 'company' => 'Nitro'];
+        return $extra + ['tank_id' => $this->tank->id, 'date' => '2026-12-01', 'plate' => 'T1', 'start_counter' => 100, 'end_counter' => 200, 'company' => 'Nitro', 'km' => 1000];
     }
 
     private function stock(?Tank $t = null): float

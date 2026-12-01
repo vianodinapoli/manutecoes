@@ -117,7 +117,7 @@ class FuelTankTest extends TestCase
     public function test_unico_tanque_de_dono_com_dividas_exige_justificacao_e_a_divida_mantem_se(): void
     {
         $t = $this->tanque('A', 100, 'Bymoze');
-        $this->post('/combustivel', ['tank_id' => $t->id, 'date' => '2026-12-01', 'plate' => 'P', 'start_counter' => 0, 'end_counter' => 100, 'company' => 'Portocargas']);
+        $this->post('/combustivel', ['tank_id' => $t->id, 'date' => '2026-12-01', 'plate' => 'P', 'km' => 1000, 'start_counter' => 0, 'end_counter' => 100, 'company' => 'Portocargas']);
         $this->apagar($t)->assertJsonValidationErrors('justificacao');
         $this->apagar($t, ['justificacao' => self::PORQUE])->assertOk();
 
@@ -139,11 +139,11 @@ class FuelTankTest extends TestCase
     public function test_tanque_apagado_nao_recebe_movimentos_mas_os_antigos_corrigem_se(): void
     {
         $t = $this->tanque('A', 100);
-        $this->post('/combustivel', ['tank_id' => $t->id, 'date' => '2026-12-01', 'plate' => 'P', 'start_counter' => 0, 'end_counter' => 40]);
+        $this->post('/combustivel', ['tank_id' => $t->id, 'date' => '2026-12-01', 'plate' => 'P', 'km' => 1000, 'start_counter' => 0, 'end_counter' => 40]);
         $this->post('/combustivel/entrada', ['tank_id' => $t->id, 'date' => '2026-12-01', 'quantity' => 10]);
         $this->apagar($t, ['justificacao' => self::PORQUE, 'destino' => 'baixa'])->assertOk();
 
-        $saida = ['tank_id' => $t->id, 'date' => '2026-12-01', 'plate' => 'P', 'start_counter' => 0, 'end_counter' => 1];
+        $saida = ['tank_id' => $t->id, 'date' => '2026-12-01', 'plate' => 'P', 'km' => 1000, 'start_counter' => 0, 'end_counter' => 1];
         $this->post('/combustivel', $saida)->assertSessionHasErrors('tank_id');
         $this->post('/combustivel/entrada', ['tank_id' => $t->id, 'date' => '2026-12-01', 'quantity' => 1])->assertSessionHasErrors('tank_id');
         Sanctum::actingAs($this->user);
@@ -151,7 +151,7 @@ class FuelTankTest extends TestCase
         $this->assertCount(0, $this->getJson('/api/fuel')->json('tanques'));
 
         $this->actingAs($this->user, 'web');
-        $this->putJson('/fuel-log/' . FuelLog::sole()->id, ['plate' => 'P', 'start_counter' => 0, 'end_counter' => 30])->assertOk();
+        $this->putJson('/fuel-log/' . FuelLog::sole()->id, ['plate' => 'P', 'km' => 1000, 'start_counter' => 0, 'end_counter' => 30])->assertOk();
         $this->put('/fuel-entry/' . FuelEntry::sole()->id, ['tank_id' => $t->id, 'date' => '2026-12-01', 'quantity' => 20])->assertSessionHasNoErrors();
         $this->assertSame(90.0, Tank::withTrashed()->find($t->id)->stock_atual);
         $this->getJson('/fuel-entry/' . FuelEntry::sole()->id . '/json')->assertJsonPath('tank.nome', 'A');

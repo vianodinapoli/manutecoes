@@ -89,9 +89,9 @@ class FuelRequestApiController extends Controller
 
     public function atender(Request $request, FuelRequest $pedido): JsonResponse
     {
-        $log = $this->pedidos->atender($request, $pedido);
+        [$log, $media] = $this->pedidos->atender($request, $pedido);
 
-        return response()->json(['success' => true, 'message' => "Pedido nº {$pedido->id} atendido: " . number_format((float) $log->quantity, 0, ',', '.') . 'L.']);
+        return response()->json(['success' => true, 'message' => "Pedido nº {$pedido->id} atendido: " . number_format((float) $log->quantity, 0, ',', '.') . "L. $media"]);
     }
 
     public function recusar(Request $request, FuelRequest $pedido): JsonResponse

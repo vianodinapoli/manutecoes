@@ -1,0 +1,192 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FuelEquipamento;
+use App\Models\FuelLog;
+use App\Models\FuelRequest;
+use App\Models\Tank;
+use App\Models\User;
+use App\Services\MediasCombustivel;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
+use Tests\TestCase;
+
+class FuelMediasTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Tank $tank;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Permission::findOrCreate('acesso combustivel', 'web');
+        $u = User::factory()->create(['name' => 'Bomba']);
+        $u->givePermissionTo('acesso combustivel');
+        $this->tank = Tank::create(['nome' => 'A', 'owner' => 'FEM', 'capacidade' => 100000, 'stock_atual' => 90000]);
+        $this->actingAs($u);
+        Sanctum::actingAs($u);
+    }
+
+    private function dados(array $x = []): array
+    {
+        $litros = $x['litros'] ?? 100;
+        unset($x['litros']);
+
+        return $x + ['tank_id' => $this->tank->id, 'date' => '2026-12-01', 'plate' => 'ABC-1', 'start_counter' => 0, 'end_counter' => $litros,
+            'company' => 'Portocargas', 'tipo' => 'camiao', 'leitura_tipo' => 'km', 'leitura' => 10000];
+    }
+
+    private function abastecer(array $x = [])
+    {
+        return $this->post('/combustivel', $this->dados($x))->assertSessionHasNoErrors();
+    }
+
+    private function grupo(string $g = 'camioes', array $f = []): array
+    {
+        return app(MediasCombustivel::class)->grupo($g, MediasCombustivel::filtros($f));
+    }
+
+    public function test_abastecer_actualiza_logo_a_media(): void
+    {
+        $this->abastecer(['litros' => 200])->assertSessionHas('success', fn ($m) => str_contains($m, 'ainda sem média'));
+        $this->abastecer(['litros' => 160, 'leitura' => 10400])->assertSessionHas('success', fn ($m) => str_contains($m, '40 L/100 km'));
+        // a mesma viatura escrita de outra forma, no tablet
+        $this->postJson('/api/fuel/saidas', $this->dados(['plate' => 'abc 1', 'litros' => 190, 'leitura' => 10900]))->assertCreated()
+            ->assertJsonPath('message', 'Abastecimento registado: 190L. Média de ABC-1: 38,9 L/100 km (este abastecimento: 38 L/100 km).');
+
+        $l = $this->grupo()['linhas']->sole();
+        $this->assertSame([350.0, 900.0, 38.89, 3], [$l['litros'], $l['feito'], $l['media'], $l['abastecimentos']]);
+
+        // corrigir e eliminar também
+        $ultimo = FuelLog::latest('id')->first();
+        $this->putJson("/fuel-log/{$ultimo->id}", ['plate' => 'ABC-1', 'start_counter' => 0, 'end_counter' => 200, 'km' => 10800])->assertOk();
+        $this->assertSame(45.0, $this->grupo()['linhas']->sole()['media']);
+        $this->deleteJson("/fuel-log/{$ultimo->id}")->assertOk();
+        $this->assertSame(40.0, $this->grupo()['linhas']->sole()['media']);
+    }
+
+    public function test_atender_um_pedido_actualiza_a_media_em_horas(): void
+    {
+        $pedir = function ($leitura, $litros) {
+            $p = $this->postJson('/api/fuel/pedidos', ['matricula' => 'GER-02', 'leitura_tipo' => 'horimetro', 'leitura' => $leitura, 'operador' => 'Z',
+                'quantidade' => $litros, 'local' => 'Pátio', 'local_tipo' => 'localizacao'])->assertCreated()->json('pedido.id');
+
+            return $this->postJson("/api/fuel/pedidos/$p/atender", ['tank_id' => $this->tank->id, 'start_counter' => 0, 'end_counter' => $litros, 'company' => 'FEM'])->assertOk();
+        };
+        $pedir(100.5, 50);
+        $this->assertStringContainsString('Média de GER-02: 5 L/h', $pedir(120.5, 100)->json('message'));
+
+        $l = $this->grupo('maquinas')['linhas']->sole();
+        $this->assertSame(['maquina', 'FEM', 5.0], [$l['equipamento']->tipo, $l['equipamento']->empresa, $l['media']]);
+        $this->assertSame(120.5, FuelLog::latest('id')->first()->horimetro);
+    }
+
+    public function test_leitura_e_obrigatoria_salvo_com_motivo(): void
+    {
+        $sem = $this->dados();
+        unset($sem['leitura'], $sem['leitura_tipo']);
+        $this->post('/combustivel', $sem)->assertSessionHasErrors('leitura');
+        $this->postJson('/api/fuel/saidas', $sem)->assertJsonValidationErrors('leitura');
+        $this->postJson('/api/fuel/saidas', $sem + ['leitura_tipo' => 'nenhuma'])->assertJsonValidationErrors('sem_leitura');
+        $this->assertSame(0, FuelLog::count());
+        $this->assertSame(90000.0, $this->tank->fresh()->stock_atual);
+
+        $this->postJson('/api/fuel/saidas', $sem + ['leitura_tipo' => 'nenhuma', 'sem_leitura' => 'Conta-km avariado'])->assertCreated();
+        $this->postJson('/api/fuel/saidas', $sem + ['km' => 500])->assertCreated(); // tablet com a versão anterior
+        $this->assertSame(['Conta-km avariado', null], FuelLog::orderBy('id')->pluck('sem_leitura')->all());
+        $this->assertSame([null, 500], FuelLog::orderBy('id')->pluck('km')->all());
+    }
+
+    public function test_abastecimento_sem_leitura_soma_ao_intervalo_seguinte(): void
+    {
+        $this->abastecer();
+        $this->abastecer(['litros' => 50, 'leitura_tipo' => 'nenhuma', 'leitura' => null, 'sem_leitura' => 'Avariado']);
+        $this->abastecer(['litros' => 50, 'leitura' => 10000]); // mesma leitura: acumula
+        $this->abastecer(['litros' => 100, 'leitura' => 10500]);
+        $l = $this->grupo()['linhas']->sole();
+        $this->assertSame([200.0, 500.0, 40.0, 1], [$l['litros'], $l['feito'], $l['media'], $l['sem_leitura']]);
+        $this->assertSame([], $l['avisos']);
+    }
+
+    public function test_leitura_errada_fica_assinalada_e_nao_entra_na_media(): void
+    {
+        $this->abastecer();
+        $this->abastecer(['litros' => 100, 'leitura' => 10250]);
+        $this->abastecer(['litros' => 100, 'leitura' => 1050])->assertSessionHas('success', fn ($m) => str_contains($m, 'menor do que a anterior'));
+        $this->abastecer(['litros' => 100, 'leitura' => 10750])->assertSessionHas('success', fn ($m) => str_contains($m, 'um salto demasiado grande'));
+        $l = $this->grupo()['linhas']->sole();
+        $this->assertSame([40.0, 2], [$l['media'], count($l['avisos'])]);
+    }
+
+    public function test_media_da_empresa_pesa_os_km_e_agrupa_pela_dona(): void
+    {
+        $this->abastecer();
+        $this->abastecer(['litros' => 300, 'leitura' => 11000]);                                        // 30
+        $this->abastecer(['plate' => 'DEF-2', 'company' => ' portocargas ']);
+        $this->abastecer(['plate' => 'DEF-2', 'litros' => 60, 'leitura' => 10100, 'company' => 'Outra']); // 60, mas é da Portocargas
+        $e = $this->grupo()['empresas']->sole();
+        $this->assertSame(['Portocargas', 2, 32.73], [$e['nome'], $e['equipamentos'], $e['media']]);
+        $this->assertCount(0, $this->grupo('viaturas')['linhas']);
+        $this->assertCount(1, $this->grupo('camioes', ['q' => 'def'])['linhas']);
+        $this->assertCount(2, $this->grupo('camioes', ['empresa' => 'PORTOCARGAS'])['linhas']);
+    }
+
+    public function test_alerta_quando_gasta_mais_do_que_o_normal_e_filtro_de_datas(): void
+    {
+        foreach ([['2026-11-01', 100, 10000], ['2026-11-05', 100, 10250], ['2026-11-10', 100, 10500], ['2026-11-20', 150, 10750]] as [$d, $lt, $km]) {
+            $r = $this->abastecer(['date' => $d, 'litros' => $lt, 'leitura' => $km]);
+        }
+        $r->assertSessionHas('success', fn ($m) => str_contains($m, 'mais 50% do que o normal'));
+        $this->assertSame(50, $this->grupo()['linhas']->sole()['alerta']);
+        $l = $this->grupo('camioes', ['ate' => '2026-11-10'])['linhas']->sole();
+        $this->assertSame([40.0, 3], [$l['media'], $l['abastecimentos']]);
+
+        // registado com atraso, com data antiga: entra no sítio certo
+        $this->abastecer(['date' => '2026-11-07', 'litros' => 20, 'leitura' => 10300]);
+        $this->assertSame([], $this->grupo()['linhas']->sole()['avisos']);
+    }
+
+    public function test_paginas_sinal_classificar_e_permissoes(): void
+    {
+        $x = $this->dados(['plate' => '<b>Z9']);
+        unset($x['tipo']);
+        $this->post('/combustivel', $x)->assertSessionHas('success', fn ($m) => str_contains($m, 'por classificar'));
+        $sinal = $this->getJson('/combustivel/medias/sinal')->assertOk()->json('s');
+        $this->get('/combustivel/medias/camioes')->assertOk()->assertSee('Por classificar')->assertDontSee('<b>Z9', false);
+
+        $e = FuelEquipamento::sole();
+        $this->put("/combustivel/equipamentos/{$e->id}", ['tipo' => 'xpto'])->assertSessionHasErrors('tipo');
+        $this->put("/combustivel/equipamentos/{$e->id}", ['tipo' => 'viatura', 'empresa' => 'Nitro'])->assertSessionHasNoErrors();
+        $this->assertSame(['viatura', 'Nitro', 'Bomba'], [$e->fresh()->tipo, $e->fresh()->empresa, $e->fresh()->alterado_por]);
+        $this->assertNotSame($sinal, $this->getJson('/combustivel/medias/sinal')->json('s'));
+        $this->get('/combustivel/medias/viaturas')->assertOk()->assertSee('Nitro')->assertDontSee('Por classificar');
+        foreach (['camioes', 'viaturas', 'maquinas'] as $g) {
+            $this->get("/combustivel/medias/$g")->assertOk();
+            $this->get("/combustivel/medias/$g/excel")->assertOk();
+        }
+        $this->get('/combustivel/medias/xpto')->assertNotFound();
+        $this->getJson('/api/fuel')->assertOk()->assertJsonPath('equipamentos.0.km', 10000)->assertJsonPath('equipamentos.0.empresa', 'Portocargas')->assertJsonPath('equipamentos.0.motorista', null);
+
+        // o último motorista e a última empresa preenchem o próximo abastecimento
+        $this->abastecer(['plate' => '<b>Z9', 'driver' => ' Nelo ', 'leitura' => 10100, 'company' => 'FEM']);
+        $this->abastecer(['plate' => '<b>Z9', 'leitura' => 10200, 'company' => '']);
+        $this->getJson('/api/fuel')->assertJsonPath('equipamentos.0.motorista', 'Nelo')->assertJsonPath('equipamentos.0.empresa', 'FEM')->assertJsonPath('equipamentos.0.km', 10200);
+
+        $this->actingAs(User::factory()->create())->get('/combustivel/medias/camioes')->assertForbidden();
+    }
+
+    public function test_sugere_o_tipo_pelo_que_os_outros_modulos_sabem(): void
+    {
+        \App\Models\Viatura::create(['marca' => 'T', 'modelo' => 'H', 'matricula' => 'VIA 100 MC', 'numero_chassi' => 'X', 'cor' => 'B', 'seguro' => '2027-01-01', 'ipo' => '2027-01-01']);
+        \App\Models\Machine::create(['numero_interno' => 'EMP-01', 'tipo_equipamento' => 'E', 'marca' => 'M', 'modelo' => 'M', 'localizacao' => 'L', 'operador' => 'O', 'status' => 'Operacional']);
+        foreach (['via-100-mc' => 'viatura', 'emp01' => 'maquina', 'NADA-1' => null] as $placa => $tipo) {
+            $x = $this->dados(['plate' => $placa]);
+            unset($x['tipo']);
+            $this->post('/combustivel', $x);
+            $this->assertSame($tipo, FuelEquipamento::where('chave', FuelEquipamento::chave($placa))->sole()->tipo);
+        }
+    }
+}

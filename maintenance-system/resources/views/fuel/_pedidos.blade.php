@@ -44,6 +44,17 @@
             <div class="col-6 col-md-4"><label class="form-label-sm">Contador final *</label><input type="number" name="end_counter" class="form-control" min="0" step="any" required></div>
             <div class="col-12 col-md-4"><label class="form-label-sm">Total (L)</label><input type="text" class="form-control fw-bold text-success" data-total readonly value="0"></div>
             <div class="col-md-6"><label class="form-label-sm">Empresa *</label><input type="text" name="company" class="form-control" list="empresas-list" maxlength="100" required value="{{ $p->local_tipo === 'empresa' ? $p->local : '' }}" placeholder="Quem leva o combustível"></div>
+            @if(! ($tipos[\App\Models\FuelEquipamento::chave($p->matricula)] ?? null))
+            <div class="col-md-6">
+                <label class="form-label-sm">Equipamento *</label>
+                <select name="tipo" class="form-select" required>
+                    <option value="">Escolha...</option>
+                    @foreach(\App\Models\FuelEquipamento::TIPOS as $k => $rotulo)
+                    <option value="{{ $k }}" @selected($k === 'maquina' && $p->leitura_tipo === 'horimetro')>{{ $rotulo }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
             <div class="col-md-6"><label class="form-label-sm">Nota</label><input type="text" name="notes" class="form-control" maxlength="150" placeholder="Opcional"></div>
             <div class="col-12" data-motivo hidden>
                 <label class="form-label-sm text-danger">Deu mais do que o pedido: porquê? *</label>

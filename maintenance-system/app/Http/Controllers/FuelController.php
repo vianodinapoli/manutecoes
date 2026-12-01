@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\FuelLog;
 use App\Models\FuelRequest;
 use App\Models\FuelEntry;
+use App\Models\FuelEquipamento;
 use App\Models\FuelSettlement;
 use App\Models\Tank;
 use App\Services\DividasCombustivel;
+use App\Services\MediasCombustivel;
 use App\Services\PedidosCombustivel;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -50,6 +52,7 @@ class FuelController extends Controller
             'totalEntradaFiltro'   => (float) ($totais['ENTRADA']->litros ?? 0),
             'contagemRegistos'     => (int) $totais->sum('n'),
             'saldosEmpresas'       => $saldos,
+            'equipamentos'         => FuelEquipamento::paraFormularios(),
             'pedidosPendentes'     => FuelRequest::pendentes()->count(),
             'tanquesFiltro'        => Tank::withTrashed()->orderBy('nome')->get(['id', 'nome', 'deleted_at']),
             'apagarTanque'         => $this->dadosParaApagar($tanques, $dividas),
@@ -112,7 +115,7 @@ class FuelController extends Controller
                 DB::raw("'' as company"), 'fuel_entries.quantity',
                 DB::raw("'' as operator"), DB::raw("'' as driver"),
                 DB::raw('NULL as start_counter'), DB::raw('NULL as end_counter'),
-                DB::raw('NULL as km'), DB::raw('NULL as notes'),
+                DB::raw('NULL as km'), DB::raw('NULL as horimetro'), DB::raw('NULL as notes'),
                 'tanks.nome as tanque_nome', DB::raw("'ENTRADA' as tipo"), 'fuel_entries.created_at'
             );
 
@@ -122,7 +125,7 @@ class FuelController extends Controller
                 'fuel_logs.id', 'fuel_logs.date', 'fuel_logs.plate as ident',
                 'fuel_logs.company', 'fuel_logs.quantity', 'fuel_logs.operator', 'fuel_logs.driver',
                 'fuel_logs.start_counter', 'fuel_logs.end_counter',
-                'fuel_logs.km', 'fuel_logs.notes',
+                'fuel_logs.km', 'fuel_logs.horimetro', 'fuel_logs.notes',
                 'tanks.nome as tanque_nome', DB::raw("'SAÍDA' as tipo"), 'fuel_logs.created_at'
             );
 
@@ -201,16 +204,16 @@ class FuelController extends Controller
             'company'       => 'nullable|string|max:100',
             'operator'      => 'nullable|string|max:100',
             'driver'        => 'nullable|string|max:100',
-            'km'            => 'nullable|integer|min:0',
             'notes'         => 'nullable|string|max:255',
         ], self::MENSAGENS);
+        [$leitura, $tipo] = MediasCombustivel::leitura($request);
 
         $quantidade = $dados['end_counter'] - $dados['start_counter'];
 
-        DB::transaction(function () use ($dados, $quantidade) {
+        $media = DB::transaction(function () use ($dados, $quantidade, $leitura, $tipo) {
             Tank::movimentar([$dados['tank_id'] => -$quantidade], 'end_counter');
 
-            FuelLog::create([
+            $log = FuelLog::create([
                 'tank_id'       => $dados['tank_id'],
                 'date'          => $dados['date'],
                 'plate'         => $dados['plate'],
@@ -220,12 +223,13 @@ class FuelController extends Controller
                 'quantity'      => $quantidade,
                 'operator'      => ($dados['operator'] ?? null) ?: (auth()->user()->name ?? 'Sistema'),
                 'driver'        => ($dados['driver'] ?? null) ?: 'Não informado',
-                'km'            => $dados['km'] ?? null,
                 'notes'         => ($dados['notes'] ?? null) ?: null,
-            ]);
+            ] + $leitura);
+
+            return app(MediasCombustivel::class)->depoisDe($log, FuelEquipamento::garantir($log, $tipo));
         });
 
-        return redirect()->back()->with('success', 'Abastecimento registado!');
+        return redirect()->back()->with('success', "Abastecimento registado! $media");
     }
 
     // ── Registar Entrada ──
@@ -357,7 +361,8 @@ class FuelController extends Controller
             'start_counter' => 'required|numeric|min:0',
             'end_counter'   => 'required|numeric|gt:start_counter',
             'company'       => 'nullable|string|max:100',
-            'km'            => 'nullable|integer|min:0',
+            'km'            => 'nullable|integer|min:0|max:99999999',
+            'horimetro'     => 'nullable|numeric|min:0|max:99999999',
             'notes'         => 'nullable|string|max:255',
         ], self::MENSAGENS);
 
@@ -367,7 +372,7 @@ class FuelController extends Controller
             $dados['company'] = $dados['company'] ?: 'N/A';
         }
 
-        DB::transaction(function () use ($dados, $quantidade, $id) {
+        $media = DB::transaction(function () use ($dados, $quantidade, $id) {
             $log = FuelLog::lockForUpdate()->findOrFail($id);
 
             Tank::movimentar($this->somar(
@@ -376,9 +381,11 @@ class FuelController extends Controller
             ), 'end_counter', true);
 
             $log->update($dados + ['quantity' => $quantidade]);
+
+            return app(MediasCombustivel::class)->depoisDe($log, FuelEquipamento::garantir($log));
         });
 
-        return response()->json(['success' => true, 'message' => 'Atualizado com sucesso!']);
+        return response()->json(['success' => true, 'message' => "Atualizado com sucesso! $media"]);
     }
 
     /* ── helpers ── */

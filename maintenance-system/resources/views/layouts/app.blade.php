@@ -637,10 +637,40 @@
 
             {{-- Combustível --}}
             @can('acesso combustivel')
-            <x-nav-link :href="route('fuel.index')" :active="request()->routeIs('fuel.*')" class="nav-item">
-                <i class="fas fa-gas-pump ni-icon"></i>
-                <span class="ni-text">Gestão de Combustível</span>
-            </x-nav-link>
+            <div class="sb-dropdown" x-data="{ open: {{ request()->routeIs('fuel.*') ? 'true' : 'false' }} }">
+                <div class="sb-dropdown-trigger" :class="open ? 'open' : ''" @click="open = !open">
+                    <i class="fas fa-gas-pump ni-icon"></i>
+                    <span class="ni-text">Gestão de Combustível</span>
+                    <i class="fas fa-chevron-right sb-chevron"></i>
+                </div>
+                @php
+                    $menuMedias = ['camioes' => ['Médias: Camiões', 'fa-truck'], 'viaturas' => ['Médias: Viaturas', 'fa-car-side'], 'maquinas' => ['Médias: Máquinas', 'fa-tractor']];
+                @endphp
+                <div x-show="open" x-cloak x-collapse class="sb-dropdown-items">
+                    <x-nav-link :href="route('fuel.index')" :active="request()->routeIs('fuel.index')" class="nav-item">
+                        <i class="fas fa-exchange-alt ni-icon"></i>
+                        <span class="ni-text">Movimentos</span>
+                    </x-nav-link>
+                    @foreach($menuMedias as $g => [$rotulo, $icone])
+                    <x-nav-link :href="route('fuel.medias', $g)" :active="request()->routeIs('fuel.medias') && request()->route('grupo') === $g" class="nav-item">
+                        <i class="fas {{ $icone }} ni-icon"></i>
+                        <span class="ni-text">{{ $rotulo }}</span>
+                    </x-nav-link>
+                    @endforeach
+                    <x-nav-link :href="route('fuel.equipamentos')" :active="request()->routeIs('fuel.equipamentos')" class="nav-item">
+                        <i class="fas fa-id-card ni-icon"></i>
+                        <span class="ni-text">Frota e proprietários</span>
+                    </x-nav-link>
+                </div>
+                <div class="sb-flyout">
+                    <div class="sb-flyout-label">Gestão de Combustível</div>
+                    <a href="{{ route('fuel.index') }}"><i class="fas fa-exchange-alt"></i> Movimentos</a>
+                    @foreach($menuMedias as $g => [$rotulo, $icone])
+                    <a href="{{ route('fuel.medias', $g) }}"><i class="fas {{ $icone }}"></i> {{ $rotulo }}</a>
+                    @endforeach
+                    <a href="{{ route('fuel.equipamentos') }}"><i class="fas fa-id-card"></i> Frota e proprietários</a>
+                </div>
+            </div>
             @endcan
 
             {{-- Viaturas --}}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FuelEquipamento;
 use App\Models\FuelRequest;
 use App\Models\Tank;
 use App\Services\PedidosCombustivel;
@@ -19,6 +20,7 @@ class FuelRequestController extends Controller
             'pendentes' => FuelRequest::pendentes()->oldest('id')->get(),
             'recentes'  => FuelRequest::with('fuelLog')->where('estado', '!=', 'pendente')->latest('tratado_em')->limit(15)->get(),
             'tanques'   => Tank::orderBy('nome')->get(),
+            'tipos'     => FuelEquipamento::pluck('tipo', 'chave'),
         ]);
     }
 
@@ -43,8 +45,8 @@ class FuelRequestController extends Controller
 
     public function atender(Request $request, FuelRequest $pedido)
     {
-        $log = $this->pedidos->atender($request, $pedido);
-        session()->flash('success', "Pedido nº {$pedido->id} atendido: " . number_format((float) $log->quantity, 0, ',', '.') . 'L.');
+        [$log, $media] = $this->pedidos->atender($request, $pedido);
+        session()->flash('success', "Pedido nº {$pedido->id} atendido: " . number_format((float) $log->quantity, 0, ',', '.') . "L. $media");
 
         return response()->json(['success' => true]);
     }

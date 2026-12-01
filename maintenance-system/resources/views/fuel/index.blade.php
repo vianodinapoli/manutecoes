@@ -281,7 +281,8 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label-sm">Viatura</label>
-                            <input type="text" name="plate" class="form-control" placeholder="Matrícula" value="{{ old('plate') }}" required>
+                            <input type="text" name="plate" class="form-control" id="sd_plate" list="equipamentos-list" maxlength="50" autocomplete="off" placeholder="Matrícula ou ID" value="{{ old('plate') }}" required>
+                            <datalist id="equipamentos-list">@foreach($equipamentos as $e)<option value="{{ $e['matricula'] }}">@endforeach</datalist>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label-sm">Contador Inicial</label>
@@ -314,10 +315,32 @@
                             <input type="text" name="driver" class="form-control" value="{{ old('driver') }}">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label-sm">Km da Viatura</label>
-                            <input type="number" name="km" class="form-control" min="0" step="1" placeholder="Km actual" value="{{ old('km') }}">
+                            <label class="form-label-sm" for="sd_tipo">Equipamento</label>
+                            <select name="tipo" id="sd_tipo" class="form-select" required>
+                                <option value="">Escolha...</option>
+                                @foreach(\App\Models\FuelEquipamento::TIPOS as $k => $rotulo)
+                                <option value="{{ $k }}" @selected(old('tipo') === $k)>{{ $rotulo }}</option>
+                                @endforeach
+                            </select>
                         </div>
-                        <div class="col-md-8">
+                        <div class="col-md-4">
+                            <label class="form-label-sm" for="sd_leitura_tipo">Leitura</label>
+                            <select name="leitura_tipo" id="sd_leitura_tipo" class="form-select" required>
+                                <option value="km" @selected(old('leitura_tipo', 'km') === 'km')>Km</option>
+                                <option value="horimetro" @selected(old('leitura_tipo') === 'horimetro')>Horímetro (horas)</option>
+                                <option value="nenhuma" @selected(old('leitura_tipo') === 'nenhuma')>Sem leitura</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4" id="sd_com_leitura">
+                            <label class="form-label-sm" for="sd_leitura" id="sd_leitura_lbl">Km actual</label>
+                            <input type="number" name="leitura" id="sd_leitura" class="form-control" min="0" step="0.1" value="{{ old('leitura') }}" required>
+                        </div>
+                        <div class="col-md-4" id="sd_sem_leitura" hidden>
+                            <label class="form-label-sm" for="sd_porque">Porque não há leitura?</label>
+                            <input type="text" name="sem_leitura" id="sd_porque" class="form-control" minlength="5" maxlength="150" placeholder="Ex.: conta-km avariado" value="{{ old('sem_leitura') }}" disabled>
+                        </div>
+                        <div class="col-12" id="sd_dica" style="font-size:.76rem;" aria-live="polite" hidden></div>
+                        <div class="col-12">
                             <label class="form-label-sm">Nota</label>
                             <input type="text" name="notes" class="form-control" maxlength="255" placeholder="Opcional" value="{{ old('notes') }}">
                         </div>
@@ -439,6 +462,9 @@
                         <span class="text-muted" style="font-size:.7rem;">{{ $item->company }}</span>
                         @if(isset($item->km))
                         <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-speedometer2"></i> {{ number_format($item->km,0,',','.') }} km</span>
+                        @endif
+                        @if(isset($item->horimetro))
+                        <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-clock-history"></i> {{ number_format($item->horimetro,1,',','.') }} h</span>
                         @endif
                         @if(!empty($item->notes))
                         <br><span class="text-muted fst-italic" style="font-size:.7rem;"><i class="bi bi-chat-left-text"></i> {{ $item->notes }}</span>
@@ -813,11 +839,15 @@
                     </div>
 
                     <div class="row g-3 mt-1">
-                        <div class="col-5">
-                            <label class="form-label-sm">Km da Viatura</label>
+                        <div class="col-6">
+                            <label class="form-label-sm">Km</label>
                             <input type="number" name="km" id="edit_km" class="form-control" min="0">
                         </div>
-                        <div class="col-7">
+                        <div class="col-6">
+                            <label class="form-label-sm">Horímetro</label>
+                            <input type="number" name="horimetro" id="edit_horimetro" class="form-control" min="0" step="0.1">
+                        </div>
+                        <div class="col-12">
                             <label class="form-label-sm">Nota</label>
                             <input type="text" name="notes" id="edit_notes" class="form-control" maxlength="255">
                         </div>
@@ -985,6 +1015,52 @@ $(document).ready(function(){
         new bootstrap.Modal(document.getElementById('modalEditarTanque')).show();
     });
 
+    // Leitura do abastecimento: com a matrícula conhecida, já se sabe o tipo e a última leitura
+    var EQUIPAMENTOS = {};
+    @json($equipamentos).forEach(function(e){ EQUIPAMENTOS[e.chave] = e; });
+    function chaveEquipamento(v){ return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    function verLeitura(){
+        var t = $('#sd_leitura_tipo').val(), sem = t === 'nenhuma';
+        $('#sd_com_leitura').prop('hidden', sem);
+        $('#sd_sem_leitura').prop('hidden', !sem);
+        $('#sd_leitura').prop({ disabled: sem, required: !sem, step: t === 'km' ? 1 : 0.1 });
+        $('#sd_porque').prop({ disabled: !sem, required: sem });
+        $('#sd_leitura_lbl').text(t === 'km' ? 'Km actual' : 'Horímetro (h)');
+
+        var e = EQUIPAMENTOS[chaveEquipamento($('#sd_plate').val())], dica = '', mau = false;
+        if (e && !sem) {
+            var ult = t === 'km' ? e.km : e.horimetro, v = parseFloat($('#sd_leitura').val());
+            if (ult !== null) {
+                mau = !isNaN(v) && v < ult;
+                dica = 'Última leitura: ' + ult.toLocaleString('pt-PT') + (t === 'km' ? ' km' : ' h') + '.' + (mau ? ' A que escreveu é menor: confirme, senão não conta para a média.' : '');
+            }
+        }
+        $('#sd_dica').text(dica).prop('hidden', !dica).toggleClass('text-danger', mau).toggleClass('text-muted', !mau);
+    }
+    // Só preenche o que está vazio ou foi preenchido por aqui: o que a pessoa escreveu fica
+    var formSaida = $('#sd_tipo').closest('form'), AUTO = {};
+    function preencher(nome, valor){
+        var c = formSaida.find('[name="' + nome + '"]');
+        if (c.val() !== '' && c.val() !== AUTO[nome]) return;
+        c.val(valor || '');
+        AUTO[nome] = valor || '';
+    }
+    $('#sd_plate').on('input', function(){
+        var e = EQUIPAMENTOS[chaveEquipamento(this.value)];
+        preencher('tipo', e && e.tipo);
+        preencher('company', e && e.empresa);
+        preencher('driver', e && e.motorista);
+        if (e && e.tipo && $('#sd_leitura_tipo').val() !== 'nenhuma') $('#sd_leitura_tipo').val(e.tipo === 'maquina' ? 'horimetro' : 'km');
+        verLeitura();
+    });
+    $('#sd_tipo').on('change', function(){
+        if ($('#sd_leitura_tipo').val() !== 'nenhuma') $('#sd_leitura_tipo').val(this.value === 'maquina' ? 'horimetro' : 'km');
+        verLeitura();
+    });
+    $('#sd_leitura_tipo').on('change', verLeitura);
+    $('#sd_leitura').on('input', verLeitura);
+    verLeitura();
+
     $(document).on('click', '.btn-edit', function(){
         var id   = $(this).data('id');
         var tipo = $(this).data('tipo');
@@ -996,6 +1072,7 @@ $(document).ready(function(){
                 $('#edit_end').val(data.end_counter);
                 $('#edit_company').val(data.company);
                 $('#edit_km').val(data.km);
+                $('#edit_horimetro').val(data.horimetro);
                 $('#edit_notes').val(data.notes);
                 new bootstrap.Modal(document.getElementById('editLogModal')).show();
             }).fail(function(){ showToast('Erro ao buscar dados.', 'error'); });
@@ -1036,7 +1113,7 @@ $(document).ready(function(){
             success: function(res){
                 bootstrap.Modal.getInstance(document.getElementById('editLogModal')).hide();
                 showToast(res.message, 'success');
-                setTimeout(function(){ window.location.reload(); }, 1000);
+                setTimeout(function(){ window.location.reload(); }, Math.max(1000, res.message.length * 35));
             },
             error: function(xhr){ showToast(mensagemErro(xhr, 'Erro ao guardar. Tenta novamente.'), 'error'); },
             complete: function(){ btn.prop('disabled', false); }
@@ -1100,7 +1177,7 @@ function showToast(msg, type){
     document.getElementById('fuelToastMsg').textContent = msg;
     document.getElementById('fuelToastIcon').className = 'bi bi-' + (type === 'success' ? 'check-circle-fill text-success' : 'exclamation-circle-fill text-danger');
     t.className = 'fuel-toast ' + type + ' show';
-    setTimeout(function(){ t.classList.remove('show'); }, 4000);
+    setTimeout(function(){ t.classList.remove('show'); }, Math.max(4000, msg.length * 75)); // tempo para ler a média
 }
 
 // Mensagens vindas do servidor (ex.: após criar um tanque)
