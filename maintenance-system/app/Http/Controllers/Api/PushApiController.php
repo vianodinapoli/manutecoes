@@ -8,7 +8,7 @@ use App\Services\NotificacoesPush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Activar e desligar notificações num telemóvel (só 'acesso combustivel'). */
+/** Activar e desligar notificações num telemóvel (quem tem acesso ao combustível ou às descargas). */
 class PushApiController extends Controller
 {
     public function __construct(private NotificacoesPush $push) {}

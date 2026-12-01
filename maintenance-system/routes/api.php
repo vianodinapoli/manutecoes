@@ -56,7 +56,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Notificações nos telemóveis
-    Route::middleware('can:acesso combustivel')->prefix('push')->group(function () {
+    Route::middleware('permission:acesso combustivel|acesso discharges')->prefix('push')->group(function () {
         Route::get('/chave',       [PushApiController::class, 'chave']);
         Route::post('/activar',    [PushApiController::class, 'activar']);
         Route::post('/desligar',   [PushApiController::class, 'desligar']);

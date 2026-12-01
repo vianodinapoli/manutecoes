@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Observers\DischargeObserver;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Validation\ValidationException;
 
+#[ObservedBy(DischargeObserver::class)]
 class Discharge extends Model
 {
 

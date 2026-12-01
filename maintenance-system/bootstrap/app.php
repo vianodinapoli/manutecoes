@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
    ->withMiddleware(function (Middleware $middleware) {
     $middleware->append(\App\Http\Middleware\ComprimirResposta::class);
+    $middleware->append(\App\Http\Middleware\VerificarAtrasos::class);
 
     $middleware->alias([
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

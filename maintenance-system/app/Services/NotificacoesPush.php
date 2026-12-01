@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Discharge;
 use App\Models\FuelRequest;
 use App\Models\PushSubscription;
 use App\Models\User;
@@ -14,7 +15,8 @@ use Throwable;
 /** Notificações nos telemóveis (Web Push). Uma falha aqui nunca estraga o pedido. */
 class NotificacoesPush
 {
-    private const PERMISSAO = 'acesso combustivel';
+    private const COMBUSTIVEL = 'acesso combustivel';
+    private const DESCARGAS   = 'acesso discharges';
 
     public function configurado(): bool
     {
@@ -26,11 +28,50 @@ class NotificacoesPush
     {
         $litros = rtrim(rtrim(number_format($p->quantidade, 2, ',', '.'), '0'), ',');
 
-        $this->enviar(fn () => $this->aparelhosDoCombustivel(), [
+        $this->enviar(fn () => $this->aparelhosCom(self::COMBUSTIVEL), [
             'titulo' => "Novo pedido: {$p->matricula}",
             'corpo'  => "{$litros} L · {$p->local} · {$p->operador}",
             'url'    => '/combustivel?pedidos=1',
             'tag'    => "pedido-{$p->id}",
+        ]);
+    }
+
+    /** Camião saiu do porto → todos os que têm acesso às descargas. */
+    public function saiuDoPorto(Discharge $d): void
+    {
+        $sacos = (int) $d->total_sacos;
+
+        $this->descarga($d, "Saiu do porto: {$d->matricula}", [
+            $d->motorista, $d->transportadora, $sacos > 0 ? "{$sacos} sacos" : null, $d->operation?->navio,
+        ]);
+    }
+
+    /** Passou o limite de tempo até à balança. */
+    public function atraso(Discharge $d, int $minutos, string $nivel): void
+    {
+        $this->descarga($d, ($nivel === 'danger' ? 'Atrasado: ' : 'A atrasar-se: ') . "{$d->matricula} ({$minutos} min)", [
+            $d->motorista, $d->transportadora, $d->operation?->navio,
+        ]);
+    }
+
+    /** Último peso feito: a descarga ficou confirmada. */
+    public function descargaConcluida(Discharge $d): void
+    {
+        $this->descarga($d, "Descarga concluída: {$d->matricula}", [
+            $d->peso_liquido !== null ? 'Líquido ' . number_format((float) $d->peso_liquido, 0, ',', '.') . ' kg' : null,
+            "Guia {$d->numero_guia}",
+            $d->hasDivergence() ? 'COM DIVERGÊNCIA' : null,
+            $d->operation?->navio,
+        ]);
+    }
+
+    private function descarga(Discharge $d, string $titulo, array $corpo): void
+    {
+        $this->enviar(fn () => $this->aparelhosCom(self::DESCARGAS), [
+            'titulo' => $titulo,
+            'corpo'  => implode(' · ', array_filter($corpo)),
+            'url'    => "/operacoes/{$d->operation_id}/camioes/{$d->id}",
+            'tag'    => "camiao-{$d->id}",   // o aviso novo do mesmo camião substitui o anterior
         ]);
     }
 
@@ -39,8 +80,8 @@ class NotificacoesPush
     {
         return $this->enviar(fn () => PushSubscription::where('user_id', $user->id)->get(), [
             'titulo' => 'Notificações activas',
-            'corpo'  => 'É assim que vai receber os novos pedidos de combustível.',
-            'url'    => '/combustivel',
+            'corpo'  => 'É assim que vai receber os avisos.',
+            'url'    => '/',
             'tag'    => 'teste',
         ]);
     }
@@ -64,10 +105,10 @@ class NotificacoesPush
     }
 
     /** A permissão vê-se no momento de enviar: quem a perdeu deixa logo de receber. */
-    private function aparelhosDoCombustivel(): Collection
+    private function aparelhosCom(string $permissao): Collection
     {
         return PushSubscription::with('user')->get()
-            ->filter(fn ($s) => $s->user?->can(self::PERMISSAO))->values();
+            ->filter(fn ($s) => $s->user?->can($permissao))->values();
     }
 
     private function enviar(callable $procurar, array $mensagem): int

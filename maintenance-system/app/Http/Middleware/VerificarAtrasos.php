@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Services\AvisosDeAtraso;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/**
+ * Verifica os atrasos no máximo uma vez por minuto, depois de responder a um pedido qualquer.
+ * A central e os tablets perguntam por novidades a toda a hora, por isso funciona sem tarefas
+ * agendadas no servidor. Havendo agendador (schedule:work), os dois convivem sem repetir avisos.
+ */
+class VerificarAtrasos
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        return $next($request);
+    }
+
+    public function terminate(Request $request, Response $response): void
+    {
+        try {
+            if (Cache::add('avisos-de-atraso', 1, 60)) {
+                app(AvisosDeAtraso::class)->verificar();
+            }
+        } catch (Throwable) {
+            // a resposta já foi enviada: um problema aqui não pode afectar ninguém
+        }
+    }
+}
