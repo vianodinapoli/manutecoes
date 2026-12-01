@@ -656,10 +656,16 @@
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
             <div class="modal-header border-0" style="background:#1e293b;">
-                <h6 class="modal-title fw-bold text-white"><i class="bi bi-clock-history me-2"></i>Histórico dos tanques</h6>
+                <h6 class="modal-title fw-bold text-white"><i class="bi bi-clock-history me-2"></i>Histórico do combustível</h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
-            <div class="modal-body p-3 p-md-4" id="historicoCorpo"></div>
+            <div class="modal-body p-3 p-md-4">
+                <ul class="nav nav-pills gap-2 mb-3" id="historicoTabs">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-hist="pedidos"><i class="bi bi-inbox-fill me-1"></i>Pedidos</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-hist="tanques"><i class="bi bi-database me-1"></i>Tanques</button></li>
+                </ul>
+                <div id="historicoCorpo"></div>
+            </div>
         </div>
     </div>
 </div>
@@ -947,9 +953,22 @@ $(document).ready(function(){
         enviarNoModal(this, this.getAttribute('action'), caixa);
     });
 
-    document.getElementById('modalHistorico').addEventListener('show.bs.modal', function(){
+    var URL_HIST = { pedidos: @js(route('fuel.requests.history')), tanques: @js(route('fuel.tanks.history')) };
+    function carregarHistorico(url){
         $('#historicoCorpo').html('<div class="text-center text-muted py-4">A carregar...</div>')
-            .load(@js(route('fuel.tanks.history')), function(r, estado){ if (estado === 'error') $(this).text('Não foi possível carregar o histórico.'); });
+            .load(url, function(r, estado){ if (estado === 'error') $(this).text('Não foi possível carregar o histórico.'); });
+    }
+    function abrirHistorico(qual){
+        $('#historicoTabs [data-hist]').each(function(){ $(this).toggleClass('active', this.getAttribute('data-hist') === qual); });
+        carregarHistorico(URL_HIST[qual]);
+    }
+    $('#historicoTabs').on('click', '[data-hist]', function(){ abrirHistorico(this.getAttribute('data-hist')); });
+    $(document).on('submit', '#filtroHistPedidos', function(e){ e.preventDefault(); carregarHistorico(this.getAttribute('action') + '?' + $(this).serialize()); });
+    $(document).on('change', '#filtroHistPedidos select', function(){ $(this).closest('form').trigger('submit'); });
+    $(document).on('click', '#historicoCorpo .hist-paginas a', function(e){ e.preventDefault(); carregarHistorico(this.href); });
+
+    document.getElementById('modalHistorico').addEventListener('show.bs.modal', function(){
+        abrirHistorico('pedidos');
     });
     $(document).on('submit', '.form-reactivar', function(e){ e.preventDefault(); enviarNoModal(this, this.action, '#historico_erro'); });
 

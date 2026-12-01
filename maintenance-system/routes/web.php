@@ -127,6 +127,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/combustivel/tanks/{id}/reactivar', [FuelTankController::class, 'restore'])  ->name('fuel.tanks.restore');
         Route::get('/combustivel/pedidos',                   [FuelRequestController::class, 'index'])   ->name('fuel.requests.index');
         Route::get('/combustivel/pedidos/contagem',          [FuelRequestController::class, 'contagem'])->name('fuel.requests.count');
+        Route::get('/combustivel/pedidos/historico',         [FuelRequestController::class, 'historico'])->name('fuel.requests.history');
         Route::post('/combustivel/pedidos/{pedido}/atender', [FuelRequestController::class, 'atender']) ->name('fuel.requests.fulfil');
         Route::post('/combustivel/pedidos/{pedido}/recusar', [FuelRequestController::class, 'recusar']) ->name('fuel.requests.refuse');
         Route::get('/combustivel/exportar/json',    [FuelController::class, 'exportarJson'])    ->name('fuel.export.json');

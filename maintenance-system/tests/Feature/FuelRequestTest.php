@@ -211,4 +211,47 @@ class FuelRequestTest extends TestCase
             ->assertJsonPath('user.roles', ['gestor'])->assertJsonPath('user.permissions', ['acesso combustivel'])
             ->assertJsonPath('user.name', 'Bomba')->assertJsonMissingPath('user.password');
     }
+
+    public function test_historico_mostra_todos_os_pedidos_e_todos_os_passos(): void
+    {
+        $a = $this->pedir();
+        Sanctum::actingAs($this->bomba);
+        $this->atender($a)->assertOk();
+        $this->actingAs($this->bomba, 'web');
+        $this->deleteJson('/fuel-log/' . FuelLog::sole()->id)->assertOk();   // reabre, mas não apaga o que já aconteceu
+        Sanctum::actingAs($this->bomba);
+        $this->postJson("/api/fuel/pedidos/{$a->id}/recusar", ['motivo' => 'Sem autorização'])->assertOk();
+        $b = $this->pedir(['matricula' => 'GER-01', 'local' => '<b>X</b>']);
+        $c = $this->pedir(['matricula' => 'ESC-7']);
+        $this->postJson("/api/fuel/pedidos/{$c->id}/cancelar")->assertOk();
+
+        $this->assertSame(['pedido', 'atendido', 'reaberto', 'recusado'], array_column($a->fresh()->eventos, 'acao'));
+        $e = $a->fresh()->eventos[1];
+        $this->assertSame(['Bomba', 'A', 'Portocargas', '100 → 140'], [$e['quem'], $e['tanque'], $e['empresa'], $e['contadores']]);
+
+        $this->actingAs($this->bomba, 'web');
+        $h = fn ($q = '') => $this->get("/combustivel/pedidos/historico$q")->assertOk();
+        $h()->assertSee(['ABC-123-MC', 'GER-01', 'ESC-7', 'Reaberto', 'Sem autorização', '3 pedidos'])->assertDontSee('<b>X</b>', false);
+        $h('?estado=cancelado')->assertSee('ESC-7')->assertDontSee('GER-01');
+        $h('?q=ger')->assertSee('GER-01')->assertDontSee('ESC-7');
+        $h('?de=2030-01-01')->assertSee('Sem pedidos');
+        $h('?estado=lixo&de=xx')->assertSee('3 pedidos');
+
+        $this->actingAs($this->campo, 'web');
+        $this->get('/combustivel/pedidos/historico')->assertForbidden();
+    }
+
+    public function test_historico_de_pedidos_antigos_sem_passos_e_paginacao(): void
+    {
+        $p = $this->pedir();
+        FuelRequest::query()->update(['eventos' => null]);
+        $this->assertSame(['pedido'], array_column($p->fresh()->passos(), 'acao'));
+
+        for ($i = 0; $i < 25; $i++) {
+            FuelRequest::create(['matricula' => "M$i", 'leitura_tipo' => 'km', 'leitura' => 1, 'operador' => 'o', 'quantidade' => 1, 'local' => 'L', 'estado' => 'cancelado']);
+        }
+        $this->actingAs($this->bomba, 'web');
+        $this->get('/combustivel/pedidos/historico')->assertSee('1–20 de 26');
+        $this->get('/combustivel/pedidos/historico?page=2')->assertSee('21–26 de 26')->assertSee('ABC-123-MC');
+    }
 }

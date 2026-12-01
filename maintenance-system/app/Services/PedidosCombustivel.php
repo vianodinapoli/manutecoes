@@ -54,10 +54,13 @@ class PedidosCombustivel
                     ]);
                 }
 
-                return FuelRequest::create($dados + [
+                $pedido = new FuelRequest($dados + [
                     'pedido_por'      => $request->user()->id,
                     'pedido_por_nome' => $request->user()->name,
                 ]);
+                $pedido->registarEvento('pedido', $request->user()->name)->save();
+
+                return $pedido;
             }), false];
         } catch (UniqueConstraintViolationException $e) {
             // Dois envios simultâneos do mesmo pedido: o outro ganhou
@@ -96,6 +99,7 @@ class PedidosCombustivel
             }
 
             Tank::movimentar([$dados['tank_id'] => -$litros], 'end_counter');
+            $tanque = Tank::findOrFail($dados['tank_id']);
 
             $notas = array_filter([
                 $pedido->referencia ? "Ref: {$pedido->referencia}" : null,
@@ -119,7 +123,10 @@ class PedidosCombustivel
                 'notes'         => $notas ? mb_substr(implode(' · ', $notas), 0, 255) : null,
             ]);
 
-            $this->fechar($pedido, 'atendido', $request->user(), $motivo ?: null, $log->id);
+            $this->fechar($pedido, 'atendido', $request->user(), $motivo ?: null, $log->id, [
+                'litros' => $litros, 'tanque' => $tanque->nome, 'empresa' => $dados['company'],
+                'contadores' => "{$dados['start_counter']} → {$dados['end_counter']}",
+            ]);
 
             return $log;
         });
@@ -146,10 +153,12 @@ class PedidosCombustivel
     /** A saída de um pedido foi eliminada: o pedido volta a ficar por atender. */
     public function reabrir(FuelLog $log): void
     {
-        FuelRequest::where('fuel_log_id', $log->id)->update([
-            'estado' => 'pendente', 'fuel_log_id' => null, 'motivo' => null,
-            'tratado_por' => null, 'tratado_por_nome' => null, 'tratado_em' => null,
-        ]);
+        FuelRequest::where('fuel_log_id', $log->id)->lockForUpdate()->get()->each(
+            fn ($p) => $p->registarEvento('reaberto', auth()->user()?->name, ['motivo' => 'A saída deste pedido foi eliminada.'])->fill([
+                'estado' => 'pendente', 'fuel_log_id' => null, 'motivo' => null,
+                'tratado_por' => null, 'tratado_por_nome' => null, 'tratado_em' => null,
+            ])->save()
+        );
     }
 
     /* ── helpers ── */
@@ -174,9 +183,9 @@ class PedidosCombustivel
         return $pedido;
     }
 
-    private function fechar(FuelRequest $pedido, string $estado, User $user, ?string $motivo = null, ?int $logId = null): void
+    private function fechar(FuelRequest $pedido, string $estado, User $user, ?string $motivo = null, ?int $logId = null, array $detalhes = []): void
     {
-        $pedido->update([
+        $pedido->registarEvento($estado, $user->name, ['motivo' => $motivo] + $detalhes)->update([
             'estado' => $estado, 'motivo' => $motivo, 'fuel_log_id' => $logId,
             'tratado_por' => $user->id, 'tratado_por_nome' => $user->name, 'tratado_em' => now(),
         ]);
