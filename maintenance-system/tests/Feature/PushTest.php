@@ -80,33 +80,52 @@ class PushTest extends TestCase
             'quantidade' => 50, 'local' => 'Portocargas', 'local_tipo' => 'empresa']);
     }
 
-    public function test_pedido_novo_avisa_quem_aprova_e_depois_de_aprovado_avisa_a_bomba(): void
+    public function test_cada_passo_do_pedido_avisa_todo_o_modulo_menos_quem_o_fez(): void
     {
-        $outro = User::factory()->create();
-        $outro->givePermissionTo('acesso combustivel');
-        $this->activar($this->bomba, 'a')->assertOk();
-        $this->activar($outro, 'b')->assertOk();
-        $this->activar($this->gestor, 'g')->assertOk();
+        $medias = User::factory()->create()->givePermissionTo('combustivel medias');
+        $porto  = User::factory()->create()->givePermissionTo('acesso discharges');
+        foreach (['b' => $this->bomba, 'g' => $this->gestor, 'c' => $this->campo, 'm' => $medias, 'p' => $porto] as $id => $u) {
+            $this->activar($u, $id)->assertOk();
+        }
+        $tank = \App\Models\Tank::create(['nome' => 'A', 'owner' => 'FEM', 'capacidade' => 1000, 'stock_atual' => 500]);
+        // [aparelho => url] dos avisos com este título
+        $avisos = function (string $titulo) {
+            $r = [];
+            foreach ($this->enviadas as [$e, $m]) {
+                if ($m['titulo'] === $titulo) {
+                    $r[substr($e, -1)] = $m['url'];
+                }
+            }
+            ksort($r);
+
+            return $r;
+        };
+
         $id = $this->pedir()->assertCreated()->json('pedido.id');
+        $this->assertSame(['b' => '/combustivel', 'g' => '/pedidos/lista?estado=pendente', 'm' => '/'], $avisos('Por aprovar: ABC-1'));
 
-        $this->assertCount(1, $this->enviadas);
-        $this->assertStringEndsWith('/g', $this->enviadas[0][0]);
-        $this->assertSame(['titulo' => 'Por aprovar: ABC-1', 'corpo' => '50 L · Portocargas · Zito', 'url' => '/pedidos/lista?estado=pendente', 'tag' => 'pedido-1'], $this->enviadas[0][1]);
-
-        $this->enviadas = [];
         Sanctum::actingAs($this->gestor);
         $this->postJson("/api/fuel/pedidos/$id/aprovar")->assertOk();
-        $aprovados = array_values(array_filter($this->enviadas, fn ($e) => $e[1]['titulo'] === 'Pedido aprovado: ABC-1'));
-        $this->assertSame(['a', 'b'], array_map(fn ($e) => substr($e[0], -1), $aprovados));
-        $this->assertSame('/combustivel?pedidos=1', $aprovados[0][1]['url']);
+        $this->assertSame(['b' => '/combustivel?pedidos=1', 'c' => '/pedidos/lista?estado=aprovado', 'm' => '/'], $avisos('Pedido aprovado: ABC-1'));
+
+        Sanctum::actingAs($this->bomba);
+        $this->postJson("/api/fuel/pedidos/$id/atender", ['tank_id' => $tank->id, 'start_counter' => 0, 'end_counter' => 40, 'company' => 'FEM'])->assertOk();
+        $this->assertSame(['c', 'g', 'm'], array_keys($avisos('Abastecido: ABC-1')));
+        $this->assertContains('50 L · Portocargas · Zito · deram-se 40 L', array_column(array_column($this->enviadas, 1), 'corpo'));
+
+        $id = $this->pedir('ABC-2')->json('pedido.id');
+        $this->actingAs($this->gestor, 'web')->post("/combustivel/aprovacoes/$id/recusar", ['motivo' => 'Sem verba'])->assertRedirect();
+        $this->assertSame(['b', 'c', 'm'], array_keys($avisos('Pedido recusado: ABC-2')));
+        $this->assertContains('50 L · Portocargas · Zito · por Gestora: Sem verba', array_column(array_column($this->enviadas, 1), 'corpo'));
     }
 
     public function test_sem_acesso_nao_activa_e_quem_o_perde_deixa_de_receber(): void
     {
-        $this->activar($this->campo)->assertForbidden();
+        $fora = User::factory()->create();
+        $this->activar($fora)->assertForbidden();
         $this->getJson('/api/push/chave')->assertForbidden();
-        $this->activar($this->gestor)->assertOk();
-        $this->gestor->removeRole('gestor'); // deixou de ser gestor
+        $this->activar($this->bomba)->assertOk();
+        $this->bomba->revokePermissionTo('acesso combustivel');
         $this->pedir()->assertCreated();
         $this->assertSame([], $this->enviadas);
     }

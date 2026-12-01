@@ -66,6 +66,18 @@ class Paginas
         return $u !== null && ($u->hasRole('super-admin') || ($u->hasRole('gestor') && $u->can(self::APROVAR)));
     }
 
+    /** Tem alguma página do módulo de combustível. */
+    public static function temCombustivel(User $u): bool
+    {
+        foreach (array_keys(self::GRUPOS['Combustível']) as $p) {
+            if (self::podeAbrir($u, $p)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function podeAbrir(User $u, string $permissao): bool
     {
         return $permissao === self::APROVAR ? self::podeAprovar($u) : $u->can($permissao);

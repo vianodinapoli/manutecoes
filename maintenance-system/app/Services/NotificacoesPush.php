@@ -6,6 +6,7 @@ use App\Models\Discharge;
 use App\Models\FuelRequest;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Support\Paginas;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Minishlink\WebPush\Subscription;
@@ -15,7 +16,6 @@ use Throwable;
 /** Notificações nos telemóveis (Web Push). Uma falha aqui nunca estraga o pedido. */
 class NotificacoesPush
 {
-    private const COMBUSTIVEL = 'acesso combustivel';
     private const DESCARGAS   = 'acesso discharges';
 
     public function configurado(): bool
@@ -23,28 +23,60 @@ class NotificacoesPush
         return config('webpush.public_key') && config('webpush.private_key');
     }
 
-    /** Pedido novo → quem o pode aprovar. */
-    public function novoPedido(FuelRequest $p): void
+    /* ── Pedidos de combustível → todos os que têm alguma página do módulo, menos quem fez a acção ── */
+
+    public function novoPedido(FuelRequest $p, ?int $quemFez = null): void
     {
-        $this->pedido($p, 'aprovar-combustivel', "Por aprovar: {$p->matricula}", '/pedidos/lista?estado=pendente');
+        $this->pedido($p, "Por aprovar: {$p->matricula}", "por {$p->pedido_por_nome}", $quemFez);
     }
 
-    /** Pedido aprovado → a bomba. */
-    public function pedidoAprovado(FuelRequest $p): void
+    public function pedidoAprovado(FuelRequest $p, ?int $quemFez = null): void
     {
-        $this->pedido($p, self::COMBUSTIVEL, "Pedido aprovado: {$p->matricula}", '/combustivel?pedidos=1');
+        $this->pedido($p, "Pedido aprovado: {$p->matricula}", "por {$p->aprovado_por_nome}", $quemFez);
     }
 
-    private function pedido(FuelRequest $p, string $quem, string $titulo, string $url): void
+    public function pedidoRecusado(FuelRequest $p, ?int $quemFez = null): void
     {
-        $litros = rtrim(rtrim(number_format($p->quantidade, 2, ',', '.'), '0'), ',');
+        $this->pedido($p, "Pedido recusado: {$p->matricula}", "por {$p->tratado_por_nome}: {$p->motivo}", $quemFez);
+    }
 
-        $this->enviar(fn () => $this->aparelhosCom($quem), [
+    public function pedidoAtendido(FuelRequest $p, ?int $quemFez = null): void
+    {
+        $dados = $p->fuelLog ? 'deram-se ' . $this->litros((float) $p->fuelLog->quantity) : null;
+        $this->pedido($p, "Abastecido: {$p->matricula}", $dados, $quemFez);
+    }
+
+    private function pedido(FuelRequest $p, string $titulo, ?string $fim, ?int $quemFez): void
+    {
+        $mensagem = [
             'titulo' => $titulo,
-            'corpo'  => "{$litros} L · {$p->local} · {$p->operador}",
-            'url'    => $url,
-            'tag'    => "pedido-{$p->id}",
-        ]);
+            'corpo'  => mb_substr(implode(' · ', array_filter([$this->litros($p->quantidade), $p->local, $p->operador, $fim])), 0, 250),
+            'tag'    => "pedido-{$p->id}",   // o aviso novo do mesmo pedido substitui o anterior
+        ];
+
+        $this->enviar(
+            fn () => PushSubscription::with('user')->get()
+                ->filter(fn ($s) => $s->user && $s->user->id !== $quemFez && Paginas::temCombustivel($s->user))->values(),
+            fn ($aparelho) => $mensagem + ['url' => $this->urlDoPedido($p, $aparelho->user)],
+        );
+    }
+
+    /** Uma página do tablet que esta pessoa pode abrir. */
+    private function urlDoPedido(FuelRequest $p, User $u): string
+    {
+        $lista = $u->can('combustivel lista') || $u->can('combustivel pedir') || Paginas::podeAprovar($u);
+
+        return match (true) {
+            $p->estado === 'aprovado' && $u->can('acesso combustivel') => '/combustivel?pedidos=1',
+            $lista                                                     => "/pedidos/lista?estado={$p->estado}",
+            $u->can('acesso combustivel')                              => '/combustivel',
+            default                                                    => '/',
+        };
+    }
+
+    private function litros(float $n): string
+    {
+        return rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',') . ' L';
     }
 
     /** Camião saiu do porto → todos os que têm acesso às descargas. */
@@ -122,7 +154,8 @@ class NotificacoesPush
             ->filter(fn ($s) => $s->user?->can($permissao))->values();
     }
 
-    private function enviar(callable $procurar, array $mensagem): int
+    /** $mensagem: a mesma para todos, ou uma função que a faz para cada aparelho. */
+    private function enviar(callable $procurar, array|callable $mensagem): int
     {
         if (! $this->configurado()) {
             return 0;
@@ -137,14 +170,13 @@ class NotificacoesPush
             }
 
             $push = $this->cliente();
-            $json = json_encode($mensagem, JSON_UNESCAPED_UNICODE);
 
             foreach ($aparelhos as $a) {
                 $push->queueNotification(Subscription::create([
                     'endpoint'        => $a->endpoint,
                     'contentEncoding' => 'aes128gcm',
                     'keys'            => ['p256dh' => $a->p256dh, 'auth' => $a->auth],
-                ]), $json, ['TTL' => 3600, 'urgency' => 'high']);
+                ]), json_encode(is_callable($mensagem) ? $mensagem($a) : $mensagem, JSON_UNESCAPED_UNICODE), ['TTL' => 3600, 'urgency' => 'high']);
             }
 
             foreach ($push->flush() as $r) {

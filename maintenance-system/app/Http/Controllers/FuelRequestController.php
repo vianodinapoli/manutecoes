@@ -63,7 +63,7 @@ class FuelRequestController extends Controller
     public function aprovar(Request $request, FuelRequest $pedido)
     {
         $this->pedidos->aprovar($request, $pedido);
-        dispatch(fn () => app(NotificacoesPush::class)->pedidoAprovado($pedido->fresh()))->afterResponse();
+        $this->avisar('pedidoAprovado', $pedido, $request);
 
         return redirect()->route('fuel.aprovacoes')->with('success', "Pedido nº {$pedido->id} aprovado: a bomba já o pode atender.");
     }
@@ -71,6 +71,7 @@ class FuelRequestController extends Controller
     public function recusarAprovacao(Request $request, FuelRequest $pedido)
     {
         $this->pedidos->recusar($request, $pedido);
+        $this->avisar('pedidoRecusado', $pedido, $request);
 
         return redirect()->route('fuel.aprovacoes')->with('success', "Pedido nº {$pedido->id} recusado.");
     }
@@ -78,6 +79,7 @@ class FuelRequestController extends Controller
     public function atender(Request $request, FuelRequest $pedido)
     {
         [$log, $media] = $this->pedidos->atender($request, $pedido);
+        $this->avisar('pedidoAtendido', $pedido, $request);
         session()->flash('success', "Pedido nº {$pedido->id} atendido: " . number_format((float) $log->quantity, 0, ',', '.') . "L. $media");
 
         return response()->json(['success' => true]);
@@ -86,8 +88,16 @@ class FuelRequestController extends Controller
     public function recusar(Request $request, FuelRequest $pedido)
     {
         $this->pedidos->recusar($request, $pedido);
+        $this->avisar('pedidoRecusado', $pedido, $request);
         session()->flash('success', "Pedido nº {$pedido->id} recusado.");
 
         return response()->json(['success' => true]);
+    }
+
+    /** Depois da resposta: quem fez a acção não espera pelas notificações. */
+    private function avisar(string $aviso, FuelRequest $pedido, Request $request): void
+    {
+        [$id, $quem] = [$pedido->id, $request->user()->id];
+        dispatch(fn () => app(NotificacoesPush::class)->$aviso(FuelRequest::findOrFail($id), $quem))->afterResponse();
     }
 }

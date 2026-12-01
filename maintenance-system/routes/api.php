@@ -64,7 +64,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index'])->middleware('can:acesso contentores');
 
     // Notificações nos telemóveis
-    Route::middleware('permission:acesso combustivel|acesso discharges|' . \App\Support\Paginas::APROVAR)->prefix('push')->group(function () {
+    Route::middleware('permission:acesso discharges|' . implode('|', array_keys(\App\Support\Paginas::GRUPOS['Combustível'])))->prefix('push')->group(function () {
         Route::get('/chave',       [PushApiController::class, 'chave']);
         Route::post('/activar',    [PushApiController::class, 'activar']);
         Route::post('/desligar',   [PushApiController::class, 'desligar']);

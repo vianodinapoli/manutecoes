@@ -66,7 +66,7 @@ class FuelRequestApiController extends Controller
 
         // Depois da resposta: quem pede não espera pelas notificações. Um reenvio não avisa outra vez.
         if (! $duplicado) {
-            dispatch(fn () => app(NotificacoesPush::class)->novoPedido($pedido))->afterResponse();
+            $this->avisar('novoPedido', $pedido, $request);
         }
 
         return response()->json([
@@ -102,7 +102,7 @@ class FuelRequestApiController extends Controller
     public function aprovar(Request $request, FuelRequest $pedido): JsonResponse
     {
         $this->pedidos->aprovar($request, $pedido);
-        dispatch(fn () => app(NotificacoesPush::class)->pedidoAprovado($pedido->fresh()))->afterResponse();
+        $this->avisar('pedidoAprovado', $pedido, $request);
 
         return response()->json(['success' => true, 'message' => "Pedido nº {$pedido->id} aprovado: a bomba já o pode atender."]);
     }
@@ -110,6 +110,7 @@ class FuelRequestApiController extends Controller
     public function atender(Request $request, FuelRequest $pedido): JsonResponse
     {
         [$log, $media] = $this->pedidos->atender($request, $pedido);
+        $this->avisar('pedidoAtendido', $pedido, $request);
 
         return response()->json(['success' => true, 'message' => "Pedido nº {$pedido->id} atendido: " . number_format((float) $log->quantity, 0, ',', '.') . "L. $media"]);
     }
@@ -117,7 +118,15 @@ class FuelRequestApiController extends Controller
     public function recusar(Request $request, FuelRequest $pedido): JsonResponse
     {
         $this->pedidos->recusar($request, $pedido);
+        $this->avisar('pedidoRecusado', $pedido, $request);
 
         return response()->json(['success' => true, 'message' => "Pedido nº {$pedido->id} recusado."]);
+    }
+
+    /** Depois da resposta: quem fez a acção não espera pelas notificações. */
+    private function avisar(string $aviso, FuelRequest $pedido, Request $request): void
+    {
+        [$id, $quem] = [$pedido->id, $request->user()->id];
+        dispatch(fn () => app(NotificacoesPush::class)->$aviso(FuelRequest::findOrFail($id), $quem))->afterResponse();
     }
 }
