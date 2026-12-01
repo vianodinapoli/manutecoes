@@ -6,16 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\FuelRequest;
 use App\Services\NotificacoesPush;
 use App\Services\PedidosCombustivel;
+use App\Support\Paginas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
  * Pedidos de combustível no tablet.
  *   GET  /fuel/pedidos                 os meus pedidos
- *   GET  /fuel/pedidos/lista           lista com filtros: todos para 'acesso combustivel', senão só os meus
+ *   GET  /fuel/pedidos/lista           lista com filtros: todos para 'combustivel lista' e quem aprova, senão só os meus
  *   POST /fuel/pedidos                 fazer um pedido (qualquer utilizador com sessão)
  *   POST /fuel/pedidos/{id}/cancelar   cancelar um pedido meu
- *   GET  /fuel/pedidos/pendentes       por atender            (só 'acesso combustivel')
+ *   POST /fuel/pedidos/{id}/aprovar    aprovar                (gestor ou super-admin)
+ *   GET  /fuel/pedidos/pendentes       aprovados, por atender          (só 'acesso combustivel')
  *   POST /fuel/pedidos/{id}/atender    preencher e abastecer  (só 'acesso combustivel')
  *   POST /fuel/pedidos/{id}/recusar    recusar com motivo     (só 'acesso combustivel')
  */
@@ -35,7 +37,7 @@ class FuelRequestApiController extends Controller
     public function lista(Request $request): JsonResponse
     {
         $user  = $request->user();
-        $todos = $user->can('acesso combustivel');
+        $todos = $user->can('combustivel lista') || Paginas::podeAprovar($user);
         $f     = FuelRequest::filtros($request->query());
 
         $base = FuelRequest::query()->filtrar($f)
@@ -52,6 +54,9 @@ class FuelRequestApiController extends Controller
             'pagina'    => $pagina->currentPage(),
             'paginas'   => $pagina->lastPage(),
             'todos'     => $todos,
+            'pode_aprovar' => Paginas::podeAprovar($user),
+            'pode_atender' => $user->can('acesso combustivel'),
+            'pode_pedir'   => $user->can('combustivel pedir'),
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -66,7 +71,7 @@ class FuelRequestApiController extends Controller
 
         return response()->json([
             'success'   => true,
-            'message'   => "Pedido nº {$pedido->id} enviado ao operador da bomba.",
+            'message'   => "Pedido nº {$pedido->id} enviado para aprovação do gestor.",
             'pedido'    => $pedido->payload(),
             'duplicado' => $duplicado,
         ], $duplicado ? 200 : 201);
@@ -82,9 +87,24 @@ class FuelRequestApiController extends Controller
     public function pendentes(): JsonResponse
     {
         return response()->json([
-            'pedidos' => FuelRequest::pendentes()->oldest('id')->get()
+            'pedidos' => FuelRequest::aprovados()->oldest('aprovado_em')->oldest('id')->get()
                 ->map(fn ($p) => $p->payload() + ['ultimo_km' => $p->ultimoKm()]),
+            'por_aprovar' => FuelRequest::pendentes()->count(),
         ]);
+    }
+
+    /** Contador do menu de quem aprova. */
+    public function porAprovar(): JsonResponse
+    {
+        return response()->json(['n' => FuelRequest::pendentes()->count()])->header('Cache-Control', 'no-store');
+    }
+
+    public function aprovar(Request $request, FuelRequest $pedido): JsonResponse
+    {
+        $this->pedidos->aprovar($request, $pedido);
+        dispatch(fn () => app(NotificacoesPush::class)->pedidoAprovado($pedido->fresh()))->afterResponse();
+
+        return response()->json(['success' => true, 'message' => "Pedido nº {$pedido->id} aprovado: a bomba já o pode atender."]);
     }
 
     public function atender(Request $request, FuelRequest $pedido): JsonResponse

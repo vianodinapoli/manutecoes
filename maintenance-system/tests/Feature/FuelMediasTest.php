@@ -24,7 +24,7 @@ class FuelMediasTest extends TestCase
         parent::setUp();
         Permission::findOrCreate('acesso combustivel', 'web');
         $u = User::factory()->create(['name' => 'Bomba']);
-        $u->givePermissionTo('acesso combustivel');
+        $u->givePermissionTo('acesso combustivel', 'combustivel medias', 'combustivel frota', 'combustivel pedir');
         $this->tank = Tank::create(['nome' => 'A', 'owner' => 'FEM', 'capacidade' => 100000, 'stock_atual' => 90000]);
         $this->actingAs($u);
         Sanctum::actingAs($u);
@@ -73,6 +73,8 @@ class FuelMediasTest extends TestCase
         $pedir = function ($leitura, $litros) {
             $p = $this->postJson('/api/fuel/pedidos', ['matricula' => 'GER-02', 'leitura_tipo' => 'horimetro', 'leitura' => $leitura, 'operador' => 'Z',
                 'quantidade' => $litros, 'local' => 'Pátio', 'local_tipo' => 'localizacao'])->assertCreated()->json('pedido.id');
+
+            FuelRequest::whereKey($p)->update(['estado' => 'aprovado', 'aprovado_em' => now()]);
 
             return $this->postJson("/api/fuel/pedidos/$p/atender", ['tank_id' => $this->tank->id, 'start_counter' => 0, 'end_counter' => $litros, 'company' => 'FEM'])->assertOk();
         };

@@ -75,9 +75,9 @@
             <div class="page-sub">Uma operação por navio. Defina o plano antes de iniciar.</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('operations.archive') }}" class="btn btn-outline-secondary btn-op">
+            @can('acesso arquivo')<a href="{{ route('operations.archive') }}" class="btn btn-outline-secondary btn-op">
                 <i class="bi bi-archive"></i>Arquivo
-            </a>
+            </a>@endcan
             <button type="button" class="btn btn-primary btn-op shadow-sm" onclick="abrirOperacaoModal()">
                 <i class="bi bi-plus-lg"></i>Nova Operação
             </button>

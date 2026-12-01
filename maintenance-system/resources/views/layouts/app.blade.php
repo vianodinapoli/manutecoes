@@ -519,7 +519,7 @@
             @endcan
 
             {{-- Manutenções --}}
-            @can('acesso manutencoes')
+            @canany(['acesso manutencoes', 'acesso consumo'])
             <div class="sb-dropdown"
                  x-data="{ open: {{ request()->routeIs('maintenances.*', 'consumption.*') ? 'true' : 'false' }} }">
                 <div class="sb-dropdown-trigger" :class="open ? 'open' : ''" @click="open = !open">
@@ -528,24 +528,32 @@
                     <i class="fas fa-chevron-right sb-chevron"></i>
                 </div>
                 <div x-show="open" x-cloak x-collapse class="sb-dropdown-items">
+                    @can('acesso manutencoes')
                     <x-nav-link :href="route('maintenances.create')" :active="request()->routeIs('maintenances.create')" class="nav-item">
                         <i class="fas fa-plus-circle ni-icon"></i><span class="ni-text">Criar Manutenção</span>
                     </x-nav-link>
                     <x-nav-link :href="route('maintenances.index')" :active="request()->routeIs('maintenances.index')" class="nav-item">
                         <i class="fas fa-list ni-icon"></i><span class="ni-text">Ver Manutenções</span>
                     </x-nav-link>
+                    @endcan
+                    @can('acesso consumo')
                     <x-nav-link :href="route('consumption.index')" :active="request()->routeIs('consumption.*')" class="nav-item">
                         <i class="fas fa-chart-bar ni-icon"></i><span class="ni-text">Centro de Consumo</span>
                     </x-nav-link>
+                    @endcan
                 </div>
                 <div class="sb-flyout">
                     <div class="sb-flyout-label">Manutenções</div>
+                    @can('acesso manutencoes')
                     <a href="{{ route('maintenances.create') }}"><i class="fas fa-plus-circle"></i> Criar Manutenção</a>
                     <a href="{{ route('maintenances.index') }}"><i class="fas fa-list"></i> Ver Manutenções</a>
+                    @endcan
+                    @can('acesso consumo')
                     <a href="{{ route('consumption.index') }}"><i class="fas fa-chart-bar"></i> Centro de Consumo</a>
+                    @endcan
                 </div>
             </div>
-            @endcan
+            @endcanany
 
             {{-- Stock / Armazém --}}
             @canany(['acesso stock', 'acesso movimentos'])
@@ -581,7 +589,7 @@
             @endcanany
 
             {{-- Pedidos / Requisições --}}
-            @canany(['acesso pedidos', 'requisicoes-material'])
+            @canany(['acesso pedidos', 'acesso fornecedores', 'acesso requisicoes', 'requisicoes-material'])
             <div class="sb-dropdown"
                  x-data="{ open: {{ request()->routeIs('suppliers.*', 'compras.*', 'requisicao.*', 'requisicoes.*', 'requisicoes-material.*') ? 'true' : 'false' }} }">
                 <div class="sb-dropdown-trigger" :class="open ? 'open' : ''" @click="open = !open">
@@ -597,17 +605,19 @@
                     </x-nav-link>
                     @endcan
 
-                    @if(auth()->user()->hasRole('super-admin') || auth()->user()->hasRole('gestor'))
+                    @can('acesso fornecedores')
                     <x-nav-link :href="route('suppliers.index')" :active="request()->routeIs('suppliers.*')" class="nav-item">
                         <i class="fas fa-truck ni-icon"></i><span class="ni-text">Fornecedores</span>
                     </x-nav-link>
+                    @endcan
+                    @can('acesso requisicoes')
                     <x-nav-link :href="route('requisicoes.create')" :active="request()->routeIs('requisicoes.create')" class="nav-item">
                         <i class="fas fa-plus-circle ni-icon"></i><span class="ni-text">Nova Requisição</span>
                     </x-nav-link>
                     <x-nav-link :href="route('requisicoes.index')" :active="request()->routeIs('requisicoes.index')" class="nav-item">
                         <i class="fas fa-list ni-icon"></i><span class="ni-text">Lista de Requisições</span>
                     </x-nav-link>
-                    @endif
+                    @endcan
 
                     @can('requisicoes-material')
                     <x-nav-link :href="route('requisicoes-material.index')"
@@ -626,52 +636,78 @@
                     @can('requisicoes-material')
                     <a href="{{ route('requisicoes-material.index') }}"><i class="fas fa-dolly"></i> Req. de Material</a>
                     @endcan
-                    @if(auth()->user()->hasRole('super-admin') || auth()->user()->hasRole('gestor'))
+                    @can('acesso fornecedores')
                     <a href="{{ route('suppliers.index') }}"><i class="fas fa-truck"></i> Fornecedores</a>
+                    @endcan
+                    @can('acesso requisicoes')
                     <a href="{{ route('requisicoes.create') }}"><i class="fas fa-plus-circle"></i> Nova Requisição</a>
                     <a href="{{ route('requisicoes.index') }}"><i class="fas fa-list"></i> Lista de Requisições</a>
-                    @endif
+                    @endcan
                 </div>
             </div>
             @endcanany
 
             {{-- Combustível --}}
-            @can('acesso combustivel')
+            @canany(['acesso combustivel', 'aprovar-combustivel', 'combustivel medias', 'combustivel frota'])
+            @php $porAprovar = auth()->user()->can('aprovar-combustivel') ? \App\Models\FuelRequest::pendentes()->count() : 0; @endphp
             <div class="sb-dropdown" x-data="{ open: {{ request()->routeIs('fuel.*') ? 'true' : 'false' }} }">
                 <div class="sb-dropdown-trigger" :class="open ? 'open' : ''" @click="open = !open">
                     <i class="fas fa-gas-pump ni-icon"></i>
                     <span class="ni-text">Gestão de Combustível</span>
+                    @can('aprovar-combustivel')<span class="ni-badge {{ $porAprovar > 0 ? '' : 'is-zero' }}" data-por-aprovar title="Pedidos por aprovar">{{ $porAprovar }}</span>@endcan
                     <i class="fas fa-chevron-right sb-chevron"></i>
                 </div>
                 @php
                     $menuMedias = ['camioes' => ['Médias: Camiões', 'fa-truck'], 'viaturas' => ['Médias: Viaturas', 'fa-car-side'], 'maquinas' => ['Médias: Máquinas', 'fa-tractor']];
                 @endphp
                 <div x-show="open" x-cloak x-collapse class="sb-dropdown-items">
+                    @can('acesso combustivel')
                     <x-nav-link :href="route('fuel.index')" :active="request()->routeIs('fuel.index')" class="nav-item">
                         <i class="fas fa-exchange-alt ni-icon"></i>
                         <span class="ni-text">Movimentos</span>
                     </x-nav-link>
+                    @endcan
+                    @can('aprovar-combustivel')
+                    <x-nav-link :href="route('fuel.aprovacoes')" :active="request()->routeIs('fuel.aprovacoes')" class="nav-item">
+                        <i class="fas fa-check-double ni-icon"></i>
+                        <span class="ni-text">Aprovar pedidos</span>
+                        <span class="ni-badge {{ $porAprovar > 0 ? '' : 'is-zero' }}" data-por-aprovar>{{ $porAprovar }}</span>
+                    </x-nav-link>
+                    @endcan
+                    @can('combustivel medias')
                     @foreach($menuMedias as $g => [$rotulo, $icone])
                     <x-nav-link :href="route('fuel.medias', $g)" :active="request()->routeIs('fuel.medias', 'fuel.medias.folha') && request()->route('grupo') === $g" class="nav-item">
                         <i class="fas {{ $icone }} ni-icon"></i>
                         <span class="ni-text">{{ $rotulo }}</span>
                     </x-nav-link>
                     @endforeach
+                    @endcan
+                    @can('combustivel frota')
                     <x-nav-link :href="route('fuel.equipamentos')" :active="request()->routeIs('fuel.equipamentos')" class="nav-item">
                         <i class="fas fa-id-card ni-icon"></i>
                         <span class="ni-text">Frota e proprietários</span>
                     </x-nav-link>
+                    @endcan
                 </div>
                 <div class="sb-flyout">
                     <div class="sb-flyout-label">Gestão de Combustível</div>
+                    @can('acesso combustivel')
                     <a href="{{ route('fuel.index') }}"><i class="fas fa-exchange-alt"></i> Movimentos</a>
+                    @endcan
+                    @can('aprovar-combustivel')
+                    <a href="{{ route('fuel.aprovacoes') }}"><i class="fas fa-check-double"></i> Aprovar pedidos</a>
+                    @endcan
+                    @can('combustivel medias')
                     @foreach($menuMedias as $g => [$rotulo, $icone])
                     <a href="{{ route('fuel.medias', $g) }}"><i class="fas {{ $icone }}"></i> {{ $rotulo }}</a>
                     @endforeach
+                    @endcan
+                    @can('combustivel frota')
                     <a href="{{ route('fuel.equipamentos') }}"><i class="fas fa-id-card"></i> Frota e proprietários</a>
+                    @endcan
                 </div>
             </div>
-            @endcan
+            @endcanany
 
             {{-- Viaturas --}}
             @can('acesso viaturas')
@@ -682,10 +718,10 @@
             @endcan
 
             {{-- Descarga / Navio --}}
-            @can('acesso discharges')
+            @canany(['acesso discharges', 'dashboard descargas', 'dashboard saidas', 'acesso saidas', 'acesso contentores', 'acesso arquivo'])
             @php
                 // Camiões ainda por confirmar na balança (em operações em curso)
-                $camioesPendentes = \App\Models\Discharge::whereIn('status', ['pending', 'in_transit'])
+                $camioesPendentes = ! auth()->user()->can('acesso discharges') ? 0 : \App\Models\Discharge::whereIn('status', ['pending', 'in_transit'])
                     ->whereHas('operation', fn ($q) => $q->where('status', 'active'))
                     ->count();
                 $temSaidas = \Illuminate\Support\Facades\Route::has('saidas.index');
@@ -707,17 +743,22 @@
                 </div>
                 <div x-show="open" x-cloak x-collapse class="sb-dropdown-items">
                     @if($temDashboards)
+                    @can('dashboard descargas')
                     <x-nav-link :href="route('dashboard.descargas')"
                         :active="request()->routeIs('dashboard.descargas')" class="nav-item">
                         <i class="fas fa-chart-line ni-icon"></i>
                         <span class="ni-text">Dashboard Descargas</span>
                     </x-nav-link>
+                    @endcan
+                    @can('dashboard saidas')
                     <x-nav-link :href="route('dashboard.saidas')"
                         :active="request()->routeIs('dashboard.saidas')" class="nav-item">
                         <i class="fas fa-chart-pie ni-icon"></i>
                         <span class="ni-text">Dashboard Saídas</span>
                     </x-nav-link>
+                    @endcan
                     @endif
+                    @can('acesso discharges')
                     <x-nav-link :href="route('operations.index')"
                         :active="request()->routeIs('operations.index', 'operations.show', 'discharges.*')" class="nav-item">
                         <i class="fas fa-anchor ni-icon"></i>
@@ -725,46 +766,65 @@
                         <span class="ni-badge {{ $camioesPendentes > 0 ? '' : 'is-zero' }}" data-pendentes
                               title="Camiões por confirmar na balança">{{ $camioesPendentes }}</span>
                     </x-nav-link>
+                    @endcan
                     @if($temSaidas)
+                    @can('acesso saidas')
                     <x-nav-link :href="route('saidas.index')"
                         :active="request()->routeIs('saidas.*')" class="nav-item">
                         <i class="fas fa-box-open ni-icon"></i>
                         <span class="ni-text">Saída de carga</span>
                     </x-nav-link>
+                    @endcan
                     @endif
                     @if($temContentores)
+                    @can('acesso contentores')
                     <x-nav-link :href="route('contentores.index')"
                         :active="request()->routeIs('contentores.*')" class="nav-item">
                         <i class="fas fa-cubes ni-icon"></i>
                         <span class="ni-text">Contentores</span>
                     </x-nav-link>
+                    @endcan
                     @endif
+                    @can('acesso arquivo')
                     <x-nav-link :href="route('operations.archive')"
                         :active="request()->routeIs('operations.archive')" class="nav-item">
                         <i class="fas fa-archive ni-icon"></i>
                         <span class="ni-text">Arquivo</span>
                     </x-nav-link>
+                    @endcan
                 </div>
                 <div class="sb-flyout">
                     <div class="sb-flyout-label">Descarga / Navio</div>
                     @if($temDashboards)
+                    @can('dashboard descargas')
                     <a href="{{ route('dashboard.descargas') }}"><i class="fas fa-chart-line"></i> Dashboard Descargas</a>
+                    @endcan
+                    @can('dashboard saidas')
                     <a href="{{ route('dashboard.saidas') }}"><i class="fas fa-chart-pie"></i> Dashboard Saídas</a>
+                    @endcan
                     @endif
+                    @can('acesso discharges')
                     <a href="{{ route('operations.index') }}">
                         <i class="fas fa-anchor"></i> Operações
                         <span class="ni-badge {{ $camioesPendentes > 0 ? '' : 'is-zero' }}" data-pendentes>{{ $camioesPendentes }}</span>
                     </a>
+                    @endcan
                     @if($temSaidas)
+                    @can('acesso saidas')
                     <a href="{{ route('saidas.index') }}"><i class="fas fa-box-open"></i> Saída de carga</a>
+                    @endcan
                     @endif
                     @if($temContentores)
+                    @can('acesso contentores')
                     <a href="{{ route('contentores.index') }}"><i class="fas fa-cubes"></i> Contentores</a>
+                    @endcan
                     @endif
+                    @can('acesso arquivo')
                     <a href="{{ route('operations.archive') }}"><i class="fas fa-archive"></i> Arquivo</a>
+                    @endcan
                 </div>
             </div>
-            @endcan
+            @endcanany
 
             @can('acesso caixa')
             <div class="sb-divider"></div>
@@ -917,5 +977,22 @@
 
 @stack('scripts')
 <script src="{{ asset('js/balanca.js') }}"></script>
+@can('aprovar-combustivel')
+<script>
+// Pedidos por aprovar: o número do menu actualiza-se sozinho
+(function () {
+    setInterval(async () => {
+        if (document.hidden) return;
+        try {
+            const r = await fetch(@js(route('fuel.aprovacoes.count')), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (!r.ok) return;
+            const n = (await r.json()).n;
+            document.querySelectorAll('[data-por-aprovar]').forEach(b => { b.textContent = n; b.classList.toggle('is-zero', n === 0); });
+            document.dispatchEvent(new CustomEvent('por-aprovar', { detail: n }));
+        } catch (e) { /* sem rede */ }
+    }, 10000);
+})();
+</script>
+@endcan
 </body>
 </html>

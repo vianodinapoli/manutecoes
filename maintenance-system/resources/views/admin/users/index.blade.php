@@ -22,7 +22,7 @@
     .role-badge.gestor { background:#fffbeb; color:#92400e; border-color:#fde68a; }
     .role-badge.user  { background:#f1f5f9; color:#475569; border-color:#e2e8f0; }
     .perm-chips { display:flex; flex-wrap:wrap; gap:4px; }
-    .perm-chip { display:inline-flex; align-items:center; padding:2px 7px; border-radius:5px; font-size:.62rem; font-weight:600; background:#eff6ff; color:#1a56db; border:1px solid #bfdbfe; white-space:nowrap; }
+    .perm-chip { display:inline-flex; align-items:center; padding:2px 7px; border-radius:5px; font-size:.62rem; font-weight:600; background:#eff6ff; color:#1a56db; border:1px solid #bfdbfe; }
     .perm-chip.inherited { background:#f0fdf4; color:#166534; border-color:#bbf7d0; }
     .btn-primary-dark { background:#1e293b; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-size:.8rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:background .15s; white-space:nowrap; }
     .btn-primary-dark:hover { background:#334155; }
@@ -53,6 +53,8 @@
     .modulo-check.checked { border-color:#6366f1; background:#eef2ff; }
     .modulo-label { font-size:.72rem; font-weight:600; color:#334155; display:flex; align-items:center; gap:6px; line-height:1.3; }
     .modulo-label i { color:#6366f1; font-size:.75rem; width:14px; flex-shrink:0; }
+    .modulo-grupo { margin-bottom:12px; }
+    .modulo-todos { background:none; border:0; padding:4px 0; margin-bottom:4px; font-size:.72rem; font-weight:700; color:#334155; text-decoration:underline; text-underline-offset:3px; text-decoration-color:#cbd5e1; cursor:pointer; }
     .modulos-note { font-size:.68rem; color:#94a3b8; margin-top:6px; font-style:italic; }
     .section-title { font-size:.65rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
     .section-title::after { content:''; flex:1; height:1px; background:#f1f5f9; }
@@ -81,7 +83,7 @@
         <div>
             <div style="font-size:.58rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:3px;">Administração</div>
             <h4 class="fw-bold mb-1" style="color:#1e293b;font-size:1.25rem;">Gestão de Utilizadores</h4>
-            <p style="font-size:.75rem;color:#94a3b8;margin:0;">Controlo de acessos e permissões por módulo</p>
+            <p style="font-size:.75rem;color:#94a3b8;margin:0;">Controlo de acessos, página a página</p>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <div class="kpi-card">
@@ -233,7 +235,7 @@
 
     <div style="margin-top:12px;text-align:center;font-size:.72rem;color:#94a3b8;">
         <i class="bi bi-info-circle"></i> Super Admin herda automaticamente todas as permissões.
-        Permissões directas aplicam-se apenas a utilizadores comuns.
+        Cada pessoa só vê e só usa as páginas que lhe foram atribuídas.
     </div>
 </div>
 
@@ -304,9 +306,12 @@
                 </div>
 
                 <div id="permissoes-section-criar">
-                    <div class="section-title"><i class="bi bi-key-fill"></i> Permissões por Módulo</div>
-                    <div class="modulos-grid">
-                        @foreach($modulos as $perm => $info)
+                    <div class="section-title"><i class="bi bi-key-fill"></i> Páginas que pode ver e usar</div>
+                    @foreach($grupos as $nomeGrupo => $paginas)
+                    <div class="modulo-grupo">
+                        <button type="button" class="modulo-todos" onclick="marcarGrupo(this)">{{ $nomeGrupo }}</button>
+                        <div class="modulos-grid">
+                        @foreach($paginas as $perm => $info)
                         <label class="modulo-check">
                             <input type="checkbox" name="permissoes[]" value="{{ $perm }}"
                                    onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked)">
@@ -316,10 +321,12 @@
                             </span>
                         </label>
                         @endforeach
+                        </div>
                     </div>
+                    @endforeach
                     <p class="modulos-note">
                         <i class="bi bi-info-circle"></i>
-                        Super Admin tem acesso a tudo automaticamente.
+                        Só vê no menu e só abre as páginas marcadas. Toque no nome do grupo para marcar todas. “Aprovar pedidos” só vale com o cargo Gestor. Super Admin tem acesso a tudo.
                     </p>
                 </div>
 
@@ -396,9 +403,12 @@
                 </div>
 
                 <div id="permissoes-section-editar">
-                    <div class="section-title"><i class="bi bi-key-fill"></i> Permissões por Módulo</div>
-                    <div class="modulos-grid">
-                        @foreach($modulos as $perm => $info)
+                    <div class="section-title"><i class="bi bi-key-fill"></i> Páginas que pode ver e usar</div>
+                    @foreach($grupos as $nomeGrupo => $paginas)
+                    <div class="modulo-grupo">
+                        <button type="button" class="modulo-todos" onclick="marcarGrupo(this)">{{ $nomeGrupo }}</button>
+                        <div class="modulos-grid">
+                        @foreach($paginas as $perm => $info)
                         <label class="modulo-check">
                             <input type="checkbox" name="permissoes[]" value="{{ $perm }}"
                                    onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked)">
@@ -408,7 +418,9 @@
                             </span>
                         </label>
                         @endforeach
+                        </div>
                     </div>
+                    @endforeach
                     <p class="modulos-note">
                         <i class="bi bi-info-circle"></i>
                         Super Admin tem acesso a tudo automaticamente — as checkboxes são ignoradas.
@@ -469,6 +481,11 @@
         document.body.style.overflow = '';
     }
 
+    function marcarGrupo(b) {
+        var cbs = Array.from(b.parentNode.querySelectorAll('input[type=checkbox]')).filter(function(c){ return !c.disabled; });
+        var todas = cbs.every(function(c){ return c.checked; });
+        cbs.forEach(function(c){ c.checked = !todas; c.closest('.modulo-check').classList.toggle('checked', c.checked); });
+    }
     function togglePermissoesCriar(role) { _togglePerms('#permissoes-section-criar', role); }
     function togglePermissoesEditar(role) { _togglePerms('#permissoes-section-editar', role); }
 

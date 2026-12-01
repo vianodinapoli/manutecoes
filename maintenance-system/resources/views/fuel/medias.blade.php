@@ -35,7 +35,7 @@
             <div class="text-muted" style="font-size:.78rem;">Actualiza-se sozinha a cada abastecimento · {{ $un }}</div>
         </div>
         <div class="d-flex flex-wrap gap-2"><a href="{{ route('fuel.medias.folha', ['grupo' => $grupo] + ($f['empresa'] !== '' ? ['empresa' => $f['empresa']] : [])) }}" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-calendar-day me-1"></i>Folha do dia</a>
-        <a href="{{ route('fuel.equipamentos') }}" class="btn btn-outline-secondary btn-sm fw-bold"><i class="bi bi-people me-1"></i>Frota e proprietários</a>
+        @can('combustivel frota')<a href="{{ route('fuel.equipamentos') }}" class="btn btn-outline-secondary btn-sm fw-bold"><i class="bi bi-people me-1"></i>Frota e proprietários</a>@endcan
         <a href="{{ route('fuel.medias.excel', ['grupo' => $grupo] + array_filter($f, fn ($v) => $v !== null && $v !== '')) }}" class="btn btn-outline-success btn-sm fw-bold"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a></div>
     </div>
 
@@ -68,7 +68,7 @@
             <b><i class="bi bi-exclamation-triangle-fill me-1"></i>Por classificar: {{ $porClassificar->count() }}</b> · não contam para as médias enquanto não se disser o que são.
             <div class="d-flex flex-wrap gap-2 mt-2">
                 @foreach($porClassificar as $e)
-                <button type="button" class="btn btn-sm btn-outline-dark" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}">{{ $e->matricula }}</button>
+                <button type="button" @cannot('combustivel frota') disabled @endcannot class="btn btn-sm btn-outline-dark" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}">{{ $e->matricula }}</button>
                 @endforeach
             </div>
         </div>
@@ -123,12 +123,12 @@
                             @if($l['avisos'])<span class="badge bg-warning text-dark">{{ count($l['avisos']) }} {{ count($l['avisos']) === 1 ? 'leitura' : 'leituras' }} a corrigir</span>@endif
                             @if($l['media'] === null)<span class="badge bg-secondary">Sem dados suficientes</span>@elseif(! $l['alerta'] && ! $l['avisos'])<span class="badge bg-success">Normal</span>@endif
                         </td>
-                        <td class="text-end"><button type="button" class="btn btn-sm btn-light" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="{{ $e->tipo }}" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}" aria-label="Editar {{ $e->matricula }}"><i class="bi bi-pencil"></i></button></td>
+                        <td class="text-end">@can('combustivel frota')<button type="button" class="btn btn-sm btn-light" data-equip="{{ $e->id }}" data-matricula="{{ $e->matricula }}" data-tipo="{{ $e->tipo }}" data-empresa="{{ $e->empresa }}" data-proprietario="{{ $e->proprietario }}" data-leitura="{{ $e->leitura_inicial }}" aria-label="Editar {{ $e->matricula }}"><i class="bi bi-pencil"></i></button>@endcan</td>
                     </tr>
                     <tr class="md-det" data-det="{{ $e->id }}" hidden><td colspan="13">
                         @foreach($l['avisos'] as $a)
                         <div class="text-danger mb-1" style="font-size:.8rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $dia($a['data']) }}: leitura {{ M::num($a['leitura']) }} {{ $un1 }}, {{ $a['erro'] }} (antes {{ M::num($a['anterior']) }}).
-                            <a href="{{ route('fuel.index', ['q' => $e->matricula, 'from_date' => $a['data'], 'to_date' => $a['data']]) }}">Corrigir</a></div>
+                            @can('acesso combustivel')<a href="{{ route('fuel.index', ['q' => $e->matricula, 'from_date' => $a['data'], 'to_date' => $a['data']]) }}">Corrigir</a>@endcan</div>
                         @endforeach
                         @if($l['sem_leitura'])<div class="text-muted mb-1" style="font-size:.8rem;">{{ $l['sem_leitura'] }} {{ $l['sem_leitura'] === 1 ? 'abastecimento' : 'abastecimentos' }} sem leitura de {{ $emHoras ? 'horímetro' : 'km' }}: os litros contam até à leitura seguinte.</div>@endif
                         @if($l['intervalos'])
@@ -165,7 +165,7 @@
     </div>
 </div>
 
-@include('fuel._modal_equip')
+@can('combustivel frota')@include('fuel._modal_equip')@endcan
 
 <script>
 (function () {

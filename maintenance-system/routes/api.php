@@ -18,19 +18,26 @@ Route::post('/login', [AuthController::class, 'login']);
 // Rotas protegidas
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', fn(Request $request) => $request->user());
+    Route::get('/eu', [AuthController::class, 'eu']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
     // Stock
-    Route::get('/stock', [StockController::class, 'index']);
-    Route::get('/stock/{id}', [StockController::class, 'show']);
+    Route::middleware('can:acesso stock')->group(function () {
+        Route::get('/stock', [StockController::class, 'index']);
+        Route::get('/stock/{id}', [StockController::class, 'show']);
+    });
 
     // Máquinas
-    Route::get('/machines', [MachineController::class, 'index']);
-    Route::get('/machines/{id}', [MachineController::class, 'show']);
+    Route::middleware('can:acesso equipamentos')->group(function () {
+        Route::get('/machines', [MachineController::class, 'index']);
+        Route::get('/machines/{id}', [MachineController::class, 'show']);
+    });
 
     // Requisições
-    Route::get('/requisitions', [RequisitionController::class, 'index']);
-    Route::get('/requisitions/{id}', [RequisitionController::class, 'show']);
+    Route::middleware('can:acesso requisicoes')->group(function () {
+        Route::get('/requisitions', [RequisitionController::class, 'index']);
+        Route::get('/requisitions/{id}', [RequisitionController::class, 'show']);
+    });
 
     // Operações e descargas (mesma permissão que as páginas web)
     Route::middleware('can:acesso discharges')->group(function () {
@@ -51,12 +58,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::match(['post', 'patch'], '/discharges/{discharge}/editar', [\App\Http\Controllers\DischargeEditController::class, 'update']);
         Route::get('/operations/{operation}/discharges', [\App\Http\Controllers\Api\DischargeListApiController::class, 'index']);
 
-        Route::get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index']);
         Route::get('/operations/{operation}/reports/confirmed', [\App\Http\Controllers\OperationReportController::class, 'confirmed']);
     });
 
+    Route::get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index'])->middleware('can:acesso contentores');
+
     // Notificações nos telemóveis
-    Route::middleware('permission:acesso combustivel|acesso discharges')->prefix('push')->group(function () {
+    Route::middleware('permission:acesso combustivel|acesso discharges|' . \App\Support\Paginas::APROVAR)->prefix('push')->group(function () {
         Route::get('/chave',       [PushApiController::class, 'chave']);
         Route::post('/activar',    [PushApiController::class, 'activar']);
         Route::post('/desligar',   [PushApiController::class, 'desligar']);
@@ -69,15 +77,22 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/saidas',  [FuelApiController::class, 'storeSaida']);
         Route::post('/entradas',[FuelApiController::class, 'storeEntrada']);
 
-        // Pedidos: qualquer utilizador pede; só quem tem combustível os trata
-        Route::get('/pedidos',  [FuelRequestApiController::class, 'meus']);
-        Route::get('/pedidos/lista', [FuelRequestApiController::class, 'lista']);
-        Route::post('/pedidos', [FuelRequestApiController::class, 'store']);
+        // Pedidos: pede quem tem a página; o gestor aprova; a bomba atende
+        Route::middleware('can:combustivel pedir')->group(function () {
+            Route::get('/pedidos',  [FuelRequestApiController::class, 'meus']);
+            Route::post('/pedidos', [FuelRequestApiController::class, 'store']);
+        });
+        Route::get('/pedidos/lista', [FuelRequestApiController::class, 'lista'])
+            ->middleware('permission:combustivel pedir|combustivel lista|' . \App\Support\Paginas::APROVAR);
+        Route::middleware('can:aprovar-combustivel')->group(function () {
+            Route::get('/pedidos/por-aprovar',       [FuelRequestApiController::class, 'porAprovar']);
+            Route::post('/pedidos/{pedido}/aprovar', [FuelRequestApiController::class, 'aprovar']);
+        });
+        Route::post('/pedidos/{pedido}/recusar', [FuelRequestApiController::class, 'recusar']); // quem pode, vê-se no serviço
         Route::post('/pedidos/{pedido}/cancelar', [FuelRequestApiController::class, 'cancelar']);
         Route::middleware('can:acesso combustivel')->group(function () {
             Route::get('/pedidos/pendentes',          [FuelRequestApiController::class, 'pendentes']);
             Route::post('/pedidos/{pedido}/atender',  [FuelRequestApiController::class, 'atender']);
-            Route::post('/pedidos/{pedido}/recusar',  [FuelRequestApiController::class, 'recusar']);
         });
     });
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\FuelEquipamento;
 use App\Models\FuelRequest;
 use App\Models\Tank;
+use App\Services\NotificacoesPush;
 use App\Services\PedidosCombustivel;
 use Illuminate\Http\Request;
 
@@ -17,8 +18,9 @@ class FuelRequestController extends Controller
     public function index()
     {
         return view('fuel._pedidos', [
-            'pendentes' => FuelRequest::pendentes()->oldest('id')->get(),
-            'recentes'  => FuelRequest::with('fuelLog')->where('estado', '!=', 'pendente')->latest('tratado_em')->limit(15)->get(),
+            'pendentes' => FuelRequest::aprovados()->oldest('aprovado_em')->oldest('id')->get(),
+            'porAprovar' => FuelRequest::pendentes()->count(),
+            'recentes'  => FuelRequest::with('fuelLog')->whereNotIn('estado', ['pendente', 'aprovado'])->latest('tratado_em')->limit(15)->get(),
             'tanques'   => Tank::orderBy('nome')->get(),
             'tipos'     => FuelEquipamento::pluck('tipo', 'chave'),
         ]);
@@ -40,7 +42,37 @@ class FuelRequestController extends Controller
 
     public function contagem()
     {
+        return response()->json(['n' => FuelRequest::aprovados()->count()])->header('Cache-Control', 'no-store');
+    }
+
+    /* ── Aprovação (gestor ou super-admin) ── */
+
+    public function aprovacoes()
+    {
+        return view('fuel.aprovacoes', [
+            'pendentes' => FuelRequest::pendentes()->oldest('id')->get(),
+            'recentes'  => FuelRequest::with('fuelLog')->where(fn ($q) => $q->whereNotNull('aprovado_em')->orWhere('estado', 'recusado'))->latest('updated_at')->limit(20)->get(),
+        ]);
+    }
+
+    public function porAprovar()
+    {
         return response()->json(['n' => FuelRequest::pendentes()->count()])->header('Cache-Control', 'no-store');
+    }
+
+    public function aprovar(Request $request, FuelRequest $pedido)
+    {
+        $this->pedidos->aprovar($request, $pedido);
+        dispatch(fn () => app(NotificacoesPush::class)->pedidoAprovado($pedido->fresh()))->afterResponse();
+
+        return redirect()->route('fuel.aprovacoes')->with('success', "Pedido nº {$pedido->id} aprovado: a bomba já o pode atender.");
+    }
+
+    public function recusarAprovacao(Request $request, FuelRequest $pedido)
+    {
+        $this->pedidos->recusar($request, $pedido);
+
+        return redirect()->route('fuel.aprovacoes')->with('success', "Pedido nº {$pedido->id} recusado.");
     }
 
     public function atender(Request $request, FuelRequest $pedido)

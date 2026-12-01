@@ -54,7 +54,7 @@ class FuelController extends Controller
             'saldosEmpresas'       => $saldos,
             'equipamentos'         => FuelEquipamento::paraFormularios(),
             'destinos'             => FuelLog::destinos(),
-            'pedidosPendentes'     => FuelRequest::pendentes()->count(),
+            'pedidosPendentes'     => FuelRequest::aprovados()->count(),
             'tanquesFiltro'        => Tank::withTrashed()->orderBy('nome')->get(['id', 'nome', 'deleted_at']),
             'apagarTanque'         => $this->dadosParaApagar($tanques, $dividas),
         ]);

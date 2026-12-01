@@ -21,9 +21,9 @@
             <i class="bi bi-box-seam me-1"></i>Armazém desta operação
         </div>
         @if(Route::has('saidas.index'))
-            <a href="{{ route('saidas.index') }}" class="btn btn-sm btn-outline-success fw-bold" style="font-size:.7rem;border-radius:7px;">
+            @can('acesso saidas')<a href="{{ route('saidas.index') }}" class="btn btn-sm btn-outline-success fw-bold" style="font-size:.7rem;border-radius:7px;">
                 <i class="bi bi-box-arrow-up me-1"></i>Saída de carga
-            </a>
+            </a>@endcan
         @endif
     </div>
 

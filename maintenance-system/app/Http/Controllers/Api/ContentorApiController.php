@@ -15,7 +15,7 @@ class ContentorApiController extends Controller
     public function index(Request $request): JsonResponse
     {
         // mesma permissão que a dashboard web de contentores
-        abort_unless($request->user()?->can('acesso discharges'), 403);
+        abort_unless($request->user()?->can('acesso contentores'), 403);
 
         $todos  = Contentor::orderByDesc('id')->get();
         $limite = self::LIMITE_DIAS;

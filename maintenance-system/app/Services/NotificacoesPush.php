@@ -23,15 +23,26 @@ class NotificacoesPush
         return config('webpush.public_key') && config('webpush.private_key');
     }
 
-    /** Pedido novo → todos os que têm acesso ao combustível. */
+    /** Pedido novo → quem o pode aprovar. */
     public function novoPedido(FuelRequest $p): void
+    {
+        $this->pedido($p, 'aprovar-combustivel', "Por aprovar: {$p->matricula}", '/pedidos/lista?estado=pendente');
+    }
+
+    /** Pedido aprovado → a bomba. */
+    public function pedidoAprovado(FuelRequest $p): void
+    {
+        $this->pedido($p, self::COMBUSTIVEL, "Pedido aprovado: {$p->matricula}", '/combustivel?pedidos=1');
+    }
+
+    private function pedido(FuelRequest $p, string $quem, string $titulo, string $url): void
     {
         $litros = rtrim(rtrim(number_format($p->quantidade, 2, ',', '.'), '0'), ',');
 
-        $this->enviar(fn () => $this->aparelhosCom(self::COMBUSTIVEL), [
-            'titulo' => "Novo pedido: {$p->matricula}",
+        $this->enviar(fn () => $this->aparelhosCom($quem), [
+            'titulo' => $titulo,
             'corpo'  => "{$litros} L · {$p->local} · {$p->operador}",
-            'url'    => '/combustivel?pedidos=1',
+            'url'    => $url,
             'tag'    => "pedido-{$p->id}",
         ]);
     }

@@ -12,9 +12,10 @@ class FuelRequest extends Model
     protected $fillable = [
         'client_uuid', 'matricula', 'leitura_tipo', 'leitura', 'operador', 'referencia', 'quantidade', 'local', 'local_tipo',
         'estado', 'pedido_por', 'pedido_por_nome', 'tratado_por', 'tratado_por_nome', 'tratado_em', 'motivo', 'fuel_log_id', 'eventos',
+        'aprovado_por', 'aprovado_por_nome', 'aprovado_em',
     ];
 
-    protected $casts = ['leitura' => 'float', 'quantidade' => 'float', 'tratado_em' => 'datetime', 'eventos' => 'array'];
+    protected $casts = ['leitura' => 'float', 'quantidade' => 'float', 'tratado_em' => 'datetime', 'aprovado_em' => 'datetime', 'eventos' => 'array'];
 
     // Valor por omissão também no objecto acabado de criar (não só na base de dados)
     protected $attributes = ['estado' => 'pendente'];
@@ -47,16 +48,29 @@ class FuelRequest extends Model
         return $passos;
     }
 
+    /** À espera de aprovação. */
     public function scopePendentes($q)
     {
         return $q->where('estado', 'pendente');
+    }
+
+    /** Aprovados: a bomba pode abastecer. */
+    public function scopeAprovados($q)
+    {
+        return $q->where('estado', 'aprovado');
+    }
+
+    /** Ainda por tratar, aprovados ou não. */
+    public function scopeAbertos($q)
+    {
+        return $q->whereIn('estado', ['pendente', 'aprovado']);
     }
 
     /** Filtros da lista de pedidos, iguais na central e no tablet. Um valor inválido é ignorado. */
     public static function filtros(array $dados): array
     {
         return validator($dados, [
-            'estado' => 'nullable|in:pendente,atendido,recusado,cancelado',
+            'estado' => 'nullable|in:pendente,aprovado,atendido,recusado,cancelado',
             'q'      => 'nullable|string|max:100',
             'de'     => 'nullable|date_format:Y-m-d',
             'ate'    => 'nullable|date_format:Y-m-d',
@@ -73,7 +87,7 @@ class FuelRequest extends Model
             ->when($f['de'] ?? null, fn ($q, $d) => $q->where('created_at', '>=', $dia($d, false)))
             ->when($f['ate'] ?? null, fn ($q, $d) => $q->where('created_at', '<=', $dia($d, true)))
             ->when(trim($f['q'] ?? ''), fn ($q, $t) => $q->where(function ($w) use ($t) {
-                foreach (['matricula', 'operador', 'referencia', 'local', 'pedido_por_nome', 'tratado_por_nome'] as $c) {
+                foreach (['matricula', 'operador', 'referencia', 'local', 'pedido_por_nome', 'aprovado_por_nome', 'tratado_por_nome'] as $c) {
                     $w->orWhere($c, 'LIKE', "%{$t}%");
                 }
             }));
@@ -116,6 +130,8 @@ class FuelRequest extends Model
             'estado'       => $this->estado,
             'pedido_por'   => $this->pedido_por_nome,
             'criado_em'    => $this->created_at?->toIso8601String(),
+            'aprovado_por' => $this->aprovado_por_nome,
+            'aprovado_em'  => $this->aprovado_em?->toIso8601String(),
             'tratado_por'  => $this->tratado_por_nome,
             'tratado_em'   => $this->tratado_em?->toIso8601String(),
             'motivo'       => $this->motivo,

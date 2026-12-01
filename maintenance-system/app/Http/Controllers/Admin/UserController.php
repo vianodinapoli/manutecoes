@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Paginas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
@@ -11,21 +12,6 @@ use Spatie\Permission\Models\Permission;
 
 class UserController extends Controller
 {
-    private array $modulos = [
-        'acesso dashboard'   => ['label' => 'Dashboard',          'icon' => 'fa-home'],
-        'acesso equipamentos'=> ['label' => 'Equipamentos',       'icon' => 'fa-tools'],
-        'acesso manutencoes' => ['label' => 'Manutenções',        'icon' => 'fa-wrench'],
-        'acesso stock'       => ['label' => 'Stock',              'icon' => 'fa-boxes'],
-        'acesso movimentos'  => ['label' => 'Movimentos Armazém', 'icon' => 'fa-arrow-right-arrow-left'],
-        'acesso pedidos'     => ['label' => 'Pedidos/Requisições','icon' => 'fa-shopping-cart'],
-        'acesso combustivel' => ['label' => 'Combustível',        'icon' => 'fa-gas-pump'],
-        'acesso viaturas'    => ['label' => 'Viaturas',           'icon' => 'fa-truck-moving'],
-        'acesso discharges'  => ['label' => 'Discharges',         'icon' => 'fa-sign-out-alt'],
-        'acesso caixa'       => ['label' => 'Caixa e Bancos',     'icon' => 'fa-cash-register'],
-        'emitir requisicoes' => ['label' => 'Emitir Requisições', 'icon' => 'fa-file-arrow-up'],
-        'requisicoes-material' => ['label' => 'Requisições de Material', 'icon' => 'fa-dolly'],
-    ];
-
     public function index()
     {
         $users = User::with('roles', 'permissions')->orderBy('name')->get();
@@ -34,7 +20,8 @@ class UserController extends Controller
         return view('admin.users.index', [
             'users'   => $users,
             'roles'   => $roles,
-            'modulos' => $this->modulos,
+            'modulos' => Paginas::todas(),
+            'grupos'  => Paginas::GRUPOS,
         ]);
     }
 
@@ -62,7 +49,7 @@ class UserController extends Controller
     if ($request->role !== 'super-admin') {
         $perms = array_intersect(
             $request->input('permissoes', []),
-            array_keys($this->modulos)
+            array_keys(Paginas::todas())
         );
         $user->syncPermissions($perms);
     }
@@ -97,7 +84,7 @@ public function update(Request $request, User $user)
     if ($request->role !== 'super-admin') {
         $perms = array_intersect(
             $request->input('permissoes', []),
-            array_keys($this->modulos)
+            array_keys(Paginas::todas())
         );
         $user->syncPermissions($perms);
     } else {

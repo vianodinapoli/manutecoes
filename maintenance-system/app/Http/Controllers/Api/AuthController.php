@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\Paginas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,11 +26,24 @@ class AuthController extends Controller
         return response()->json([
             'token' => $token,
             // O tablet usa isto só para mostrar os menus certos; quem decide o acesso é sempre o servidor
-            'user'  => $user->toArray() + [
-                'roles'       => $user->getRoleNames(),
-                'permissions' => $user->getAllPermissions()->pluck('name'),
-            ],
+            'user'  => $user->toArray() + $this->acessos($user),
         ]);
+    }
+
+    /** O tablet confirma de vez em quando o que esta pessoa pode ver, sem ter de voltar a entrar. */
+    public function eu(Request $request)
+    {
+        return response()->json(['name' => $request->user()->name] + $this->acessos($request->user()))->header('Cache-Control', 'no-store');
+    }
+
+    private function acessos($user): array
+    {
+        return [
+            'roles'       => $user->getRoleNames(),
+            'permissions' => $user->getAllPermissions()->pluck('name'),
+            'paginas'     => true, // este servidor já tem permissões por página
+            'aprova_combustivel' => Paginas::podeAprovar($user),
+        ];
     }
 
     public function logout(Request $request)

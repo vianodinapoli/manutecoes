@@ -44,9 +44,9 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'permission:acesso dashboard'])
     ->name('dashboard');
 
-Route::prefix('dashboard')->middleware(['auth', 'permission:acesso discharges'])->group(function () {
-    Route::get('/descargas', [DashboardDescargasController::class, 'index'])->name('dashboard.descargas');
-    Route::get('/saidas',    [DashboardSaidasController::class,    'index'])->name('dashboard.saidas');
+Route::prefix('dashboard')->middleware('auth')->group(function () {
+    Route::get('/descargas', [DashboardDescargasController::class, 'index'])->name('dashboard.descargas')->middleware('permission:dashboard descargas');
+    Route::get('/saidas',    [DashboardSaidasController::class,    'index'])->name('dashboard.saidas')->middleware('permission:dashboard saidas');
 });
 
 // ── Rotas protegidas ────────────────────────────────────────
@@ -61,7 +61,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/download-file/{id}', function ($id) {
         $file = \App\Models\MaintenanceFile::findOrFail($id);
         return response()->file(storage_path('app/public/' . $file->filepath));
-    })->name('file.download');
+    })->name('file.download')->middleware('permission:acesso manutencoes|acesso equipamentos');
 
     // ── Equipamentos / Máquinas ─────────────────────────────
     Route::middleware('permission:acesso equipamentos')->group(function () {
@@ -104,7 +104,11 @@ Route::middleware('auth')->group(function () {
         Route::patch('compras/items/{item}/status', [MaterialPurchaseController::class, 'updateItemStatus'])->name('compras.items.status');
         Route::resource('compras', MaterialPurchaseController::class);
         Route::patch('compras/{compra}/status', [MaterialPurchaseController::class, 'updateStatus'])->name('compras.status');
+    });
+    Route::middleware('permission:acesso fornecedores')->group(function () {
         Route::resource('suppliers', SupplierController::class);
+    });
+    Route::middleware('permission:acesso requisicoes')->group(function () {
         Route::get('/requisicoes',                 [RequisitionController::class, 'index'])   ->name('requisicoes.index');
         Route::get('/requisicoes/novo',            [RequisitionController::class, 'create'])  ->name('requisicoes.create');
         Route::post('/requisicoes/store',          [RequisitionController::class, 'store'])   ->name('requisicoes.store');
@@ -132,15 +136,27 @@ Route::middleware('auth')->group(function () {
         Route::get('/combustivel/pedidos/historico',         [FuelRequestController::class, 'historico'])->name('fuel.requests.history');
         Route::post('/combustivel/pedidos/{pedido}/atender', [FuelRequestController::class, 'atender']) ->name('fuel.requests.fulfil');
         Route::post('/combustivel/pedidos/{pedido}/recusar', [FuelRequestController::class, 'recusar']) ->name('fuel.requests.refuse');
+    });
+    Route::get('/combustivel/aprovacoes',                   [FuelRequestController::class, 'aprovacoes'])->name('fuel.aprovacoes')->middleware('can:aprovar-combustivel');
+    Route::middleware('can:aprovar-combustivel')->group(function () {
+        Route::get('/combustivel/aprovacoes/contagem',          [FuelRequestController::class, 'porAprovar'])->name('fuel.aprovacoes.count');
+        Route::post('/combustivel/aprovacoes/{pedido}/aprovar', [FuelRequestController::class, 'aprovar'])->name('fuel.aprovacoes.aprovar');
+        Route::post('/combustivel/aprovacoes/{pedido}/recusar', [FuelRequestController::class, 'recusarAprovacao'])->name('fuel.aprovacoes.recusar');
+    });
+    Route::middleware('permission:combustivel medias')->group(function () {
         Route::get('/combustivel/medias/sinal',              [FuelMediasController::class, 'sinal'])->name('fuel.medias.sinal');
         Route::get('/combustivel/medias/{grupo}',            [FuelMediasController::class, 'index'])->name('fuel.medias')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
         Route::get('/combustivel/medias/{grupo}/folha',       [FuelMediasController::class, 'folha'])->name('fuel.medias.folha')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
         Route::get('/combustivel/medias/{grupo}/excel',      [FuelMediasController::class, 'excel'])->name('fuel.medias.excel')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
+    });
+    Route::middleware('permission:combustivel frota')->group(function () {
         Route::get('/combustivel/equipamentos',               [FuelEquipamentoController::class, 'index'])->name('fuel.equipamentos');
         Route::get('/combustivel/equipamentos/modelo',        [FuelEquipamentoController::class, 'modelo'])->name('fuel.equipamentos.modelo');
         Route::post('/combustivel/equipamentos/lista',        [FuelEquipamentoController::class, 'ler'])->name('fuel.equipamentos.ler');
         Route::post('/combustivel/equipamentos/confirmar',    [FuelEquipamentoController::class, 'confirmar'])->name('fuel.equipamentos.confirmar');
         Route::put('/combustivel/equipamentos/{equipamento}', [FuelEquipamentoController::class, 'update'])->name('fuel.equipamentos.update');
+    });
+    Route::middleware('permission:acesso combustivel')->group(function () {
         Route::get('/combustivel/exportar/json',    [FuelController::class, 'exportarJson'])    ->name('fuel.export.json');
         Route::get('/combustivel/exportar/excel',   [FuelController::class, 'exportarExcel'])   ->name('fuel.export.excel');
         Route::post('/combustivel/fuel-settlement',[FuelController::class, 'storeSettlement']) ->name('fuel.settlement.store');
@@ -162,10 +178,16 @@ Route::middleware('auth')->group(function () {
     });
 
     // ── Discharges / Operações de descarga ──────────────────
+    // Arquivo: a lista, e abrir, ver o relatório ou reactivar uma operação. Vem ANTES do resource.
+    Route::get('operations/archive', [DischargeOperationController::class, 'archive'])->name('operations.archive')->middleware('permission:acesso arquivo');
+    Route::middleware('permission:acesso discharges|acesso arquivo')->group(function () {
+        Route::get('operations/{operation}/relatorio', [DischargeOperationController::class, 'report'])->name('operations.report');
+        Route::patch('operations/{operation}/restaurar', [DischargeOperationController::class, 'restore'])->name('operations.restore');
+    });
+
     Route::middleware('permission:acesso discharges')->group(function () {
 
-        // 'archive' e 'sinal' têm de vir ANTES do resource.
-        Route::get('operations/archive', [DischargeOperationController::class, 'archive'])->name('operations.archive');
+        // 'sinal' tem de vir ANTES do resource.
 
         // Sinal leve para o auto-refresh (muda sempre que há alteração em operações ou camiões)
         Route::get('operations/sinal', function () {
@@ -187,11 +209,9 @@ Route::middleware('auth')->group(function () {
         Route::resource('operations', DischargeOperationController::class)
             ->except(['create', 'edit'])
             ->parameters(['operations' => 'operation']);
-        Route::get('operations/{operation}/relatorio', [DischargeOperationController::class, 'report'])->name('operations.report');
         Route::get('operations/{operation}/relatorio-cargas', [DischargeOperationController::class, 'reportCargas'])->name('operations.report.cargas');
         Route::patch('operations/{operation}/iniciar',   [DischargeOperationController::class, 'start'])           ->name('operations.start');
         Route::patch('operations/{operation}/arquivar',  [DischargeOperationController::class, 'archiveOperation'])->name('operations.archiveOperation');
-        Route::patch('operations/{operation}/restaurar', [DischargeOperationController::class, 'restore'])         ->name('operations.restore');
 
         // Camiões (descargas) de cada operação
         Route::resource('discharges', DischargeController::class);
@@ -206,14 +226,17 @@ Route::post('operations/{operation}/carta-nova', [CartaNovaApiController::class,
 Route::get('operations/{operation}/carta-nova/verificar', [CartaNovaApiController::class, 'verificar'])->name('operations.carta-nova.verificar');
 Route::delete('operations/{operation}/carta-nova/{cartaNova}', [CartaNovaApiController::class, 'destroy'])->name('operations.carta-nova.destroy');
 
-        // Gestão de contentores
+    });
+
+    // ── Contentores ─────────────────────────────────────────
+    Route::middleware('permission:acesso contentores')->group(function () {
         Route::resource('contentores', ContentorController::class)
             ->parameters(['contentores' => 'contentor'])
             ->except(['show', 'create', 'edit']);
     });
 
     // ── Saídas de carga (cada saída = uma operação de carga) ─
-    Route::middleware('permission:acesso discharges')
+    Route::middleware('permission:acesso saidas')
         ->prefix('saidas')
         ->name('saidas.')
         ->group(function () {
@@ -280,7 +303,7 @@ Route::delete('operations/{operation}/carta-nova/{cartaNova}', [CartaNovaApiCont
         )->name('requisicoes-material.editar-carga');
     });
 
-    Route::get('/consumo', [App\Http\Controllers\ConsumptionController::class, 'index'])->name('consumption.index');
+    Route::get('/consumo', [App\Http\Controllers\ConsumptionController::class, 'index'])->name('consumption.index')->middleware('permission:acesso consumo');
 });
 
 require __DIR__.'/auth.php';

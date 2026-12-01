@@ -7,6 +7,7 @@ use App\Models\FuelLog;
 use App\Models\FuelRequest;
 use App\Models\Tank;
 use App\Models\User;
+use App\Support\Paginas;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +49,7 @@ class PedidosCombustivel
 
         try {
             return [DB::transaction(function () use ($dados, $request) {
-                $aberto = FuelRequest::pendentes()->where('matricula', $dados['matricula'])->lockForUpdate()->first();
+                $aberto = FuelRequest::abertos()->where('matricula', $dados['matricula'])->lockForUpdate()->first();
                 if ($aberto) {
                     throw ValidationException::withMessages([
                         'matricula' => "Já há um pedido por atender para {$dados['matricula']} (nº {$aberto->id}).",
@@ -69,6 +70,19 @@ class PedidosCombustivel
 
             return $existente ? [$existente, true] : throw $e;
         }
+    }
+
+    /** O gestor aprova: só então a bomba pode abastecer. */
+    public function aprovar(Request $request, FuelRequest $pedido): void
+    {
+        abort_unless(Paginas::podeAprovar($request->user()), 403, 'Só um gestor pode aprovar pedidos de combustível.');
+
+        DB::transaction(function () use ($request, $pedido) {
+            $pedido = $this->bloquear($pedido, ['pendente']);
+            $pedido->registarEvento('aprovado', $request->user()->name)->update([
+                'estado' => 'aprovado', 'aprovado_por' => $request->user()->id, 'aprovado_por_nome' => $request->user()->name, 'aprovado_em' => now(),
+            ]);
+        });
     }
 
     /** O operador da bomba preenche o resto: nasce a saída e o stock desce. Devolve [saída, média actualizada]. */
@@ -93,7 +107,7 @@ class PedidosCombustivel
         $motivo = trim($dados['motivo'] ?? '');
 
         return DB::transaction(function () use ($dados, $litros, $motivo, $pedido, $request) {
-            $pedido = $this->bloquearPendente($pedido);
+            $pedido = $this->bloquear($pedido, ['aprovado']);
 
             if ($litros > $pedido->quantidade && mb_strlen($motivo) < 5) {
                 throw ValidationException::withMessages([
@@ -144,7 +158,14 @@ class PedidosCombustivel
             'motivo.min'      => 'Diga porque recusa o pedido (mínimo 5 caracteres).',
         ]);
 
-        DB::transaction(fn () => $this->fechar($this->bloquearPendente($pedido), 'recusado', $request->user(), $dados['motivo']));
+        // Antes de aprovado, só o gestor recusa; depois de aprovado, a bomba também (ex.: sem combustível)
+        $estados = array_merge(
+            Paginas::podeAprovar($request->user()) ? ['pendente', 'aprovado'] : [],
+            $request->user()->can('acesso combustivel') ? ['aprovado'] : [],
+        );
+        abort_if(! $estados, 403, 'Sem permissão para recusar pedidos.');
+
+        DB::transaction(fn () => $this->fechar($this->bloquear($pedido, $estados), 'recusado', $request->user(), $dados['motivo']));
     }
 
     /** Só quem pediu, e só enquanto não foi tratado. */
@@ -152,15 +173,15 @@ class PedidosCombustivel
     {
         abort_unless($pedido->pedido_por === $request->user()->id, 403, 'Só quem fez o pedido o pode cancelar.');
 
-        DB::transaction(fn () => $this->fechar($this->bloquearPendente($pedido), 'cancelado', $request->user()));
+        DB::transaction(fn () => $this->fechar($this->bloquear($pedido, ['pendente', 'aprovado']), 'cancelado', $request->user()));
     }
 
-    /** A saída de um pedido foi eliminada: o pedido volta a ficar por atender. */
+    /** A saída de um pedido foi eliminada: o pedido volta a ficar por atender (a aprovação mantém-se). */
     public function reabrir(FuelLog $log): void
     {
         FuelRequest::where('fuel_log_id', $log->id)->lockForUpdate()->get()->each(
             fn ($p) => $p->registarEvento('reaberto', auth()->user()?->name, ['motivo' => 'A saída deste pedido foi eliminada.'])->fill([
-                'estado' => 'pendente', 'fuel_log_id' => null, 'motivo' => null,
+                'estado' => $p->aprovado_em ? 'aprovado' : 'pendente', 'fuel_log_id' => null, 'motivo' => null,
                 'tratado_por' => null, 'tratado_por_nome' => null, 'tratado_em' => null,
             ])->save()
         );
@@ -174,14 +195,17 @@ class PedidosCombustivel
         return FuelRequest::where('client_uuid', $uuid)->where('pedido_por', $user->id)->first();
     }
 
-    /** Dois operadores no mesmo pedido: só o primeiro o trata. */
-    private function bloquearPendente(FuelRequest $pedido): FuelRequest
+    /** Dois ao mesmo tempo no mesmo pedido: só o primeiro o trata. */
+    private function bloquear(FuelRequest $pedido, array $estados): FuelRequest
     {
         $pedido = FuelRequest::lockForUpdate()->findOrFail($pedido->id);
 
-        if ($pedido->estado !== 'pendente') {
+        if (! in_array($pedido->estado, $estados, true)) {
+            $quem = $pedido->estado === 'aprovado' ? $pedido->aprovado_por_nome : $pedido->tratado_por_nome;
             throw ValidationException::withMessages([
-                'pedido' => "O pedido nº {$pedido->id} já foi {$pedido->estado}" . ($pedido->tratado_por_nome ? " por {$pedido->tratado_por_nome}." : '.'),
+                'pedido' => $pedido->estado === 'pendente'
+                    ? "O pedido nº {$pedido->id} ainda não foi aprovado por um gestor."
+                    : "O pedido nº {$pedido->id} já foi {$pedido->estado}" . ($quem ? " por {$quem}." : '.'),
             ]);
         }
 

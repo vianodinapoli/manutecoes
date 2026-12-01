@@ -3,6 +3,8 @@
     $cores = ['atendido' => 'success', 'recusado' => 'danger', 'cancelado' => 'secondary'];
 @endphp
 
+@if($porAprovar > 0)<div class="alert alert-light border py-2" style="font-size:.8rem;"><i class="bi bi-hourglass-split me-1"></i>{{ $porAprovar }} {{ $porAprovar === 1 ? 'pedido à espera' : 'pedidos à espera' }} de aprovação do gestor.@can('aprovar-combustivel') <a href="{{ route('fuel.aprovacoes') }}">Aprovar</a>@endcan</div>@endif
+
 @forelse($pendentes as $p)
 @php $km = $p->ultimoKm(); @endphp
 <div class="pedido" data-pedido="{{ $p->id }}">
@@ -17,6 +19,7 @@
         <span><i class="bi bi-speedometer2"></i> {{ $p->leituraTexto() }}</span>
         <span><i class="bi bi-person-fill"></i> {{ $p->operador }}</span>
         <span><i class="bi bi-{{ $p->local_tipo === 'empresa' ? 'building' : 'geo-alt-fill' }}"></i> {{ $p->local }}</span>
+        @if($p->aprovado_por_nome)<span class="text-success"><i class="bi bi-check2-circle"></i> Aprovado por {{ $p->aprovado_por_nome }}</span>@endif
         @if($p->referencia)<span><i class="bi bi-hash"></i> {{ $p->referencia }}</span>@endif
     </div>
     @if($km !== null && $p->leitura < $km)
@@ -75,7 +78,7 @@
     </form>
 </div>
 @empty
-<div class="text-center text-muted py-4"><i class="bi bi-check-circle" style="font-size:1.6rem;"></i><div class="mt-1">Sem pedidos por atender.</div></div>
+<div class="text-center text-muted py-4"><i class="bi bi-check-circle" style="font-size:1.6rem;"></i><div class="mt-1">Sem pedidos aprovados por atender.</div></div>
 @endforelse
 
 @if($recentes->isNotEmpty())

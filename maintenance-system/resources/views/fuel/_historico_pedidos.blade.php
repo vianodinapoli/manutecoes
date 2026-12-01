@@ -1,8 +1,8 @@
 @php
     $fmt    = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, ',', '.'), '0'), ',');
     $hora   = fn ($d) => $d ? \Carbon\Carbon::parse($d)->timezone('Africa/Maputo')->format('d/m/Y H:i') : '—';
-    $estado = ['pendente' => ['Por atender', 'warning text-dark'], 'atendido' => ['Atendido', 'success'], 'recusado' => ['Recusado', 'danger'], 'cancelado' => ['Cancelado', 'secondary']];
-    $passo  = ['pedido' => 'Pedido', 'atendido' => 'Atendido', 'recusado' => 'Recusado', 'cancelado' => 'Cancelado', 'reaberto' => 'Reaberto'];
+    $estado = ['pendente' => ['Por aprovar', 'warning text-dark'], 'aprovado' => ['Aprovado', 'primary'], 'atendido' => ['Atendido', 'success'], 'recusado' => ['Recusado', 'danger'], 'cancelado' => ['Cancelado', 'secondary']];
+    $passo  = ['pedido' => 'Pedido', 'aprovado' => 'Aprovado', 'atendido' => 'Atendido', 'recusado' => 'Recusado', 'cancelado' => 'Cancelado', 'reaberto' => 'Reaberto'];
 @endphp
 
 <form id="filtroHistPedidos" class="row g-2 mb-3" action="{{ route('fuel.requests.history') }}" method="GET">

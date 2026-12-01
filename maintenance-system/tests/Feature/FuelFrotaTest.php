@@ -24,7 +24,7 @@ class FuelFrotaTest extends TestCase
         parent::setUp();
         Permission::findOrCreate('acesso combustivel', 'web');
         $this->user = User::factory()->create(['name' => 'Gestora']);
-        $this->user->givePermissionTo('acesso combustivel');
+        $this->user->givePermissionTo('acesso combustivel', 'combustivel medias', 'combustivel frota');
         $this->actingAs($this->user);
     }
 
@@ -70,7 +70,7 @@ class FuelFrotaTest extends TestCase
 
         // outra pessoa não vê nem confirma a minha lista
         $token = $this->token($r);
-        $outro = User::factory()->create()->givePermissionTo('acesso combustivel');
+        $outro = User::factory()->create()->givePermissionTo('combustivel frota');
         $this->actingAs($outro)->post('/combustivel/equipamentos/confirmar', ['lista' => $token])->assertSessionHasErrors('ficheiro');
         $this->assertSame(2, FuelEquipamento::count());
 

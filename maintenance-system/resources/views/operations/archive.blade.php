@@ -20,9 +20,9 @@
             <div class="page-title"><i class="bi bi-archive me-2" style="color:#64748b;"></i>Arquivo de Operações</div>
             <div class="page-sub">Operações de descarga concluídas</div>
         </div>
-        <a href="{{ route('operations.index') }}" class="btn btn-outline-secondary btn-sm fw-bold" style="border-radius:7px;font-size:.75rem;">
+        @can('acesso discharges')<a href="{{ route('operations.index') }}" class="btn btn-outline-secondary btn-sm fw-bold" style="border-radius:7px;font-size:.75rem;">
             <i class="bi bi-arrow-left me-1"></i>Operações activas
-        </a>
+        </a>@endcan
     </div>
 
     @if(session('success'))
@@ -70,9 +70,9 @@
                         </td>
                         <td class="text-center">
                             <div class="d-flex justify-content-center gap-1">
-                                <a href="{{ route('operations.show', $op) }}" class="btn btn-outline-primary btn-sm py-0 px-2" title="Ver">
+                                @can('acesso discharges')<a href="{{ route('operations.show', $op) }}" class="btn btn-outline-primary btn-sm py-0 px-2" title="Ver">
                                     <i class="bi bi-eye"></i>
-                                </a>
+                                </a>@endcan
                                 <a href="{{ route('operations.report', $op) }}" target="_blank" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Relatório">
                                     <i class="bi bi-file-earmark-text"></i>
                                 </a>

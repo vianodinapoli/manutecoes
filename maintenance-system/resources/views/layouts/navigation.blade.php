@@ -10,7 +10,7 @@
                 </button>
 
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}">
+                    <a href="{{ url('/') }}">
     <img src="{{ asset('images/bymozelogo.png') }}" 
          class="h-12 w-auto object-contain" 
          alt="{{ config('app.name', 'SGL - Creativ demo') }}">

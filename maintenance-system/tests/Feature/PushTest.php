@@ -22,6 +22,7 @@ class PushTest extends TestCase
 
     private User $bomba;
     private User $campo;
+    private User $gestor;
     private array $enviadas = [];
     private array $respostas = [];
     private bool $rebenta = false;
@@ -33,6 +34,10 @@ class PushTest extends TestCase
         $this->bomba = User::factory()->create();
         $this->bomba->givePermissionTo('acesso combustivel');
         $this->campo = User::factory()->create();
+        $this->campo->givePermissionTo('combustivel pedir');
+        \Spatie\Permission\Models\Role::findOrCreate('gestor', 'web');
+        $this->gestor = User::factory()->create(['name' => 'Gestora']);
+        $this->gestor->assignRole('gestor')->givePermissionTo('aprovar pedidos combustivel');
         config(['webpush.public_key' => 'pub', 'webpush.private_key' => 'priv']);
 
         // Cliente falso: guarda o que se enviaria, sem ir à rede
@@ -75,24 +80,33 @@ class PushTest extends TestCase
             'quantidade' => 50, 'local' => 'Portocargas', 'local_tipo' => 'empresa']);
     }
 
-    public function test_pedido_novo_avisa_todos_os_que_tem_combustivel(): void
+    public function test_pedido_novo_avisa_quem_aprova_e_depois_de_aprovado_avisa_a_bomba(): void
     {
         $outro = User::factory()->create();
         $outro->givePermissionTo('acesso combustivel');
         $this->activar($this->bomba, 'a')->assertOk();
         $this->activar($outro, 'b')->assertOk();
-        $this->pedir()->assertCreated();
+        $this->activar($this->gestor, 'g')->assertOk();
+        $id = $this->pedir()->assertCreated()->json('pedido.id');
 
-        $this->assertCount(2, $this->enviadas);
-        $this->assertSame(['titulo' => 'Novo pedido: ABC-1', 'corpo' => '50 L · Portocargas · Zito', 'url' => '/combustivel?pedidos=1', 'tag' => 'pedido-1'], $this->enviadas[0][1]);
+        $this->assertCount(1, $this->enviadas);
+        $this->assertStringEndsWith('/g', $this->enviadas[0][0]);
+        $this->assertSame(['titulo' => 'Por aprovar: ABC-1', 'corpo' => '50 L · Portocargas · Zito', 'url' => '/pedidos/lista?estado=pendente', 'tag' => 'pedido-1'], $this->enviadas[0][1]);
+
+        $this->enviadas = [];
+        Sanctum::actingAs($this->gestor);
+        $this->postJson("/api/fuel/pedidos/$id/aprovar")->assertOk();
+        $aprovados = array_values(array_filter($this->enviadas, fn ($e) => $e[1]['titulo'] === 'Pedido aprovado: ABC-1'));
+        $this->assertSame(['a', 'b'], array_map(fn ($e) => substr($e[0], -1), $aprovados));
+        $this->assertSame('/combustivel?pedidos=1', $aprovados[0][1]['url']);
     }
 
     public function test_sem_acesso_nao_activa_e_quem_o_perde_deixa_de_receber(): void
     {
         $this->activar($this->campo)->assertForbidden();
         $this->getJson('/api/push/chave')->assertForbidden();
-        $this->activar($this->bomba)->assertOk();
-        $this->bomba->revokePermissionTo('acesso combustivel');
+        $this->activar($this->gestor)->assertOk();
+        $this->gestor->removeRole('gestor'); // deixou de ser gestor
         $this->pedir()->assertCreated();
         $this->assertSame([], $this->enviadas);
     }
@@ -110,7 +124,7 @@ class PushTest extends TestCase
 
     public function test_falha_nas_notificacoes_nao_estraga_o_pedido(): void
     {
-        $this->activar($this->bomba);
+        $this->activar($this->gestor);
         $this->rebenta = true;
         $this->pedir()->assertCreated();
 
@@ -128,8 +142,8 @@ class PushTest extends TestCase
 
     public function test_aparelho_desinstalado_e_esquecido_e_falha_temporaria_nao(): void
     {
-        $this->activar($this->bomba, 'morto');
-        $this->activar($this->bomba, 'ocupado');
+        $this->activar($this->gestor, 'morto');
+        $this->activar($this->gestor, 'ocupado');
         $this->respostas = ['https://fcm.googleapis.com/fcm/send/morto' => 410, 'https://fcm.googleapis.com/fcm/send/ocupado' => 503];
         $this->pedir();
         $this->assertSame(['https://fcm.googleapis.com/fcm/send/ocupado'], PushSubscription::pluck('endpoint')->all());

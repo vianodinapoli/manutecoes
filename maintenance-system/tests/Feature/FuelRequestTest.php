@@ -26,7 +26,8 @@ class FuelRequestTest extends TestCase
         Permission::findOrCreate('acesso combustivel', 'web');
         $this->campo = User::factory()->create(['name' => 'Campo']);
         $this->bomba = User::factory()->create(['name' => 'Bomba']);
-        $this->bomba->givePermissionTo('acesso combustivel');
+        $this->campo->givePermissionTo('combustivel pedir');
+        $this->bomba->givePermissionTo('acesso combustivel', 'combustivel lista');
         $this->tank = Tank::create(['nome' => 'A', 'owner' => 'Bymoze', 'capacidade' => 1000, 'stock_atual' => 500]);
     }
 
@@ -45,7 +46,22 @@ class FuelRequestTest extends TestCase
 
     private function atender(FuelRequest $p, array $extra = [])
     {
+        $this->aprovado($p);
+
         return $this->postJson("/api/fuel/pedidos/{$p->id}/atender", $extra + ['tank_id' => $this->tank->id, 'start_counter' => 100, 'end_counter' => 140, 'company' => 'Portocargas']);
+    }
+
+    /** Como se o gestor já o tivesse aprovado. */
+    private function aprovado(FuelRequest $p): FuelRequest
+    {
+        FuelRequest::whereKey($p->id)->where('estado', 'pendente')->update(['estado' => 'aprovado', 'aprovado_em' => now(), 'aprovado_por_nome' => 'Gestor']);
+
+        return $p->fresh();
+    }
+
+    private function outro(string ...$perms): User
+    {
+        return User::factory()->create()->givePermissionTo(...($perms ?: ['combustivel pedir']));
     }
 
     public function test_qualquer_utilizador_pede_e_ve_so_os_seus(): void
@@ -54,7 +70,7 @@ class FuelRequestTest extends TestCase
         $this->assertSame(['ABC-123-MC', 'pendente', 'Campo'], [$p->matricula, $p->estado, $p->pedido_por_nome]);
         $this->getJson('/api/fuel/pedidos')->assertOk()->assertJsonCount(1, 'pedidos')->assertJsonPath('pedidos.0.leitura_texto', '15.200 km');
 
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs($this->outro());
         $this->getJson('/api/fuel/pedidos')->assertJsonCount(0, 'pedidos');
         $this->postJson("/api/fuel/pedidos/{$p->id}/cancelar")->assertForbidden();
     }
@@ -74,7 +90,7 @@ class FuelRequestTest extends TestCase
         $this->postJson('/api/fuel/pedidos', $this->dados(['client_uuid' => strtoupper($u)]))->assertOk()->assertJson(['duplicado' => true, 'pedido' => ['id' => $p->id]]);
         $this->assertSame(1, FuelRequest::count());
 
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs($this->outro());
         $this->postJson('/api/fuel/pedidos', $this->dados(['client_uuid' => $u]))->assertStatus(422)->assertJsonMissingPath('pedido');
     }
 
@@ -100,6 +116,7 @@ class FuelRequestTest extends TestCase
     {
         $p = $this->pedir();
         Sanctum::actingAs($this->bomba);
+        $this->aprovado($p);
         $this->getJson('/api/fuel/pedidos/pendentes')->assertJsonCount(1, 'pedidos');
         $this->atender($p)->assertOk();
 
@@ -130,6 +147,7 @@ class FuelRequestTest extends TestCase
     {
         $p = $this->pedir(['local' => 'Pátio Norte', 'local_tipo' => 'localizacao']);
         $this->actingAs($this->bomba, 'web');
+        $this->aprovado($p);
         $this->get('/combustivel/pedidos')->assertSee('Pátio Norte')->assertDontSee('value="Pátio Norte"', false);
         Sanctum::actingAs($this->bomba);
         $this->atender($p, ['company' => ''])->assertJsonValidationErrors('company');
@@ -155,7 +173,7 @@ class FuelRequestTest extends TestCase
         Sanctum::actingAs($this->bomba);
         $this->atender($p, ['end_counter' => 900])->assertJsonValidationErrors('end_counter');
         $this->atender($p, ['end_counter' => 50])->assertJsonValidationErrors('end_counter');
-        $this->assertSame('pendente', $p->fresh()->estado);
+        $this->assertSame('aprovado', $p->fresh()->estado);
     }
 
     public function test_pedido_tratado_nao_se_trata_duas_vezes(): void
@@ -172,7 +190,7 @@ class FuelRequestTest extends TestCase
 
     public function test_recusar_exige_motivo_e_o_tablet_ve_o_motivo(): void
     {
-        $p = $this->pedir();
+        $p = $this->aprovado($this->pedir());
         Sanctum::actingAs($this->bomba);
         $this->postJson("/api/fuel/pedidos/{$p->id}/recusar", ['motivo' => 'x'])->assertJsonValidationErrors('motivo');
         $this->postJson("/api/fuel/pedidos/{$p->id}/recusar", ['motivo' => 'Sem autorização'])->assertOk();
@@ -187,13 +205,13 @@ class FuelRequestTest extends TestCase
         $this->atender($p);
         $this->actingAs($this->bomba, 'web');
         $this->deleteJson('/fuel-log/' . FuelLog::sole()->id)->assertOk();
-        $this->assertSame(['pendente', null], [$p->fresh()->estado, $p->fresh()->fuel_log_id]);
+        $this->assertSame(['aprovado', null], [$p->fresh()->estado, $p->fresh()->fuel_log_id]); // já estava aprovado
     }
 
     public function test_central_mostra_contador_lista_e_atende(): void
     {
         FuelLog::create(['tank_id' => $this->tank->id, 'date' => '2026-11-01', 'plate' => 'abc-123-mc', 'company' => 'X', 'start_counter' => 0, 'end_counter' => 1, 'quantity' => 1, 'operator' => 'o', 'driver' => 'd', 'km' => 20000]);
-        $p = $this->pedir(['local' => '<b>X</b>']);
+        $p = $this->aprovado($this->pedir(['local' => '<b>X</b>']));
         $this->actingAs($this->bomba, 'web');
         $this->getJson('/combustivel/pedidos/contagem')->assertJson(['n' => 1]);
         $this->get('/combustivel')->assertOk()->assertViewHas('pedidosPendentes', 1)->assertSee('pedidosBadge', false);
@@ -208,7 +226,7 @@ class FuelRequestTest extends TestCase
         Role::findOrCreate('gestor', 'web');
         $this->bomba->assignRole('gestor');
         $this->postJson('/api/login', ['email' => $this->bomba->email, 'password' => 'password'])->assertOk()
-            ->assertJsonPath('user.roles', ['gestor'])->assertJsonPath('user.permissions', ['acesso combustivel'])
+            ->assertJsonPath('user.roles', ['gestor'])->assertJsonPath('user.paginas', true)->assertJsonPath('user.aprova_combustivel', false)->assertJsonPath('user.permissions', ['acesso combustivel', 'combustivel lista'])
             ->assertJsonPath('user.name', 'Bomba')->assertJsonMissingPath('user.password');
     }
 
