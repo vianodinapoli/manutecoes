@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartaNovaApiController;
 use App\Http\Controllers\Api\DischargeApiController;
 use App\Http\Controllers\Api\FuelApiController;
+use App\Http\Controllers\Api\FuelRequestApiController;
 use App\Http\Controllers\Api\MachineController;
 use App\Http\Controllers\Api\RequisitionController;
 use App\Http\Controllers\Api\StockController;
@@ -58,5 +59,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/',         [FuelApiController::class, 'index']);
         Route::post('/saidas',  [FuelApiController::class, 'storeSaida']);
         Route::post('/entradas',[FuelApiController::class, 'storeEntrada']);
+
+        // Pedidos: qualquer utilizador pede; só quem tem combustível os trata
+        Route::get('/pedidos',  [FuelRequestApiController::class, 'meus']);
+        Route::post('/pedidos', [FuelRequestApiController::class, 'store']);
+        Route::post('/pedidos/{pedido}/cancelar', [FuelRequestApiController::class, 'cancelar']);
+        Route::middleware('can:acesso combustivel')->group(function () {
+            Route::get('/pedidos/pendentes',          [FuelRequestApiController::class, 'pendentes']);
+            Route::post('/pedidos/{pedido}/atender',  [FuelRequestApiController::class, 'atender']);
+            Route::post('/pedidos/{pedido}/recusar',  [FuelRequestApiController::class, 'recusar']);
+        });
     });
 });

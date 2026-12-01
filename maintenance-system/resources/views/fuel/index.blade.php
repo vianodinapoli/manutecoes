@@ -22,7 +22,14 @@
     .kpi-label{font-size:.65rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#adb5bd;margin-bottom:6px}
     .kpi-value{font-size:1.7rem;font-weight:800;line-height:1;margin-bottom:2px}
     .kpi-sub{font-size:.72rem;color:#adb5bd}
+    .pedidos-badge{position:absolute;top:-9px;right:-9px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#dc3545;color:#fff;border:2px solid #f3f4f6;font-size:.68rem;font-weight:700;line-height:18px;text-align:center}
+    .pedidos-badge.novo{animation:pedido-novo .5s 3}
+    @keyframes pedido-novo{50%{transform:scale(1.35)}}
+    .pedido{border:1px solid #e9ecef;border-left:4px solid #0d6efd;border-radius:10px;padding:12px 14px;margin-bottom:10px}
+    .pedido-dados{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:#495057;margin-top:4px}
+    .pedido-dados i{color:#adb5bd}
     .kpi-owner{position:relative;z-index:1;margin-top:6px;padding:2px 8px;border:1px solid #e9ecef;border-radius:6px;background:#f8f9fa;color:#495057;font-size:.68rem;font-weight:600;max-width:100%}
+    .kpi-owner.apagar{color:#dc3545;border-color:#f8b8b8;background:#fff}
     .kpi-owner.falta{background:#fff3cd;border-color:#ffe08a;color:#856404}
     .kpi-icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:2rem;opacity:.08}
     .panel-card{background:#fff;border-radius:14px;border:1px solid #e9ecef;box-shadow:0 2px 8px rgba(0,0,0,.04)}
@@ -136,7 +143,12 @@
         <div class="d-flex flex-wrap gap-2 page-actions">
             <button class="btn btn-outline-dark btn-sm fw-bold px-3" onclick="window.print()"><i class="bi bi-printer me-1"></i> Imprimir</button>
             <button class="btn btn-outline-success btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#modalTanque"><i class="bi bi-database-add me-1"></i> Novo Tanque</button>
+            <button class="btn btn-outline-secondary btn-sm fw-bold px-3" data-bs-toggle="modal" data-bs-target="#modalHistorico"><i class="bi bi-clock-history me-1"></i> Histórico</button>
             <button class="btn btn-success btn-sm fw-bold px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalEntrada"><i class="bi bi-plus-lg me-1"></i> Atestar Tanque</button>
+            <button type="button" class="btn btn-primary btn-sm fw-bold px-3 shadow-sm position-relative" id="btnPedidos" data-bs-toggle="modal" data-bs-target="#modalPedidos">
+                <i class="bi bi-inbox-fill me-1"></i> Pedidos
+                <span id="pedidosBadge" class="pedidos-badge" aria-live="polite" @if(!$pedidosPendentes) hidden @endif>{{ $pedidosPendentes }}</span>
+            </button>
         </div>
     </div>
 
@@ -155,6 +167,11 @@
                     <i class="bi bi-{{ $tanque->owner ? 'building' : 'exclamation-triangle-fill' }}"></i>
                     {{ $tanque->owner ?: 'Definir proprietário' }} <i class="bi bi-pencil"></i>
                 </button>
+                @hasanyrole('super-admin|gestor')
+                <button type="button" class="kpi-owner apagar" data-apagar-tank="{{ $tanque->id }}" title="Apagar tanque" aria-label="Apagar o tanque {{ $tanque->nome }}">
+                    <i class="bi bi-trash3"></i>
+                </button>
+                @endhasanyrole
                 <i class="bi bi-{{ $icons[$i%6] }} kpi-icon"></i>
                 <div style="position:absolute;bottom:0;left:4px;right:0;height:3px;background:#f1f3f5;border-radius:0 0 14px 0;">
                     <div style="height:100%;width:{{ max(0, min(100, $tanque->percentagem)) }}%;background:{{ $tanque->percentagem<15?'#dc3545':'#198754' }};border-radius:inherit;transition:width 1s;"></div>
@@ -357,8 +374,8 @@
                     <label>Tanque</label>
                     <select name="filter_tank_id" id="js_tank">
                         <option value="">Todos</option>
-                        @foreach($tanques as $t)
-                        <option value="{{ $t->id }}" {{ request('filter_tank_id')==$t->id?'selected':'' }}>{{ $t->nome }}</option>
+                        @foreach($tanquesFiltro as $t)
+                        <option value="{{ $t->id }}" {{ request('filter_tank_id')==$t->id?'selected':'' }}>{{ $t->nome }}{{ $t->deleted_at ? ' (apagado)' : '' }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -567,12 +584,82 @@
                         <label class="form-label-sm" for="edit_tank_cap">Capacidade (L)</label>
                         <input type="number" name="capacidade" id="edit_tank_cap" class="form-control" min="1" step="any" required>
                     </div>
+                    <div class="mt-3" id="edit_tank_just_wrap" style="display:none;">
+                        <label class="form-label-sm" for="edit_tank_just">Justificação da mudança de proprietário <span style="color:#dc3545;">*</span></label>
+                        <textarea name="justificacao" id="edit_tank_just" class="form-control" rows="2" minlength="10" maxlength="500" placeholder="As dívidas deste tanque vão ser refeitas. Porquê?"></textarea>
+                    </div>
+                    <div class="alert alert-danger py-2 mt-3 mb-0" id="edit_tank_erro" style="display:none;font-size:.78rem;"></div>
                 </div>
                 <div class="modal-footer border-0 bg-light">
                     <button type="button" class="btn btn-light btn-sm px-4" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-primary fw-bold px-4"><i class="bi bi-check-circle me-1"></i> Guardar</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL: Apagar Tanque --}}
+<div class="modal fade" id="modalApagarTanque" tabindex="-1" aria-labelledby="apagarTitulo">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <div class="modal-header border-0" style="background:#b91c1c;">
+                <h6 class="modal-title fw-bold text-white" id="apagarTitulo"><i class="bi bi-trash3 me-2"></i>Apagar <span id="apagar_nome"></span></h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form id="formApagarTanque">
+                @csrf @method('DELETE')
+                <input type="hidden" name="stock_visto" id="apagar_stock_visto">
+                <div class="modal-body p-4">
+                    <div id="apagar_avisos"></div>
+                    <div id="apagar_destino" class="mb-3" style="display:none;">
+                        <div class="form-label-sm">O que acontece ao combustível? <span style="color:#dc3545;">*</span></div>
+                        <label class="d-flex align-items-center gap-2 py-1" style="font-size:.85rem;">
+                            <input type="radio" name="destino" value="transferir"> Passa para outro tanque
+                        </label>
+                        <select name="destino_id" id="apagar_destino_id" class="form-select my-1" style="display:none;" aria-label="Tanque que recebe"></select>
+                        <label class="d-flex align-items-center gap-2 py-1" style="font-size:.85rem;">
+                            <input type="radio" name="destino" value="baixa"> Dar como baixa (perdido, vendido, stock errado...)
+                        </label>
+                    </div>
+                    <label class="form-label-sm" for="apagar_just">Justificação <span id="apagar_obrig" style="color:#dc3545;">*</span></label>
+                    <textarea name="justificacao" id="apagar_just" class="form-control" rows="3" maxlength="500"></textarea>
+                    <div style="font-size:.68rem;color:#6c757d;margin-top:8px;">
+                        <i class="bi bi-info-circle me-1"></i>Fica registado em nome de <b>{{ auth()->user()->name }}</b>. Os movimentos e as dívidas mantêm-se, e o tanque pode ser reactivado no Histórico.
+                    </div>
+                    <div class="alert alert-danger py-2 mt-3 mb-0" id="apagar_erro" style="display:none;font-size:.78rem;"></div>
+                </div>
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-light btn-sm px-4" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4"><i class="bi bi-trash3 me-1"></i> Apagar tanque</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL: Pedidos de combustível (carregado ao abrir) --}}
+<div class="modal fade" id="modalPedidos" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <div class="modal-header border-0" style="background:#0d6efd;">
+                <h6 class="modal-title fw-bold text-white"><i class="bi bi-inbox-fill me-2"></i>Pedidos de combustível</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4" id="pedidosCorpo"></div>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL: Histórico dos tanques (carregado ao abrir) --}}
+<div class="modal fade" id="modalHistorico" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <div class="modal-header border-0" style="background:#1e293b;">
+                <h6 class="modal-title fw-bold text-white"><i class="bi bi-clock-history me-2"></i>Histórico dos tanques</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4" id="historicoCorpo"></div>
         </div>
     </div>
 </div>
@@ -746,19 +833,136 @@
 
 <script>
 var _deleteUrl = null;
+var APAGAR_TANQUE = @js($apagarTanque);
+
+// Mudar um dono já definido refaz as dívidas: pede justificação
+function pedirJustificacaoDono(){
+    var antes = chaveEmpresa($('#formEditarTanque').data('dono')), agora = chaveEmpresa($('#edit_tank_owner').val());
+    var muda = antes !== '' && agora !== antes;
+    $('#edit_tank_just_wrap').toggle(muda);
+    $('#edit_tank_just').prop('required', muda);
+}
+
+// Envia um formulário por AJAX; os erros aparecem dentro do próprio modal
+function enviarNoModal(form, url, caixaErro){
+    var btn = $(form).find('[type=submit]').prop('disabled', true);
+    $(caixaErro).hide();
+    $.ajax({
+        url: url, type: 'POST', data: $(form).serialize(), headers: { Accept: 'application/json' },
+        success: function(){ window.location.reload(); },
+        error: function(xhr){
+            btn.prop('disabled', false);
+            var e = xhr.responseJSON && xhr.responseJSON.errors;
+            $(caixaErro).text(e ? Object.values(e).flat().join(' ') : mensagemErro(xhr, 'Não foi possível guardar. Tenta novamente.')).show();
+        }
+    });
+}
+
+function abrirApagarTanque(id){
+    var t = APAGAR_TANQUE[id], f = document.getElementById('formApagarTanque');
+    f.reset();
+    $('#apagar_erro').hide();
+    f.dataset.url = t.url;
+    $('#apagar_nome').text(t.nome);
+    $('#apagar_stock_visto').val(t.stock);
+    var L = function(n){ return Number(n).toLocaleString('pt-PT') + 'L'; };
+
+    var avisos = $('#apagar_avisos').empty();
+    function aviso(cor, txt){ $('<div class="alert py-2 mb-2" style="font-size:.8rem;"></div>').addClass('alert-' + cor).text(txt).appendTo(avisos); }
+    if (t.stock > 0) aviso('warning', 'Este tanque ainda tem ' + L(t.stock) + ' de combustível.');
+    if (t.stock < 0) aviso('warning', 'Este tanque está negativo (' + L(t.stock) + '): há um erro por explicar.');
+    if (t.divida > 0) aviso('warning', 'Ainda devem ' + L(t.divida) + ' a ' + t.owner + ' e este é o único tanque dele: sem ele não há onde devolver.');
+    if (!avisos.children().length) aviso('success', 'Tanque vazio e sem dívidas por devolver. A justificação é opcional.');
+    if (t.movimentos > 0) aviso('light', t.movimentos + ' movimento(s) deste tanque continuam no histórico.');
+
+    var obrigatoria = t.stock !== 0 || t.divida > 0;
+    $('#apagar_obrig').toggle(obrigatoria);
+    $('#apagar_just').prop('required', obrigatoria).attr('minlength', obrigatoria ? 10 : null)
+        .attr('placeholder', obrigatoria ? 'Porque está a apagar este tanque? (mínimo 10 caracteres)' : 'Opcional');
+
+    $('#apagar_destino').toggle(t.stock > 0).find('[name=destino]').prop('required', t.stock > 0);
+    var sel = $('#apagar_destino_id').hide().empty().prop('required', false);
+    TANQUES.forEach(function(x){
+        if (String(x.id) === String(id)) return;
+        $('<option></option>').val(x.id).text(x.nome + (x.owner ? ' · ' + x.owner : '') + ' (cabem ' + L(Math.max(0, x.capacidade - x.stock_atual)) + ')')
+            .prop('disabled', x.capacidade - x.stock_atual < t.stock).appendTo(sel);
+    });
+    sel.prop('disabled', true);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalApagarTanque')).show();
+}
 var _deleteRow = null;
 
 // Dados dos tanques injectados pelo PHP — sem lógica PHP dentro do script
-var TANQUES = @js($tanques->map->only(['id', 'nome', 'owner', 'stock_atual'])->values());
+var TANQUES = @js($tanques->map->only(['id', 'nome', 'owner', 'capacidade', 'stock_atual'])->values());
 var TANQUES_PDF = {!! json_encode($tanquesParaPDF) !!};
 
 $(document).ready(function(){
+    $(document).on('click', '[data-apagar-tank]', function(){ abrirApagarTanque(this.getAttribute('data-apagar-tank')); });
+    $('#formApagarTanque [name=destino]').on('change', function(){
+        var t = this.value === 'transferir';
+        $('#apagar_destino_id').toggle(t).prop('disabled', !t).prop('required', t);
+    });
+    $('#formApagarTanque').on('submit', function(e){ e.preventDefault(); enviarNoModal(this, this.dataset.url, '#apagar_erro'); });
+    $('#edit_tank_owner').on('input', pedirJustificacaoDono);
+    $('#formEditarTanque').on('submit', function(e){ e.preventDefault(); enviarNoModal(this, this.action, '#edit_tank_erro'); });
+
+    // ── Pedidos: contador no botão (a cada 10 s) e janela ──
+    function carregarPedidos(){
+        $('#pedidosCorpo').load(@js(route('fuel.requests.index')), function(r, estado){ if (estado === 'error') $(this).text('Não foi possível carregar os pedidos.'); });
+    }
+    function mostrarContagem(n){
+        var b = $('#pedidosBadge'), antes = Number(b.text()) || 0;
+        b.text(n).prop('hidden', n === 0).removeClass('novo');
+        if (n > antes) { b[0].offsetWidth; b.addClass('novo'); }
+        if (n !== antes) {
+            // Não apaga o que o operador já está a preencher
+            var aPreencher = $('#pedidosCorpo .pedido-form:visible').length > 0;
+            if ($('#modalPedidos').hasClass('show') && !aPreencher) carregarPedidos();
+        }
+    }
+    function contarPedidos(){
+        if (document.hidden) return;
+        $.getJSON(@js(route('fuel.requests.count')), function(d){ mostrarContagem(d.n); });
+    }
+    setInterval(contarPedidos, 10000);
+    document.addEventListener('visibilitychange', contarPedidos);
+    document.getElementById('modalPedidos').addEventListener('show.bs.modal', carregarPedidos);
+
+    $(document).on('click', '#pedidosCorpo [data-abrir]', function(){
+        var qual = this.getAttribute('data-abrir'), p = $(this).closest('.pedido');
+        p.find('.pedido-form').each(function(){ this.hidden = this.getAttribute('data-form') !== qual || !this.hidden; });
+        p.find('.pedido-form:visible').find('select,input:not([type=hidden])').first().trigger('focus');
+    });
+    $(document).on('input', '#pedidosCorpo [name=start_counter], #pedidosCorpo [name=end_counter]', function(){
+        var f = $(this).closest('form'), ini = parseFloat(f.find('[name=start_counter]').val()), fim = parseFloat(f.find('[name=end_counter]').val());
+        var total = fim > ini ? Math.round((fim - ini) * 100) / 100 : 0;
+        f.find('[data-total]').val(total.toLocaleString('pt-PT'));
+        var aMais = total > Number(f.attr('data-pedido-litros'));
+        f.find('[data-motivo]').prop('hidden', !aMais).find('input').prop('required', aMais);
+    });
+    $(document).on('submit', '#pedidosCorpo .pedido-form', function(e){
+        e.preventDefault();
+        var caixa = $(this).find('[data-erro]');
+        caixa.prop('hidden', false);
+        enviarNoModal(this, this.getAttribute('action'), caixa);
+    });
+
+    document.getElementById('modalHistorico').addEventListener('show.bs.modal', function(){
+        $('#historicoCorpo').html('<div class="text-center text-muted py-4">A carregar...</div>')
+            .load(@js(route('fuel.tanks.history')), function(r, estado){ if (estado === 'error') $(this).text('Não foi possível carregar o histórico.'); });
+    });
+    $(document).on('submit', '.form-reactivar', function(e){ e.preventDefault(); enviarNoModal(this, this.action, '#historico_erro'); });
+
     $(document).on('click', '[data-edit-tank]', function(){
         var t = JSON.parse(this.getAttribute('data-tank'));
         $('#formEditarTanque').attr('action', t.url);
         $('#edit_tank_nome').val(t.nome);
         $('#edit_tank_owner').val(t.owner || '');
         $('#edit_tank_cap').val(t.capacidade);
+        $('#edit_tank_just').val('');
+        $('#edit_tank_erro').hide();
+        $('#formEditarTanque').data('dono', t.owner || '');
+        pedirJustificacaoDono();
         new bootstrap.Modal(document.getElementById('modalEditarTanque')).show();
     });
 
@@ -782,7 +986,11 @@ $(document).ready(function(){
                 $('#modalEntrada form').attr('action', '/fuel-entry/' + id);
                 if (!$('#modalEntrada input[name="_method"]').length)
                     $('#modalEntrada form').append('<input type="hidden" name="_method" value="PUT">');
-                $('#modalEntrada select[name="tank_id"]').val(data.tank_id);
+                // Entrada de um tanque já apagado: continua a poder ser corrigida
+                var selT = $('#modalEntrada select[name="tank_id"]');
+                if (data.tank && data.tank.deleted_at && !selT.find('option[value="' + data.tank_id + '"]').length)
+                    $('<option class="opt-apagado"></option>').val(data.tank_id).text(data.tank.nome + ' (apagado)').appendTo(selT);
+                selT.val(data.tank_id);
                 $('#modalEntrada input[name="date"]').val(data.date.split(' ')[0]);
                 $('#modalEntrada input[name="quantity"]').val(data.quantity);
                 $('#modalEntrada input[name="supplier"]').val(data.supplier || data.ident);
@@ -796,6 +1004,7 @@ $(document).ready(function(){
     document.getElementById('modalEntrada').addEventListener('hidden.bs.modal', function(){
         var f = $('#modalEntrada form');
         f.attr('action', ACAO_NOVA_ENTRADA).find('input[name="_method"]').remove();
+        f.find('.opt-apagado').remove();
         f[0].reset();
         $('#entradaTitulo').text('Nova Entrada de Cisterna');
     });
@@ -907,6 +1116,10 @@ function abrirModalAcerto(empresa, credores){
             sel.appendChild(opt);
         });
     });
+    if (!sel.options.length) {
+        showToast('Não há nenhum tanque em uso de ' + credores.map(function(c){ return c.nome; }).join(' / ') + ' para receber a devolução.', 'error');
+        return;
+    }
     escolherTanqueAcerto();
     new bootstrap.Modal(document.getElementById('modalAcerto')).show();
 }
@@ -1018,7 +1231,7 @@ async function gerarRelatorioPDF() {
 
     var df      = @js($filtros['from_date'] ?? '');
     var dt      = @js($filtros['to_date'] ?? '');
-    var tankTxt = esc(@js($tanques->firstWhere('id', $filtros['filter_tank_id'])?->nome ?? 'Todos'));
+    var tankTxt = esc(@js($tanquesFiltro->firstWhere('id', $filtros['filter_tank_id'])?->nome ?? 'Todos'));
     var periodoStr = (df || dt)
         ? ((df ? df.split('-').reverse().join('/') : '—') + ' a ' + (dt ? dt.split('-').reverse().join('/') : '—'))
         : 'Todo o período';

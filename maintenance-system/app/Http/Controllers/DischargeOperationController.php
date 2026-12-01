@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DischargeOperation;
+use App\Models\Location;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -526,37 +527,93 @@ class DischargeOperationController extends Controller
         return $data;
     }
 
-        /** Valida os locais de descarga e devolve [id => ['principal' => bool]]. */
+    /**
+     * Valida os locais de descarga (linhas livres: nome + tipo).
+     * Devolve [['id' => ?int, 'nome' => string, 'tipo' => string, 'principal' => bool], ...].
+     */
     private function validatedLocais(Request $request, bool $required): array
     {
         $v = $request->validate([
-            'locations'          => ($required ? 'required' : 'nullable') . '|array|min:1',
-            'locations.*'        => 'integer|exists:locations,id',
-            'location_principal' => 'nullable|integer',
+            'locais'          => ($required ? 'required' : 'sometimes') . '|array|min:1|max:30',
+            'locais.*.id'     => 'nullable|integer',
+            'locais.*.nome'   => 'required|string|max:100',
+            'locais.*.tipo'   => 'required|in:armazem,yard',
+            'local_principal' => 'nullable|integer',
         ], [
-            'locations.required' => 'Escolha pelo menos um local de descarga (armazém / yard).',
-            'locations.min'      => 'Escolha pelo menos um local de descarga (armazém / yard).',
+            'locais.required'        => 'Indique pelo menos um local de descarga (armazém / yard).',
+            'locais.min'             => 'Indique pelo menos um local de descarga (armazém / yard).',
+            'locais.*.nome.required' => 'Indique o nome de cada local de descarga.',
         ]);
 
-        $ids = collect($v['locations'] ?? [])->map(fn ($i) => (int) $i)->unique()->values();
-        if ($ids->isEmpty()) {
-            return [];
+        $principal = $v['local_principal'] ?? null;
+        $linhas    = [];
+        foreach ($v['locais'] ?? [] as $i => $l) {
+            $nome  = trim(preg_replace('/\s+/u', ' ', $l['nome']));
+            $chave = Location::chave($nome);
+            if (isset($linhas[$chave])) {
+                throw ValidationException::withMessages(['locais' => "O local “{$nome}” está repetido."]);
+            }
+            $linhas[$chave] = [
+                'id'        => isset($l['id']) ? (int) $l['id'] : null,
+                'nome'      => $nome,
+                'tipo'      => $l['tipo'],
+                'principal' => $principal !== null && (int) $principal === (int) $i,
+            ];
+        }
+        $linhas = array_values($linhas);
+
+        if ($linhas && ! in_array(true, array_column($linhas, 'principal'), true)) {
+            $linhas[0]['principal'] = true;
         }
 
-        $principal = (int) ($v['location_principal'] ?? 0);
-        if (! $ids->contains($principal)) {
-            $principal = $ids->first();
-        }
-
-        return $ids->mapWithKeys(fn ($id) => [$id => ['principal' => $id === $principal]])->all();
+        return $linhas;
     }
 
-    /** Grava os locais previstos (se nenhum foi enviado, mantém os existentes). */
-    private function syncLocais(DischargeOperation $op, array $locais): void
+    /**
+     * Grava os locais previstos (se nenhum foi enviado, mantém os existentes).
+     *  - nome que já existe  → usa esse local
+     *  - nome mudado         → muda o nome do local; mas se outra operação também o usa,
+     *                          cria um novo só para esta, para não alterar as outras
+     *  - nome novo           → cria o local
+     */
+    private function syncLocais(DischargeOperation $op, array $linhas): void
     {
-        if ($locais !== []) {
-            $op->locations()->sync($locais);
+        if ($linhas === []) {
+            return;
         }
+
+        $desta = $op->locations()->get()->keyBy('id');
+        $sync  = [];
+        $camioes = [];
+
+        foreach ($linhas as $l) {
+            $local  = Location::all()->first(fn ($x) => Location::chave($x->nome) === Location::chave($l['nome']));
+            $antigo = $l['id'] ? $desta->get($l['id']) : null;
+
+            if ($local) {
+                $local->update(['nome' => $l['nome'], 'tipo' => $l['tipo'], 'ativo' => true]);
+            } elseif ($antigo && ! $antigo->operations()->whereKeyNot($op->id)->exists()) {
+                $antigo->update(['nome' => $l['nome'], 'tipo' => $l['tipo']]);
+                $local = $antigo;
+            } else {
+                $local = Location::create(['nome' => $l['nome'], 'tipo' => $l['tipo'], 'ativo' => true]);
+            }
+
+            // Os camiões desta operação acompanham o local que mudou de nome
+            if ($antigo && $antigo->id !== $local->id) {
+                $camioes[$local->id] = $op->discharges()->where('location_id', $antigo->id)->pluck('id');
+            }
+
+            $sync[$local->id] = ['principal' => $l['principal']];
+        }
+
+        // Só no fim, para uma troca de nomes entre dois locais não misturar os camiões
+        foreach ($camioes as $localId => $ids) {
+            $op->discharges()->whereIn('id', $ids)->update(['location_id' => $localId]);
+        }
+
+        $op->locations()->sync($sync);
+        $op->touch(); // os outros ecrãs e o tablet ficam a saber que mudou
     }
 
     /** Cria/actualiza/remove itens do plano e recalcula o peso esperado (t). */
@@ -573,7 +630,10 @@ class DischargeOperationController extends Controller
                 'quantidade'       => $row['quantidade'],
             ];
 
-            $item = ! empty($row['id']) ? $op->items()->find($row['id']) : null;
+            // Linha apagada e recriada com o mesmo nome (sem id): é o mesmo produto
+            $item = ! empty($row['id'])
+                ? $op->items()->find($row['id'])
+                : $op->items()->where('nome', $attrs['nome'])->whereNotIn('id', $keep)->first();
 
             if ($item) {
                 $item->update($attrs);

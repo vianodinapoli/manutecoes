@@ -10,6 +10,12 @@ class Location extends Model
 
     protected $casts = ['ativo' => 'boolean'];
 
+    /** Nome para comparar: sem espaços a mais nem diferenças de maiúsculas. */
+    public static function chave(string $nome): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $nome)));
+    }
+
     public function operations()
     {
         return $this->belongsToMany(

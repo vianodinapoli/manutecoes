@@ -144,6 +144,7 @@ class DischargeOperation extends Model
             'locations'    => $this->locations->map(fn ($l) => [
                 'id'        => $l->id,
                 'nome'      => $l->nome,
+                'tipo'      => $l->tipo,
                 'principal' => (bool) $l->pivot->principal,
             ])->values()->all(),
             'items'        => $this->items->map(fn ($i) => [

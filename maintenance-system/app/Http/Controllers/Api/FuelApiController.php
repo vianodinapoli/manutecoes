@@ -84,7 +84,7 @@ class FuelApiController extends Controller
         $this->autorizar($request);
 
         $dados = $request->validate([
-            'tank_id'       => 'required|exists:tanks,id',
+            'tank_id'       => 'required|exists:tanks,id,deleted_at,NULL',
             'date'          => 'required|date',
             'plate'         => 'required|string|max:50',
             'start_counter' => 'required|numeric',
@@ -132,7 +132,7 @@ class FuelApiController extends Controller
         $this->autorizar($request);
 
         $dados = $request->validate([
-            'tank_id'  => 'required|exists:tanks,id',
+            'tank_id'  => 'required|exists:tanks,id,deleted_at,NULL',
             'date'     => 'required|date',
             'quantity' => 'required|numeric|min:1',
             'supplier' => 'nullable|string|max:255',

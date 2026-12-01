@@ -3,77 +3,129 @@
 @endphp
 
 <div class="col-12">
-    <label class="form-label op-lbl">Local de descarga (armazém / yard)</label>
-    <div class="row g-2">
-        @foreach($locations as $loc)
-            <div class="col-md-4">
-                <div class="loc-opt">
-                    <label class="loc-name">
-                        <input type="checkbox" name="locations[]" value="{{ $loc->id }}" class="loc-check">
-                        <span>
-                            <i class="bi {{ $loc->tipo === 'yard' ? 'bi-grid-3x3-gap' : 'bi-building' }} me-1"></i>{{ $loc->nome }}
-                        </span>
-                    </label>
-                    <label class="loc-main-wrap" title="Local principal">
-                        <input type="radio" name="location_principal" value="{{ $loc->id }}" class="loc-main" disabled>
-                        <small>principal</small>
-                    </label>
+    <div class="plan-box">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <div class="op-lbl" style="color:#3f9347;">Locais de descarga (armazém / yard) *</div>
+                <div style="font-size:.66rem;color:#94a3b8;">
+                    Escreva o nome que quiser e escolha o <b>principal</b> (vem pré-selecionado ao registar camiões).
                 </div>
             </div>
-        @endforeach
-        @if($locations->isEmpty())
-            <div class="col-12"><div class="text-muted" style="font-size:.75rem;">Ainda não há locais criados.</div></div>
+            <button type="button" class="btn btn-outline-success btn-sm" style="font-size:.68rem;border-radius:6px;"
+                    onclick="addLocal({}, true)">
+                <i class="bi bi-plus-lg me-1"></i>Novo local
+            </button>
+        </div>
+
+        <div id="locRows" class="d-flex flex-column gap-2"></div>
+        <div id="locErro" class="text-danger mt-1" style="display:none;font-size:.7rem;"></div>
+
+        @if($locations->isNotEmpty())
+        <div class="mt-2" style="font-size:.66rem;color:#94a3b8;">Já usados (clique para acrescentar):</div>
+        <div class="loc-sug" id="locSug">
+            @foreach($locations as $loc)
+                <button type="button" data-nome="{{ $loc->nome }}" data-tipo="{{ $loc->tipo }}" onclick="addLocal(this.dataset)">
+                    <i class="bi {{ $loc->tipo === 'yard' ? 'bi-grid-3x3-gap' : 'bi-building' }}"></i> {{ $loc->nome }}
+                </button>
+            @endforeach
+        </div>
         @endif
-    </div>
-    <div style="font-size:.66rem;color:#94a3b8;margin-top:4px;">
-        Marque os locais previstos e escolha o <b>principal</b> (vem pré-selecionado ao registar camiões).
+
+        <div style="font-size:.66rem;color:#94a3b8;margin-top:6px;">
+            Mudar o nome de um local que outra operação também usa só o muda nesta.
+        </div>
     </div>
 </div>
 
 <style>
-    .loc-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e2e8f0;
-             border-radius:8px;padding:8px 10px;font-size:.78rem;background:#fff}
-    .loc-opt:has(.loc-check:checked){border-color:#3f9347;background:#f0f9f1}
-    .loc-name{display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;flex:1}
-    .loc-main-wrap{display:flex;align-items:center;gap:4px;margin:0;color:#94a3b8;font-size:.62rem;cursor:pointer}
-    .loc-main:disabled{opacity:.3}
-    .loc-main:disabled + small{opacity:.4}
+    .loc-row{display:grid;grid-template-columns:2fr 1fr auto 36px;gap:8px;align-items:center}
+    .loc-main-wrap{display:flex;align-items:center;gap:5px;margin:0;color:#64748b;font-size:.7rem;cursor:pointer;white-space:nowrap}
+    .loc-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+    .loc-sug button{border:1px solid #bae0be;background:#f0f9f1;color:#2a6130;border-radius:20px;padding:3px 11px;font-size:.7rem}
+    .loc-sug button:disabled{opacity:.4}
+    @media (max-width:768px){ .loc-row{grid-template-columns:1fr auto 40px} .loc-row>input[type=text]{grid-column:1/-1} }
+    @media (pointer:coarse){ .loc-sug button,.loc-main-wrap{min-height:38px} }
 </style>
 
 <script>
-    function marcarPrincipalPorDefeito() {
-        if (document.querySelector('.loc-main:checked')) return;
-        const first = document.querySelector('.loc-check:checked');
-        if (first) first.closest('.loc-opt').querySelector('.loc-main').checked = true;
+    let locIdx = 0;
+    const locChave = n => String(n || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+    function addLocal(l = {}, focar = false) {
+        const nomes = [...document.querySelectorAll('#locRows .loc-nome')];
+        if (l.nome && nomes.some(n => locChave(n.value) === locChave(l.nome))) return;
+
+        const i = locIdx++;
+        const row = document.createElement('div');
+        row.className = 'loc-row';
+        row.innerHTML = `
+            <input type="hidden" name="locais[${i}][id]">
+            <input type="text" name="locais[${i}][nome]" class="form-control form-control-sm loc-nome" maxlength="100" required
+                   placeholder="Ex.: Armazém da Beira" aria-label="Nome do local">
+            <select name="locais[${i}][tipo]" class="form-select form-select-sm" aria-label="Tipo de local">
+                <option value="armazem">Armazém</option>
+                <option value="yard">Yard</option>
+            </select>
+            <label class="loc-main-wrap"><input type="radio" name="local_principal" value="${i}" class="loc-main"> principal</label>
+            <button type="button" class="btn btn-outline-danger btn-sm loc-rm" style="border-radius:6px;" aria-label="Remover local">
+                <i class="bi bi-x-lg"></i>
+            </button>`;
+        row.querySelector('[name$="[id]"]').value   = l.id ?? '';
+        row.querySelector('[name$="[nome]"]').value = l.nome ?? '';
+        row.querySelector('[name$="[tipo]"]').value = l.tipo ?? 'armazem';
+        row.querySelector('.loc-main').checked      = !!l.principal;
+        row.querySelector('.loc-rm').onclick = () => { row.remove(); locaisMudaram(); };
+        row.querySelector('.loc-nome').oninput = locaisMudaram;
+        document.getElementById('locRows').appendChild(row);
+        locaisMudaram();
+        if (focar) row.querySelector('.loc-nome').focus();
     }
 
-    function syncLoc(chk) {
-        const radio = chk.closest('.loc-opt').querySelector('.loc-main');
-        radio.disabled = !chk.checked;
-        if (!chk.checked) radio.checked = false;
-        marcarPrincipalPorDefeito();
+    // Há sempre um principal; nomes repetidos são assinalados; sugestões já usadas ficam apagadas
+    function locaisMudaram() {
+        const radios = [...document.querySelectorAll('#locRows .loc-main')];
+        if (radios.length && !radios.some(r => r.checked)) radios[0].checked = true;
+
+        const vistos = new Set();
+        let erro = '';
+        document.querySelectorAll('#locRows .loc-nome').forEach(n => {
+            const k = locChave(n.value);
+            const repetido = k !== '' && vistos.has(k);
+            n.classList.toggle('is-invalid', repetido);
+            if (repetido) erro = 'O local "' + n.value.trim() + '" está repetido.';
+            vistos.add(k);
+        });
+        mostrarErroLocais(erro);
+        document.querySelectorAll('#locSug button').forEach(b => { b.disabled = vistos.has(locChave(b.dataset.nome)); });
+        return erro;
+    }
+
+    function mostrarErroLocais(msg) {
+        const e = document.getElementById('locErro');
+        e.textContent = msg;
+        e.style.display = msg ? 'block' : 'none';
     }
 
     function resetLocais() {
-        document.querySelectorAll('.loc-check').forEach(c => c.checked = false);
-        document.querySelectorAll('.loc-main').forEach(r => { r.checked = false; r.disabled = true; });
+        document.getElementById('locRows').innerHTML = '';
+        locIdx = 0;
+        locaisMudaram();
     }
 
-    // op.locations = [{id, nome, principal}]
+    // op.locations = [{id, nome, tipo, principal}]
     function preencherLocais(op) {
         resetLocais();
-        (op.locations || []).forEach(l => {
-            const c = document.querySelector('.loc-check[value="' + l.id + '"]');
-            if (!c) return;
-            c.checked = true;
-            const r = c.closest('.loc-opt').querySelector('.loc-main');
-            r.disabled = false;
-            if (l.principal) r.checked = true;
-        });
-        marcarPrincipalPorDefeito();
+        (op.locations || []).forEach(l => addLocal(l));
     }
 
-    document.addEventListener('change', e => {
-        if (e.target.classList && e.target.classList.contains('loc-check')) syncLoc(e.target);
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('formOperacao').addEventListener('submit', e => {
+            const msg = locaisMudaram()
+                || (document.querySelector('#locRows .loc-row') ? '' : 'Indique pelo menos um local de descarga.');
+            if (!msg) return;
+            e.preventDefault();
+            mostrarErroLocais(msg);
+            document.getElementById('locErro').scrollIntoView({ block: 'center' });
+        });
     });
 </script>

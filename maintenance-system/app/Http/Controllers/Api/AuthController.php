@@ -24,7 +24,11 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user'  => $user,
+            // O tablet usa isto só para mostrar os menus certos; quem decide o acesso é sempre o servidor
+            'user'  => $user->toArray() + [
+                'roles'       => $user->getRoleNames(),
+                'permissions' => $user->getAllPermissions()->pluck('name'),
+            ],
         ]);
     }
 
