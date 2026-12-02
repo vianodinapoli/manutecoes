@@ -27,6 +27,10 @@ class VerificarAtrasos
             if (Cache::add('avisos-de-atraso', 1, 60)) {
                 app(AvisosDeAtraso::class)->verificar();
             }
+            // Cópia diária da base de dados (a primeira utilização do dia a faz)
+            if (Cache::add('backup-diario', 1, 600)) {
+                app(\App\Services\BackupBaseDados::class)->diaria();
+            }
             // Lembrete diário dos pedidos internos pendentes: basta olhar de 5 em 5 minutos
             if (Cache::add('lembrete-pedidos-internos', 1, 300)) {
                 app(\App\Services\LembretePedidosInternos::class)->enviarSeForHora();

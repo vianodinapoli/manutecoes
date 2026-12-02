@@ -283,6 +283,7 @@ Route::delete('operations/{operation}/carta-nova/{cartaNova}', [CartaNovaApiCont
         Route::get('/backup',               [BackupController::class, 'index'])     ->name('backup.index');
         Route::get('/backup/download',      [BackupController::class, 'download'])  ->name('backup.download');
         Route::post('/backup/restore',      [BackupController::class, 'restore'])   ->name('backup.restore');
+        Route::get('/backup/copias/{nome}', [BackupController::class, 'ficheiro'])  ->name('backup.ficheiro')->where('nome', '[\w.-]+\.sqlite');
     });
 
     // ── Requisições de Material ─────────────────────────────

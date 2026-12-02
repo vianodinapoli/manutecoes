@@ -20,4 +20,11 @@ Artisan::command('pedidos-internos:lembrete', function (\App\Services\LembretePe
     $this->info($l->enviarSeForHora() . ' pedido(s) pendente(s) no lembrete.');
 })->purpose('Avisa os super-admins dos pedidos internos pendentes há mais de um dia (uma vez por dia)');
 
+Artisan::command('backup:diario', function (\App\Services\BackupBaseDados $b) {
+    $f = $b->diaria();
+    $this->info($f ? "Cópia criada: $f" : 'A cópia de hoje já existe.');
+})->purpose('Cópia diária da base de dados (guarda 14 dias)');
+
+Schedule::command('backup:diario')->hourly()->withoutOverlapping();
+
 Schedule::command('pedidos-internos:lembrete')->everyFiveMinutes()->withoutOverlapping();

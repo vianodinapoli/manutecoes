@@ -3,60 +3,56 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\BackupBaseDados;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class BackupController extends Controller
 {
-    private function dbPath(): string
-    {
-        return database_path(basename(config('database.connections.sqlite.database')));
-    }
+    public function __construct(private BackupBaseDados $backup) {}
 
     public function index()
     {
-        return view('admin.backup.index');
+        $base = $this->backup->caminho();
+
+        return view('admin.backup.index', [
+            'nome'    => basename($base),
+            'tamanho' => file_exists($base) ? filesize($base) : null,
+            'copias'  => $this->backup->lista(),
+            'dias'    => BackupBaseDados::GUARDAR_DIAS,
+        ]);
     }
 
+    /** Cópia fiel de agora (mesmo com alguém a gravar). */
     public function download()
     {
-        $dbPath = $this->dbPath();
+        $nome = 'backup_fem_' . now(BackupBaseDados::TZ)->format('Y-m-d_H-i-s') . '.sqlite';
+        $f = $this->backup->copiar(sys_get_temp_dir() . '/' . $nome);
 
-        if (!file_exists($dbPath)) {
-            return back()->with('error', 'Ficheiro de base de dados não encontrado.');
-        }
+        return response()->download($f, $nome, ['Content-Type' => 'application/octet-stream'])->deleteFileAfterSend();
+    }
 
-        $filename = 'backup_fem_' . now()->format('Y-m-d_H-i-s') . '.sqlite';
+    /** Uma das cópias guardadas no servidor. */
+    public function ficheiro(string $nome)
+    {
+        $f = $this->backup->ficheiro($nome);
+        abort_unless($f, 404);
 
-        return response()->download($dbPath, $filename, [
-            'Content-Type'        => 'application/octet-stream',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        return response()->download($f, $nome, ['Content-Type' => 'application/octet-stream']);
     }
 
     public function restore(Request $request)
     {
-        $request->validate([
-            'backup_file' => 'required|file|mimes:sqlite,db|max:102400', // 100MB max
+        $request->validate(['backup_file' => 'required|file|max:204800'], [
+            'backup_file.required' => 'Escolha o ficheiro da cópia.',
+            'backup_file.max'      => 'O ficheiro não pode passar de 200 MB.',
         ]);
 
-        $dbPath = $this->dbPath();
+        $antes = $this->backup->repor($request->file('backup_file'));
 
-        // Guardar cópia de segurança automática antes de restaurar
-        $autoBackup = $dbPath . '.before_restore_' . now()->format('YmdHis') . '.bak';
-        copy($dbPath, $autoBackup);
+        // Os utilizadores podem ser outros: entra-se de novo
+        auth()->guard('web')->logout();
+        $request->session()->invalidate();
 
-        try {
-            $request->file('backup_file')->move(
-                dirname($dbPath),
-                basename($dbPath)
-            );
-
-            return back()->with('success', 'Base de dados restaurada com sucesso! Uma cópia automática foi guardada no servidor antes de restaurar.');
-        } catch (\Exception $e) {
-            // Reverter se falhar
-            copy($autoBackup, $dbPath);
-            return back()->with('error', 'Erro ao restaurar: ' . $e->getMessage());
-        }
+        return redirect()->route('login')->with('status', "Base de dados reposta. A anterior ficou guardada como {$antes}. Entre de novo.");
     }
 }

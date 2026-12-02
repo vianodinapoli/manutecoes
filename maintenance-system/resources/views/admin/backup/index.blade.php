@@ -51,6 +51,9 @@
     <h4 class="page-title">Backup da Base de Dados</h4>
     <p class="page-sub">Exporta ou restaura a base de dados SQLite do sistema</p>
 
+    @if (session('success'))<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 16px;font-size:.8rem;color:#166534;margin-bottom:16px;">{{ session('success') }}</div>@endif
+    @if ($errors->any())<div role="alert" style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 16px;font-size:.8rem;color:#991b1b;margin-bottom:16px;">{{ $errors->first() }}</div>@endif
+
     {{-- ── DOWNLOAD ── --}}
     <div class="card">
         <div class="card-head">
@@ -63,14 +66,38 @@
         <div class="card-body">
             <div class="info-row">
                 <i class="bi bi-database-fill"></i>
-                <span>Base de dados: <strong>{{ basename(config('database.connections.sqlite.database')) }}</strong></span>
+                <span>Base de dados: <strong>{{ $nome }}</strong></span>
                 <span style="margin-left:auto;font-size:.72rem;color:#94a3b8;">
-                    Tamanho: <strong>{{ file_exists(database_path(basename(config('database.connections.sqlite.database')))) ? number_format(filesize(database_path(basename(config('database.connections.sqlite.database')))) / 1024, 1) . ' KB' : 'N/D' }}</strong>
+                    Tamanho: <strong>{{ $tamanho !== null ? number_format($tamanho / 1024, 1, ',', '.') . ' KB' : 'N/D' }}</strong>
                 </span>
             </div>
             <a href="{{ route('admin.backup.download') }}" class="btn-download">
                 <i class="bi bi-download"></i> Descarregar Backup
             </a>
+        </div>
+    </div>
+
+    {{-- ── CÓPIAS AUTOMÁTICAS ── --}}
+    <div class="card">
+        <div class="card-head">
+            <div class="card-icon green"><i class="bi bi-clock-history"></i></div>
+            <div>
+                <div class="card-title">Cópias guardadas no servidor</div>
+                <div class="card-desc">Uma por dia, automática; ficam {{ $dias }} dias. Também as feitas antes de cada reposição.</div>
+            </div>
+        </div>
+        <div class="card-body">
+            @forelse ($copias as $c)
+            <div class="info-row" style="margin-bottom:6px;">
+                <i class="bi bi-file-earmark-zip"></i>
+                <span>{{ str_starts_with($c['nome'], 'antes_de_repor') ? 'Antes de repor' : 'Diária' }} · <strong>{{ \Carbon\Carbon::createFromTimestamp($c['em'])->timezone('Africa/Maputo')->format('d/m/Y H:i') }}</strong></span>
+                <span style="margin-left:auto;font-size:.72rem;color:#94a3b8;">{{ number_format($c['tamanho'] / 1024, 1, ',', '.') }} KB</span>
+                <a href="{{ route('admin.backup.ficheiro', $c['nome']) }}" style="margin-left:12px;font-size:.78rem;font-weight:700;">Descarregar</a>
+            </div>
+            @empty
+            <div style="font-size:.8rem;color:#94a3b8;">Ainda não há cópias. A primeira é feita hoje, na primeira utilização do sistema.</div>
+            @endforelse
+            <p style="font-size:.72rem;color:#94a3b8;margin:10px 0 0;">Estas cópias ficam no mesmo disco do servidor. De vez em quando, descarregue uma e guarde-a noutro sítio.</p>
         </div>
     </div>
 
@@ -89,12 +116,12 @@
                 @csrf
 
                 <div class="drop-zone" id="dropZone">
-                    <input type="file" name="backup_file" id="backupFile" accept=".sqlite,.db"
+                    <input type="file" name="backup_file" id="backupFile" accept=".sqlite,.db,.sqlite3"
                            onchange="mostrarFicheiro(this)">
                     <i class="bi bi-cloud-upload"></i>
                     <div class="drop-zone-text">
                         <strong>Clica para seleccionar</strong> ou arrasta aqui o ficheiro<br>
-                        <span style="font-size:.7rem;color:#94a3b8;">Formatos aceites: .sqlite, .db — Máx. 100 MB</span>
+                        <span style="font-size:.7rem;color:#94a3b8;">Uma cópia descarregada desta página (.sqlite) — Máx. 200 MB</span>
                     </div>
                     <div class="file-chosen" id="fileChosen"><i class="bi bi-check-circle-fill"></i> <span id="fileName"></span></div>
                 </div>
@@ -103,8 +130,8 @@
                     <i class="bi bi-exclamation-triangle-fill"></i>
                     <p>
                         <strong>Atenção:</strong> Restaurar um backup irá <strong>substituir todos os dados actuais</strong>.
-                        Uma cópia de segurança automática é guardada no servidor antes de qualquer restauro.
-                        Esta operação é irreversível via interface.
+                        Antes de repor, a base actual fica guardada em "Cópias guardadas no servidor". O ficheiro é verificado antes de mexer em nada,
+                        e no fim todos têm de entrar de novo.
                     </p>
                 </div>
 
