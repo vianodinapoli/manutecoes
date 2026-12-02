@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\Discharge;
 use App\Models\FuelRequest;
+use App\Models\MaterialPurchase;
+use App\Models\MaterialPurchaseEvento;
+use App\Services\PedidosInternos;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Support\Paginas;
@@ -77,6 +80,27 @@ class NotificacoesPush
     private function litros(float $n): string
     {
         return rtrim(rtrim(number_format($n, 2, ',', '.'), '0'), ',') . ' L';
+    }
+
+    /** Cada passo de um pedido interno → quem pediu, super-admins, quem participa e os escolhidos. Nunca quem o fez. */
+    public function pedidoInterno(MaterialPurchase $c, int $eventoId): void
+    {
+        $e = MaterialPurchaseEvento::find($eventoId);
+        if (! $e) {
+            return;
+        }
+        $de = $e->quem ?: 'Alguém';
+        [$titulo, $corpo] = match ($e->tipo) {
+            'criado'   => ["Novo pedido interno nº {$c->id}", "{$de} · " . $c->items()->pluck('item_name')->take(3)->implode(', ')],
+            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", "por {$de}"],
+            'item'     => ["Pedido interno nº {$c->id}", "{$e->dados['artigo']}: {$e->dados['para']} · {$de}"],
+            'mensagem' => ["Mensagem · pedido interno nº {$c->id}", "{$de}: " . mb_substr((string) $e->texto, 0, 180)],
+            default    => ["Pedido interno nº {$c->id}", "Editado por {$de}"],
+        };
+
+        $this->enviar(fn () => PushSubscription::whereIn('user_id', PedidosInternos::destinatarios($c, $e->user_id))->get(), [
+            'titulo' => $titulo, 'corpo' => $corpo, 'url' => "/pedidos-internos/{$c->id}", 'tag' => "interno-{$c->id}",
+        ]);
     }
 
     /** Camião saiu do porto → todos os que têm acesso às descargas. */

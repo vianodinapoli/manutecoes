@@ -104,6 +104,8 @@ Route::middleware('auth')->group(function () {
         Route::patch('compras/items/{item}/status', [MaterialPurchaseController::class, 'updateItemStatus'])->name('compras.items.status');
         Route::resource('compras', MaterialPurchaseController::class);
         Route::patch('compras/{compra}/status', [MaterialPurchaseController::class, 'updateStatus'])->name('compras.status');
+        Route::get('compras/{compra}/conversa', [MaterialPurchaseController::class, 'conversa'])->name('compras.conversa');
+        Route::post('compras/{compra}/mensagens', [MaterialPurchaseController::class, 'mensagem'])->name('compras.mensagem')->middleware('throttle:30,1');
     });
     Route::middleware('permission:acesso fornecedores')->group(function () {
         Route::resource('suppliers', SupplierController::class);

@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MaterialPurchase;
+use App\Models\MaterialPurchaseEvento;
+use App\Models\User;
+use App\Services\PedidosInternos;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
+use Tests\TestCase;
+
+class PedidosInternosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $campo;
+    private User $central;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['pedidos internos tablet', 'acesso pedidos'] as $p) {
+            Permission::findOrCreate($p, 'web');
+        }
+        $this->campo = User::factory()->create(['name' => 'Celso'])->givePermissionTo('pedidos internos tablet');
+        $this->central = User::factory()->create(['name' => 'Compras'])->givePermissionTo('acesso pedidos');
+    }
+
+    private function dados(array $x = []): array
+    {
+        return $x + ['urgencia' => 'Alta', 'description' => 'Para a grua', 'items' => [
+            ['name' => 'Filtro de óleo', 'quantity' => 2, 'destino' => 'Oficina'], ['name' => '<b>Luvas</b>', 'quantity' => 10, 'destino' => 'Armazém'],
+        ]];
+    }
+
+    private function pedir(array $x = []): MaterialPurchase
+    {
+        Sanctum::actingAs($this->campo);
+
+        return MaterialPurchase::findOrFail($this->postJson('/api/pedidos-internos', $this->dados($x))->assertCreated()->json('pedido.id'));
+    }
+
+    public function test_pedir_ver_os_seus_e_a_central_ve_na_lista(): void
+    {
+        $c = $this->pedir();
+        $this->assertSame(['Pendente', 'Alta', 2, 'criado'], [$c->status, $c->urgencia, $c->items()->count(), MaterialPurchaseEvento::sole()->tipo]);
+        $this->getJson('/api/pedidos-internos')->assertOk()->assertJsonCount(1, 'pedidos')->assertJsonPath('pedidos.0.artigos.1.nome', '<b>Luvas</b>')
+            ->assertJsonPath('pedidos.0.novo', false)->assertJsonPath('destinos', ['Armazém', 'Oficina']);
+
+        $outro = User::factory()->create()->givePermissionTo('pedidos internos tablet');
+        Sanctum::actingAs($outro);
+        $this->getJson('/api/pedidos-internos')->assertJsonCount(0, 'pedidos');
+        $this->getJson("/api/pedidos-internos/{$c->id}")->assertForbidden();
+        $this->postJson("/api/pedidos-internos/{$c->id}/mensagens", ['texto' => 'olá'])->assertForbidden();
+
+        $this->actingAs($this->central)->get('/compras')->assertOk()->assertSee('Filtro de óleo')->assertDontSee('<b>Luvas</b>', false);
+    }
+
+    public function test_validacao_reenvio_sem_rede_e_sem_permissao(): void
+    {
+        Sanctum::actingAs($this->campo);
+        $this->postJson('/api/pedidos-internos', ['urgencia' => 'Urgentíssimo', 'items' => [['name' => '', 'quantity' => 0]]])
+            ->assertJsonValidationErrors(['urgencia', 'items.0.name', 'items.0.quantity', 'items.0.destino']);
+        $u = '22222222-2222-4222-8222-222222222222';
+        $this->postJson('/api/pedidos-internos', $this->dados(['client_uuid' => $u]))->assertCreated();
+        $this->postJson('/api/pedidos-internos', $this->dados(['client_uuid' => strtoupper($u)]))->assertOk()->assertJson(['duplicado' => true]);
+        $this->assertSame(1, MaterialPurchase::count());
+
+        Sanctum::actingAs(User::factory()->create());
+        $this->postJson('/api/pedidos-internos', $this->dados())->assertForbidden();
+        $this->getJson('/api/pedidos-internos')->assertForbidden();
+    }
+
+    public function test_linha_do_tempo_conversa_e_o_que_e_novo_para_cada_lado(): void
+    {
+        $c = $this->pedir();
+        $item = $c->items()->first();
+        $this->postJson("/api/pedidos-internos/{$c->id}/mensagens", ['texto' => '  É urgente, a grua parou.  '])->assertCreated();
+        $this->postJson("/api/pedidos-internos/{$c->id}/mensagens", ['texto' => ''])->assertJsonValidationErrors('texto');
+
+        // a central vê a mensagem como nova até abrir a conversa
+        $this->actingAs($this->central);
+        $this->get('/compras')->assertViewHas('porLer', [$c->id]);
+        $this->getJson("/compras/{$c->id}/conversa")->assertOk()->assertJsonPath('linha.1.texto', 'É urgente, a grua parou.')->assertJsonPath('linha.1.do_pedinte', true);
+        $this->get('/compras')->assertViewHas('porLer', []);
+
+        $this->patch("/compras/{$c->id}/status", ['status' => 'Em processo'])->assertRedirect();
+        $this->patch("/compras/{$c->id}/status", ['status' => 'Em processo']); // sem mudança, sem passo novo
+        $this->patchJson("/compras/items/{$item->id}/status", ['item_status' => 'purchased'])->assertOk();
+        $this->postJson("/compras/{$c->id}/mensagens", ['texto' => 'Chega amanhã.'])->assertCreated();
+
+        Sanctum::actingAs($this->campo);
+        $this->getJson('/api/pedidos-internos')->assertJsonPath('pedidos.0.novo', true)->assertJsonPath('pedidos.0.estado', 'Em processo')
+            ->assertJsonPath('pedidos.0.resumo.comprados', 1)->assertJsonPath('pedidos.0.ultima_mensagem.texto', 'Chega amanhã.');
+        $r = $this->getJson("/api/pedidos-internos/{$c->id}")->assertOk()->json();
+        $this->assertSame(['criado', 'mensagem', 'estado', 'item', 'mensagem'], array_column($r['linha'], 'tipo'));
+        $this->assertSame(['de' => 'Pendente', 'para' => 'Em processo'], $r['linha'][2]['dados']);
+        $this->assertSame(['artigo' => 'Filtro de óleo', 'para' => 'Comprado'], $r['linha'][3]['dados']);
+        $this->assertSame([true, false, 'Compras'], [$r['linha'][1]['eu'], $r['linha'][4]['eu'], $r['linha'][4]['quem']]);
+        $this->getJson('/api/pedidos-internos')->assertJsonPath('pedidos.0.novo', false); // já viu
+    }
+
+    public function test_pedidos_antigos_mostram_o_que_se_sabe(): void
+    {
+        $c = MaterialPurchase::create(['user_id' => $this->campo->id, 'urgencia' => 'Normal', 'status' => 'Aprovado', 'status_updated_by' => 'Ana']);
+        $c->items()->create(['item_name' => 'X', 'quantity' => 1, 'destino' => 'Y']);
+        Sanctum::actingAs($this->campo);
+        $l = $this->getJson("/api/pedidos-internos/{$c->id}")->assertOk()->json('linha');
+        $this->assertSame([['criado', 'Celso'], ['estado', 'Ana']], array_map(fn ($e) => [$e['tipo'], $e['quem']], $l));
+    }
+
+    public function test_criar_e_editar_na_central_ficam_na_linha(): void
+    {
+        $this->actingAs($this->central)->post('/compras', ['urgencia' => 'Normal', 'items' => [['name' => 'A', 'quantity' => 1, 'destino' => 'B']]])->assertRedirect();
+        $c = MaterialPurchase::sole();
+        $this->put("/compras/{$c->id}", ['urgencia' => 'Alta', 'items' => [['name' => 'A', 'quantity' => 2, 'destino' => 'B']]])->assertRedirect();
+        $this->assertSame(['criado', 'editado'], MaterialPurchaseEvento::pluck('tipo')->all());
+        $this->getJson("/compras/{$c->id}/conversa")->assertJsonPath('linha.0.quem', 'Compras');
+        $this->actingAs($this->campo)->getJson("/compras/{$c->id}/conversa")->assertForbidden();
+    }
+
+    public function test_cada_passo_avisa_quem_pediu_super_admins_participantes_e_escolhidos_menos_quem_fez(): void
+    {
+        \Spatie\Permission\Models\Role::findOrCreate('super-admin', 'web');
+        $sa = User::factory()->create(['name' => 'Admin'])->assignRole('super-admin');
+        $outra = User::factory()->create(['name' => 'Ana Compras'])->givePermissionTo('acesso pedidos');
+        $fora = User::factory()->create(['name' => 'Fora']);
+        $avisos = [];
+        $this->mock(\App\Services\NotificacoesPush::class, function ($m) use (&$avisos) {
+            $m->shouldReceive('pedidoInterno')->andReturnUsing(function ($c, $ev) use (&$avisos) {
+                $e = MaterialPurchaseEvento::find($ev);
+                // (nos testes, o que corre depois da resposta repete-se a cada pedido: conta-se uma vez por passo)
+                $avisos[$ev] ??= [$e->tipo, User::whereIn('id', PedidosInternos::destinatarios($c, $e->user_id))->orderBy('name')->pluck('name')->all()];
+            });
+        });
+
+        // ao pedir, escolhe avisar a Ana (e não quem não pode ver o pedido)
+        Sanctum::actingAs($this->campo);
+        $this->getJson('/api/pedidos-internos/pessoas')->assertOk()->assertJsonCount(3, 'pessoas')->assertJsonMissing(['name' => 'Fora']);
+        $id = $this->postJson('/api/pedidos-internos', $this->dados(['avisar' => [$outra->id, $fora->id]]))->assertCreated()->json('pedido.id');
+        $c = MaterialPurchase::find($id);
+        $this->assertSame([['criado', ['Admin', 'Ana Compras']]], array_values($avisos));
+
+        // a central responde: passa a seguir o pedido; quem pediu, os super-admins e a Ana são avisados
+        $this->actingAs($this->central);
+        $this->patch("/compras/{$id}/status", ['status' => 'Aprovado']);
+        $this->postJson("/compras/{$id}/mensagens", ['texto' => 'Aprovado.'])->assertCreated();
+        Sanctum::actingAs($this->campo);
+        $this->postJson("/api/pedidos-internos/{$id}/mensagens", ['texto' => 'Obrigado'])->assertCreated();
+        // a Ana também escreve, a partir do tablet
+        Sanctum::actingAs($outra);
+        $this->getJson("/api/pedidos-internos/{$id}")->assertOk()->assertJsonPath('meu', false);
+        $this->postJson("/api/pedidos-internos/{$id}/mensagens", ['texto' => 'Eu levo-o.', 'avisar' => [$sa->id]])->assertCreated();
+
+        $this->assertSame([
+            ['criado', ['Admin', 'Ana Compras']],
+            ['estado', ['Admin', 'Ana Compras', 'Celso']],
+            ['mensagem', ['Admin', 'Ana Compras', 'Celso']],
+            ['mensagem', ['Admin', 'Ana Compras', 'Compras']],
+            ['mensagem', ['Admin', 'Celso', 'Compras']],
+        ], array_values($avisos));
+        $this->assertSame(['avisados' => ['Admin']], MaterialPurchaseEvento::latest('id')->first()->dados);
+        $this->assertEqualsCanonicalizing([$outra->id, $this->central->id, $sa->id], $c->seguidores()->pluck('users.id')->all());
+    }
+}

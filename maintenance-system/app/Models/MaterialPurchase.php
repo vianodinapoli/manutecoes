@@ -18,6 +18,7 @@ class MaterialPurchase extends Model
         'urgencia',
         'description',
         'status',
+        'status_updated_by', // sem isto, quem mudou o estado nunca ficava guardado
     ];
 
     // Relacionamento com o Usuário que criou a requisição
@@ -42,5 +43,17 @@ class MaterialPurchase extends Model
     public function attachments()
     {
         return $this->hasMany(MaterialPurchaseAttachment::class);
+    }
+
+    /** Quem recebe os avisos, além de quem pediu e dos super-admins. */
+    public function seguidores()
+    {
+        return $this->belongsToMany(User::class, 'material_purchase_seguidores');
+    }
+
+    /** Linha do tempo: cada passo e a conversa. */
+    public function eventos()
+    {
+        return $this->hasMany(MaterialPurchaseEvento::class);
     }
 }

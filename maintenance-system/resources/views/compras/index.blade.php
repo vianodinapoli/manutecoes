@@ -724,6 +724,13 @@
             line-height: 1
         }
 
+        /* ── Histórico e conversa ── */
+        .conversa-linha { list-style:none; padding:0; margin:0; max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+        .conversa-linha .passo { font-size:.74rem; color:#64748b; text-align:center; }
+        .conversa-linha .msg { max-width:80%; padding:8px 12px; border-radius:12px; font-size:.82rem; background:#f1f5f9; color:#1e293b; white-space:pre-wrap; word-break:break-word; }
+        .conversa-linha .msg.central { align-self:flex-end; background:#fef2f2; }
+        .conversa-linha .msg small { display:block; color:#94a3b8; font-size:.66rem; margin-bottom:2px; }
+
         /* ── Item status buttons ── */
         .item-status-btn {
             width: 28px;
@@ -1068,6 +1075,9 @@
                                             <i
                                                 class="bi bi-eye me-1"></i>{{ $compra->attachments->count() > 0 ? $compra->attachments->count() . ' ficheiro(s)' : 'Ver' }}
                                         </button>
+                                        @if (in_array($compra->id, $porLer))
+                                            <div class="mt-1"><span class="badge bg-danger" title="Mensagem de quem pediu, por ler"><i class="bi bi-chat-dots-fill me-1"></i>Mensagem nova</span></div>
+                                        @endif
                                     @else
                                         <span class="text-muted small">—</span>
                                     @endif
@@ -1286,6 +1296,32 @@
                             <i class="bi bi-paperclip me-1"></i> Documentos Anexos
                         </div>
                         <div id="modal-anexos-lista" class="d-flex flex-wrap gap-2 mt-2 py-2"></div>
+                    </div>
+
+                    {{-- Histórico e conversa com quem pediu --}}
+                    <div class="mt-4 d-print-none">
+                        <div class="detail-label mb-2"
+                            style="color:#c60a1a;border-bottom:2px solid #c60a1a;padding-bottom:6px;">
+                            <i class="bi bi-chat-left-text me-1"></i> Histórico e conversa
+                        </div>
+                        <ol id="conversa-linha" class="conversa-linha" aria-live="polite"></ol>
+                        <form id="conversa-form" class="mt-2">
+                            <div class="d-flex gap-2">
+                                <textarea id="conversa-texto" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Escreva a quem fez o pedido..." required></textarea>
+                                <button class="btn btn-sm fw-bold px-3" style="background:#c60a1a;color:#fff;border-radius:8px;">Enviar</button>
+                            </div>
+                            @if ($pessoas->isNotEmpty())
+                            <details class="mt-2 small">
+                                <summary class="text-muted" style="cursor:pointer;">Avisar também (quem pediu, os super-admins e quem já participou são sempre avisados)</summary>
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    @foreach ($pessoas as $p)
+                                    <label class="border rounded px-2 py-1" style="cursor:pointer;"><input type="checkbox" name="avisar" value="{{ $p->id }}" class="me-1">{{ $p->name }}</label>
+                                    @endforeach
+                                </div>
+                            </details>
+                            @endif
+                        </form>
+                        <div id="conversa-erro" class="text-danger small mt-1" hidden></div>
                     </div>
 
                 </div>
@@ -1630,6 +1666,83 @@
                 });
             });
         });
+    </script>
+    <script>
+    // Histórico e conversa do pedido aberto na janela de detalhes
+    (function () {
+        const linha = document.getElementById('conversa-linha');
+        const form = document.getElementById('conversa-form');
+        const erro = document.getElementById('conversa-erro');
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || @js(csrf_token());
+        let id = null, t = null;
+        const quando = iso => iso ? new Date(iso).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        const passo = e => ({
+            criado: 'Pedido feito',
+            estado: 'Estado: ' + ((e.dados && e.dados.de) ? e.dados.de + ' → ' : '') + (e.dados ? e.dados.para : ''),
+            item: (e.dados ? e.dados.artigo + ': ' + e.dados.para : 'Artigo actualizado'),
+            editado: 'Pedido editado',
+        })[e.tipo] || e.tipo;
+
+        function mostrar(l) {
+            const fundo = linha.scrollHeight - linha.scrollTop - linha.clientHeight < 30;
+            linha.replaceChildren(...l.map(e => {
+                const li = document.createElement('li');
+                const cab = document.createElement('small');
+                cab.textContent = (e.quem || '—') + ' · ' + quando(e.em);
+                if (e.tipo === 'mensagem') {
+                    li.className = 'msg ' + (e.do_pedinte ? '' : 'central');
+                    li.append(cab, document.createTextNode(e.texto));
+                    if (e.dados && e.dados.avisados) {
+                        const av = document.createElement('small');
+                        av.textContent = 'Avisou: ' + e.dados.avisados.join(', ');
+                        av.style.marginTop = '4px';
+                        li.append(av);
+                    }
+                } else {
+                    li.className = 'passo';
+                    li.textContent = passo(e) + ' · ' + (e.quem || '—') + ' · ' + quando(e.em);
+                }
+                return li;
+            }));
+            if (fundo || !linha.dataset.visto) { linha.scrollTop = linha.scrollHeight; linha.dataset.visto = 1; }
+        }
+        async function carregar() {
+            if (!id) return;
+            try {
+                const r = await fetch(`/compras/${id}/conversa`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (r.ok) mostrar((await r.json()).linha);
+            } catch (e) { /* sem rede */ }
+        }
+        document.addEventListener('click', e => {
+            const b = e.target.closest('.btn-show-details');
+            if (!b) return;
+            id = b.dataset.id;
+            linha.replaceChildren();
+            delete linha.dataset.visto;
+            erro.hidden = true;
+            carregar();
+            clearInterval(t);
+            t = setInterval(carregar, 8000);
+            b.parentElement.querySelector('.badge.bg-danger')?.closest('div')?.remove();
+        });
+        document.getElementById('modalDetalhes').addEventListener('hidden.bs.modal', () => { clearInterval(t); id = null; });
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            const caixa = document.getElementById('conversa-texto'), btn = form.querySelector('button');
+            if (!caixa.value.trim() || !id) return;
+            btn.disabled = true; erro.hidden = true;
+            try {
+                const r = await fetch(`/compras/${id}/mensagens`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify({ texto: caixa.value, avisar: [...form.querySelectorAll('[name=avisar]:checked')].map(c => Number(c.value)) }) });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.errors ? Object.values(d.errors).flat().join(' ') : (d.message || 'Não foi possível enviar.'));
+                caixa.value = '';
+                form.querySelectorAll('[name=avisar]').forEach(c => c.checked = false);
+                linha.dataset.visto = '';
+                mostrar(d.linha);
+                linha.scrollTop = linha.scrollHeight;
+            } catch (x) { erro.textContent = x.message; erro.hidden = false; } finally { btn.disabled = false; }
+        });
+    })();
     </script>
 
 </x-app-layout>

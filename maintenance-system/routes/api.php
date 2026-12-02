@@ -63,8 +63,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/contentores', [\App\Http\Controllers\Api\ContentorApiController::class, 'index'])->middleware('can:acesso contentores');
 
+    // Pedidos internos: cada um faz e vê os seus; a central responde
+    Route::middleware('can:pedidos internos tablet')->prefix('pedidos-internos')->group(function () {
+        Route::get('/',  [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'store']);
+    });
+    Route::middleware('permission:pedidos internos tablet|acesso pedidos')->prefix('pedidos-internos')->group(function () {
+        Route::get('/pessoas', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'pessoas']);
+        Route::get('/{compra}', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'show'])->whereNumber('compra');
+        Route::post('/{compra}/mensagens', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'mensagem'])->whereNumber('compra')->middleware('throttle:30,1');
+    });
+
     // Notificações nos telemóveis
-    Route::middleware('permission:acesso discharges|' . implode('|', array_keys(\App\Support\Paginas::GRUPOS['Combustível'])))->prefix('push')->group(function () {
+    Route::middleware('permission:acesso discharges|pedidos internos tablet|acesso pedidos|' . implode('|', array_keys(\App\Support\Paginas::GRUPOS['Combustível'])))->prefix('push')->group(function () {
         Route::get('/chave',       [PushApiController::class, 'chave']);
         Route::post('/activar',    [PushApiController::class, 'activar']);
         Route::post('/desligar',   [PushApiController::class, 'desligar']);

@@ -43,7 +43,8 @@ class Paginas
             'acesso movimentos' => ['label' => 'Movimentos Armazém', 'icon' => 'fa-arrow-right-arrow-left', 'rota' => 'movimentos.index'],
         ],
         'Pedidos / Requisições' => [
-            'acesso pedidos'       => ['label' => 'Pedidos Internos', 'icon' => 'fa-list-ul', 'rota' => 'compras.index'],
+            'acesso pedidos'       => ['label' => 'Pedidos Internos (tratar, na central)', 'icon' => 'fa-list-ul', 'rota' => 'compras.index'],
+            'pedidos internos tablet' => ['label' => 'Fazer pedidos internos (tablet)', 'icon' => 'fa-mobile-alt', 'rota' => null],
             'acesso fornecedores'  => ['label' => 'Fornecedores', 'icon' => 'fa-truck', 'rota' => 'suppliers.index'],
             'acesso requisicoes'   => ['label' => 'Requisições', 'icon' => 'fa-list', 'rota' => 'requisicoes.index'],
             'emitir requisicoes'   => ['label' => 'Emitir Requisições', 'icon' => 'fa-file-arrow-up', 'rota' => null],

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\MaterialPurchase;
+use App\Models\MaterialPurchaseItem;
+use App\Services\NotificacoesPush;
+use App\Services\PedidosInternos;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -11,11 +14,18 @@ class MaterialPurchaseController extends Controller
 {
     protected $lockedStatuses = ['Finalizado', 'Rejeitado'];
 
+    public function __construct(private PedidosInternos $pedidos) {}
+
     public function index()
     {
         // Carregamos também os itens para a listagem se necessário
         $compras = MaterialPurchase::with(['user', 'items'])->orderBy('created_at', 'desc')->get();
-        return view('compras.index', compact('compras'));
+        // Pedidos com mensagem de quem pediu ainda por ler na central
+        $porLer = $compras->filter(fn ($c) => PedidosInternos::novidades($c, false))->pluck('id')->all();
+
+        $pessoas = PedidosInternos::pessoas()->reject(fn ($u) => $u->id === auth()->id())->values();
+
+        return view('compras.index', compact('compras', 'porLer', 'pessoas'));
     }
 
     public function create()
@@ -57,6 +67,8 @@ class MaterialPurchaseController extends Controller
                     ]);
                 }
 
+                $this->avisar($purchase, $this->pedidos->registar($purchase, 'criado', auth()->user()));
+
                 // 4. Salvar os múltiplos FICHEIROS
                 if ($request->hasFile('quotation_files')) {
                     foreach ($request->file('quotation_files') as $file) {
@@ -93,10 +105,15 @@ class MaterialPurchaseController extends Controller
         'status' => 'required|in:Pendente,Em processo,Aprovado,Rejeitado,Finalizado'
     ]);
 
+    $antes = $compra->status;
     $compra->update([
         'status'             => $request->status,
         'status_updated_by'  => auth()->user()->name,
     ]);
+    if ($antes !== $compra->status) {
+        $e = $this->pedidos->registar($compra, 'estado', auth()->user(), null, ['de' => $antes, 'para' => $compra->status]);
+        $this->avisar($compra, $e);
+    }
 
     return redirect()->back()->with('success', 'Estado actualizado com sucesso.');
 }
@@ -185,6 +202,8 @@ class MaterialPurchaseController extends Controller
                     }
                 }
 
+                $this->avisar($compra, $this->pedidos->registar($compra, 'editado', auth()->user()));
+
                 return redirect()->route('compras.index')->with('success', 'Requisição atualizada com sucesso!');
             });
         } catch (\Exception $e) {
@@ -196,7 +215,39 @@ class MaterialPurchaseController extends Controller
 {
     $item = \App\Models\MaterialPurchaseItem::findOrFail($itemId);
     $request->validate(['item_status' => 'nullable|in:rejected,purchased']);
+    $antes = $item->item_status;
     $item->update(['item_status' => $request->item_status]);
+    if ($antes !== $item->item_status) {
+        $e = $this->pedidos->registar($item->purchase, 'item', auth()->user(), null,
+            ['artigo' => $item->item_name, 'para' => PedidosInternos::ARTIGO[$item->item_status] ?? 'Por tratar']);
+        $this->avisar($item->purchase, $e);
+    }
     return response()->json(['success' => true, 'item_status' => $item->item_status]);
 }
+
+    /** Linha do tempo e conversa, para a janela de detalhes. Abrir marca como lido. */
+    public function conversa(MaterialPurchase $compra)
+    {
+        $linha = $this->pedidos->linha($compra, auth()->user());
+        if ($compra->user_id !== auth()->id()) {
+            $this->pedidos->viu($compra, auth()->user());
+        }
+
+        return response()->json(['linha' => $linha])->header('Cache-Control', 'no-store');
+    }
+
+    public function mensagem(Request $request, MaterialPurchase $compra)
+    {
+        $e = $this->pedidos->mensagem($request, $compra);
+        $this->avisar($compra, $e);
+
+        return response()->json(['linha' => $this->pedidos->linha($compra, auth()->user())], 201);
+    }
+
+    /** Avisa no telemóvel quem segue o pedido (ver PedidosInternos::destinatarios). */
+    private function avisar(MaterialPurchase $compra, $evento): void
+    {
+        [$id, $ev] = [$compra->id, $evento->id];
+        dispatch(fn () => app(NotificacoesPush::class)->pedidoInterno(MaterialPurchase::findOrFail($id), $ev))->afterResponse();
+    }
 }
