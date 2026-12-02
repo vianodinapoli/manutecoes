@@ -90,18 +90,31 @@ class NotificacoesPush
             return;
         }
         $de = $e->quem ?: 'Alguém';
+        $sinal = fn (?string $para) => match ($para) { 'Comprado' => '✓ ', 'Não vai ser comprado' => '✗ ', default => '' };
         [$titulo, $corpo] = match ($e->tipo) {
             'criado'   => ["Novo pedido interno nº {$c->id}", "{$de} · " . $c->items()->pluck('item_name')->take(3)->implode(', ')],
-            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", (isset($e->dados['artigo']) ? "Comprado: {$e->dados['artigo']} · " : '') . "por {$de}"],
-            'item'     => ["Pedido interno nº {$c->id}", "{$e->dados['artigo']}: {$e->dados['para']} · {$de}"],
+            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", (isset($e->dados['artigo']) ? "✓ Comprado: {$e->dados['artigo']} · " . $this->progresso($c) . ' · ' : '') . "por {$de}"],
+            'item'     => ["Pedido interno nº {$c->id}: " . $sinal($e->dados['para'] ?? null) . ($e->dados['para'] ?? ''),
+                "{$e->dados['artigo']} · " . $this->progresso($c) . " · {$de}"],
             'mensagem' => ["Mensagem · pedido interno nº {$c->id}", "{$de}: " . mb_substr((string) $e->texto, 0, 180)],
             'justificacao' => ["Pedido interno nº {$c->id} ainda pendente", "{$de}: " . mb_substr((string) $e->texto, 0, 180)],
             default    => ["Pedido interno nº {$c->id}", "Editado por {$de}"],
         };
 
         $this->enviar(fn () => PushSubscription::whereIn('user_id', PedidosInternos::destinatarios($c, $e->user_id))->get(), [
-            'titulo' => $titulo, 'corpo' => $corpo, 'url' => "/pedidos-internos/{$c->id}", 'tag' => "interno-{$c->id}",
+            // Etiqueta própria por passo: cada compra / não compra fica no telemóvel, em vez de substituir a anterior
+            'titulo' => $titulo, 'corpo' => $corpo, 'url' => "/pedidos-internos/{$c->id}", 'tag' => "interno-{$c->id}-{$e->id}",
         ]);
+    }
+
+    /** "2 de 5 comprados" (e quantos não vão ser comprados). */
+    private function progresso(MaterialPurchase $c): string
+    {
+        $estados = $c->items()->pluck('item_status');
+        $txt = $estados->filter(fn ($s) => $s === 'purchased')->count() . ' de ' . $estados->count() . ' comprados';
+        $nao = $estados->filter(fn ($s) => $s === 'rejected')->count();
+
+        return $nao ? "{$txt}, {$nao} não" : $txt;
     }
 
     /** Um aviso igual para vários aparelhos (ex.: o lembrete diário). */

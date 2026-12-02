@@ -222,23 +222,37 @@ class PedidosInternosTest extends TestCase
         $this->patchJson("/compras/items/{$a->id}/status", ['item_status' => 'purchased'])->assertJsonPath('estado', 'Em processo');
     }
 
-    public function test_aviso_de_compra_diz_o_artigo(): void
+    public function test_cada_compra_ou_nao_compra_avisa_com_o_artigo_e_fica_no_telemovel(): void
     {
         $c = $this->pedir();
-        $this->actingAs($this->central)->patchJson('/compras/items/' . $c->items()->first()->id . '/status', ['item_status' => 'purchased']);
-        $e = MaterialPurchaseEvento::latest('id')->first();
+        [$a, $b] = $c->items()->orderBy('id')->get()->all();
         config(['webpush.public_key' => 'p', 'webpush.private_key' => 'k']);
         \App\Models\PushSubscription::create(['user_id' => $this->campo->id, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/x', 'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/x'), 'p256dh' => 'a', 'auth' => 'b']);
-        $enviado = null;
+        $enviados = [];
         $cliente = \Mockery::mock(\Minishlink\WebPush\WebPush::class);
-        $cliente->shouldReceive('queueNotification')->andReturnUsing(function ($s, $json) use (&$enviado) { $enviado = json_decode($json, true); });
+        $cliente->shouldReceive('queueNotification')->andReturnUsing(function ($s, $json) use (&$enviados) { $enviados[] = json_decode($json, true); });
         $cliente->shouldReceive('flush')->andReturn([]);
         $push = new class($cliente) extends \App\Services\NotificacoesPush {
             public function __construct(private $c) {}
             protected function cliente(): \Minishlink\WebPush\WebPush { return $this->c; }
         };
-        $push->pedidoInterno($c, $e->id);
-        $this->assertSame(["Pedido interno nº {$c->id}: Em processo", 'Comprado: Filtro de óleo · por Compras'], [$enviado['titulo'], $enviado['corpo']]);
+        $this->actingAs($this->central);
+        $passo = function (int $item, ?string $estado) use ($c, $push) {
+            $this->patchJson("/compras/items/{$item}/status", ['item_status' => $estado])->assertOk();
+            $push->pedidoInterno($c, MaterialPurchaseEvento::latest('id')->value('id'));
+        };
+
+        $passo($a->id, 'purchased'); // o primeiro comprado também põe o pedido em processo
+        $passo($b->id, 'rejected');
+        $passo($a->id, null);         // desfazer também avisa
+
+        $this->assertSame([
+            ["Pedido interno nº {$c->id}: Em processo", '✓ Comprado: Filtro de óleo · 1 de 2 comprados · por Compras'],
+            ["Pedido interno nº {$c->id}: ✗ Não vai ser comprado", '<b>Luvas</b> · 1 de 2 comprados, 1 não · Compras'],
+            ["Pedido interno nº {$c->id}: Por tratar", 'Filtro de óleo · 0 de 2 comprados, 1 não · Compras'],
+        ], array_map(fn ($e) => [$e['titulo'], $e['corpo']], $enviados));
+        // Cada aviso tem a sua etiqueta: o telemóvel mostra os três, não só o último
+        $this->assertCount(3, array_unique(array_column($enviados, 'tag')));
     }
 
     /** Revisão: mudar o estado na lista não pode dar como lida a mensagem de quem pediu. */
