@@ -75,6 +75,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/pessoas', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'pessoas']);
         Route::middleware('can:acesso pedidos')->group(function () {
             Route::get('/pendentes', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'pendentes']);
+            Route::get('/todos', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'todos']);
             Route::post('/{compra}/justificar', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'justificar'])->whereNumber('compra');
         });
         Route::get('/{compra}', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'show'])->whereNumber('compra');

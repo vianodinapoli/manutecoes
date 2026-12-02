@@ -58,6 +58,26 @@ class PedidoInternoApiController extends Controller
         return response()->json(['pedidos' => $lembrete->lista()])->header('Cache-Control', 'no-store');
     }
 
+    /** Pedidos de todas as pessoas, por separador (pendentes, andamento, recusados, resolvidos, todos), com as contagens. */
+    public function todos(Request $request): JsonResponse
+    {
+        $grupo = $request->validate(['grupo' => 'nullable|in:' . implode(',', array_keys(PedidosInternos::GRUPOS))])['grupo'] ?? 'todos';
+        $estados = PedidosInternos::GRUPOS[$grupo];
+
+        $porEstado = MaterialPurchase::query()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $contagens = collect(PedidosInternos::GRUPOS)->map(fn ($e) => (int) ($e === null ? $porEstado->sum() : $porEstado->only($e)->sum()));
+
+        $lista = MaterialPurchase::with('items', 'user')
+            ->when($estados, fn ($q) => $q->whereIn('status', $estados))
+            ->latest('id')->limit(150)->get();
+
+        return response()->json([
+            'grupo'     => $grupo,
+            'contagens' => $contagens,
+            'pedidos'   => $lista->map(fn ($c) => $this->pedidos->payload($c, $request->user()))->values(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function justificar(Request $request, MaterialPurchase $compra, \App\Services\LembretePedidosInternos $lembrete): JsonResponse
     {
         $texto = $request->validate(['texto' => 'required|string|max:1000'], ['texto.required' => 'Escreva a justificação.'])['texto'];

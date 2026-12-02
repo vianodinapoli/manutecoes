@@ -16,6 +16,15 @@ class PedidosInternos
     public const ESTADOS = ['Pendente', 'Em processo', 'Aprovado', 'Rejeitado', 'Finalizado'];
     public const ARTIGO = ['purchased' => 'Comprado', 'rejected' => 'Não vai ser comprado'];
 
+    /** Separadores da lista de todos os pedidos no tablet: que estados entram em cada um (null = todos). */
+    public const GRUPOS = [
+        'pendentes'  => ['Pendente'],
+        'andamento'  => ['Em processo', 'Aprovado'],
+        'recusados'  => ['Rejeitado'],
+        'resolvidos' => ['Finalizado'],
+        'todos'      => null,
+    ];
+
     /** Estados que passam sozinhos a "Em processo" quando se compra o primeiro artigo. */
     public const PASSAM_A_PROCESSO = ['Pendente', 'Aprovado'];
 
@@ -174,7 +183,7 @@ class PedidosInternos
         $c->loadMissing('items', 'user');
         $artigos = $c->items->map(fn ($i) => [
             'id' => $i->id, 'nome' => $i->item_name, 'quantidade' => (int) $i->quantity, 'destino' => $i->destino,
-            'estado' => $i->item_status, 'estado_texto' => self::ARTIGO[$i->item_status] ?? 'Por tratar',
+            'estado' => $i->item_status, 'estado_texto' => self::ARTIGO[$i->item_status ?? ''] ?? 'Por tratar',
         ]);
         $ultima = MaterialPurchaseEvento::where('material_purchase_id', $c->id)->where('tipo', 'mensagem')->latest('id')->first();
 

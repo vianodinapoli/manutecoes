@@ -58,6 +58,36 @@ class PedidosInternosTest extends TestCase
         $this->actingAs($this->central)->get('/compras')->assertOk()->assertSee('Filtro de óleo')->assertDontSee('<b>Luvas</b>', false);
     }
 
+    public function test_central_e_super_admin_veem_os_pedidos_de_todos_por_separador(): void
+    {
+        $pendente = $this->pedir();
+        $emCurso = $this->pedir();
+        $recusado = $this->pedir();
+        $feito = $this->pedir();
+        $emCurso->update(['status' => 'Em processo']);
+        $recusado->update(['status' => 'Rejeitado']);
+        $feito->update(['status' => 'Finalizado']);
+        $emCurso->items()->first()->update(['item_status' => 'purchased']);
+
+        // Quem só faz pedidos não vê os dos outros
+        $this->getJson('/api/pedidos-internos/todos')->assertForbidden();
+
+        \Spatie\Permission\Models\Role::findOrCreate('super-admin', 'web');
+        $super = User::factory()->create(['name' => 'Chefe'])->assignRole('super-admin');
+        foreach ([$this->central, $super] as $u) {
+            Sanctum::actingAs($u);
+            $this->getJson('/api/pedidos-internos/todos?grupo=todos')->assertOk()->assertJsonCount(4, 'pedidos')
+                ->assertJsonPath('contagens', ['pendentes' => 1, 'andamento' => 1, 'recusados' => 1, 'resolvidos' => 1, 'todos' => 4])
+                ->assertJsonPath('pedidos.0.pedido_por', 'Celso');
+            foreach (['pendentes' => $pendente, 'andamento' => $emCurso, 'recusados' => $recusado, 'resolvidos' => $feito] as $g => $c) {
+                $this->getJson("/api/pedidos-internos/todos?grupo={$g}")->assertOk()->assertJsonCount(1, 'pedidos')->assertJsonPath('pedidos.0.id', $c->id);
+            }
+        }
+        $this->getJson('/api/pedidos-internos/todos?grupo=andamento')
+            ->assertJsonPath('pedidos.0.artigos.0.estado', 'purchased')->assertJsonPath('pedidos.0.resumo.comprados', 1);
+        $this->getJson('/api/pedidos-internos/todos?grupo=xpto')->assertJsonValidationErrors('grupo');
+    }
+
     public function test_validacao_reenvio_sem_rede_e_sem_permissao(): void
     {
         Sanctum::actingAs($this->campo);
