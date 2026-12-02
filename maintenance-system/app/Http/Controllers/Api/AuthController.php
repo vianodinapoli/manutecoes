@@ -40,7 +40,10 @@ class AuthController extends Controller
     {
         return [
             'roles'       => $user->getRoleNames(),
-            'permissions' => $user->getAllPermissions()->pluck('name'),
+            // O super-admin vê todas as páginas, também as que se criarem depois
+            'permissions' => $user->hasRole('super-admin')
+                ? \Spatie\Permission\Models\Permission::where('guard_name', 'web')->pluck('name')
+                : $user->getAllPermissions()->pluck('name'),
             'paginas'     => true, // este servidor já tem permissões por página
             'aprova_combustivel' => Paginas::podeAprovar($user),
         ];

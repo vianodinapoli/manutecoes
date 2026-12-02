@@ -22,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // O super-admin pode tudo, incluindo páginas criadas depois de lhe darem as permissões
+        Gate::before(fn (User $u) => $u->hasRole('super-admin') ? true : null);
+
         // Aprovar pedidos de combustível: gestor com a página atribuída, ou super-admin
         Gate::define('aprovar-combustivel', fn (User $u) => Paginas::podeAprovar($u));
 

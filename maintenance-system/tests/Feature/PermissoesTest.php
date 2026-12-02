@@ -196,4 +196,16 @@ class PermissoesTest extends TestCase
         $this->assertSame([], Role::findByName('utilizador', 'web')->fresh()->permissions->pluck('name')->all());
         $this->assertSame([true, false, true], array_map(fn ($u) => Paginas::podeAprovar($u->fresh()), [$gestor, $porto, $sa]));
     }
+
+    /** Uma página criada depois de o super-admin ter recebido as permissões também lhe aparece. */
+    public function test_super_admin_tem_as_paginas_novas(): void
+    {
+        $sa = $this->pessoa('super-admin');
+        Permission::findOrCreate('pagina inventada depois', 'web');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->assertTrue($sa->fresh()->can('pagina inventada depois'));
+        Sanctum::actingAs($sa);
+        $this->getJson('/api/eu')->assertOk()->assertJsonFragment(['pagina inventada depois']);
+        $this->assertFalse($this->pessoa('gestor')->can('pagina inventada depois'));
+    }
 }
