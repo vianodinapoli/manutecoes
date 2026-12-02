@@ -90,7 +90,8 @@ class DischargePushTest extends TestCase
 
         $this->assertCount(1, $this->enviadas);
         $this->assertSame(['descargas', ['titulo' => 'Saiu do porto: ABC-1', 'corpo' => 'Zito · Bobby · 24 sacos · ALARA',
-            'url' => "/operacoes/{$this->op->id}/camioes/{$d->id}", 'tag' => "camiao-{$d->id}"]], $this->enviadas[0]);
+            'url' => "/operacoes/{$this->op->id}/camioes/{$d->id}", 'tag' => "camiao-{$d->id}",
+            'badge' => 0]], $this->enviadas[0]); // o número no ícone da app: este utilizador não tem novidades por ver
     }
 
     public function test_ultimo_peso_avisa_uma_vez_e_o_primeiro_peso_nao(): void
