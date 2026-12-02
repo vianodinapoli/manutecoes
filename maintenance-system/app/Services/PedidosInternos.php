@@ -15,6 +15,9 @@ class PedidosInternos
     public const ESTADOS = ['Pendente', 'Em processo', 'Aprovado', 'Rejeitado', 'Finalizado'];
     public const ARTIGO = ['purchased' => 'Comprado', 'rejected' => 'Não vai ser comprado'];
 
+    /** Estados que passam sozinhos a "Em processo" quando se compra o primeiro artigo. */
+    public const PASSAM_A_PROCESSO = ['Pendente', 'Aprovado'];
+
     /** Quem trata os pedidos na central. */
     public static function eCentral(?User $u): bool
     {

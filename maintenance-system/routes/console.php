@@ -15,3 +15,9 @@ Artisan::command('descargas:avisar-atrasos', function (AvisosDeAtraso $avisos) {
 })->purpose('Avisa nos telemóveis os camiões atrasados');
 
 Schedule::command('descargas:avisar-atrasos')->everyMinute()->withoutOverlapping();
+
+Artisan::command('pedidos-internos:lembrete', function (\App\Services\LembretePedidosInternos $l) {
+    $this->info($l->enviarSeForHora() . ' pedido(s) pendente(s) no lembrete.');
+})->purpose('Avisa os super-admins dos pedidos internos pendentes há mais de um dia (uma vez por dia)');
+
+Schedule::command('pedidos-internos:lembrete')->everyFiveMinutes()->withoutOverlapping();

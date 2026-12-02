@@ -70,6 +70,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::middleware('permission:pedidos internos tablet|acesso pedidos')->prefix('pedidos-internos')->group(function () {
         Route::get('/pessoas', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'pessoas']);
+        Route::middleware('can:acesso pedidos')->group(function () {
+            Route::get('/pendentes', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'pendentes']);
+            Route::post('/{compra}/justificar', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'justificar'])->whereNumber('compra');
+        });
         Route::get('/{compra}', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'show'])->whereNumber('compra');
         Route::post('/{compra}/mensagens', [\App\Http\Controllers\Api\PedidoInternoApiController::class, 'mensagem'])->whereNumber('compra')->middleware('throttle:30,1');
     });

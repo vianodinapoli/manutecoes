@@ -977,6 +977,7 @@
 
 @stack('scripts')
 <script src="{{ asset('js/balanca.js') }}"></script>
+@include('compras._lembrete')
 @can('aprovar-combustivel')
 <script>
 // Pedidos por aprovar: o número do menu actualiza-se sozinho

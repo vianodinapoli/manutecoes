@@ -52,6 +52,21 @@ class PedidoInternoApiController extends Controller
         return response()->json(['pessoas' => PedidosInternos::pessoas()->reject(fn ($u) => $u->id === $request->user()->id)->values()]);
     }
 
+    /** Pendentes há mais de um dia, para justificar. */
+    public function pendentes(\App\Services\LembretePedidosInternos $lembrete): JsonResponse
+    {
+        return response()->json(['pedidos' => $lembrete->lista()])->header('Cache-Control', 'no-store');
+    }
+
+    public function justificar(Request $request, MaterialPurchase $compra, \App\Services\LembretePedidosInternos $lembrete): JsonResponse
+    {
+        $texto = $request->validate(['texto' => 'required|string|max:1000'], ['texto.required' => 'Escreva a justificação.'])['texto'];
+        abort_unless($compra->status === 'Pendente', 422, 'Este pedido já não está pendente.');
+        $lembrete->justificar($compra, $request->user(), $texto);
+
+        return response()->json(['success' => true, 'message' => "Justificação do pedido nº {$compra->id} guardada."], 201);
+    }
+
     public function show(Request $request, MaterialPurchase $compra): JsonResponse
     {
         abort_unless(PedidosInternos::podeVer($request->user(), $compra), 403, 'Este pedido não é seu.');

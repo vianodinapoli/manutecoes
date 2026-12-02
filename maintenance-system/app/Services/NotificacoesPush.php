@@ -92,15 +92,22 @@ class NotificacoesPush
         $de = $e->quem ?: 'Alguém';
         [$titulo, $corpo] = match ($e->tipo) {
             'criado'   => ["Novo pedido interno nº {$c->id}", "{$de} · " . $c->items()->pluck('item_name')->take(3)->implode(', ')],
-            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", "por {$de}"],
+            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", (isset($e->dados['artigo']) ? "Comprado: {$e->dados['artigo']} · " : '') . "por {$de}"],
             'item'     => ["Pedido interno nº {$c->id}", "{$e->dados['artigo']}: {$e->dados['para']} · {$de}"],
             'mensagem' => ["Mensagem · pedido interno nº {$c->id}", "{$de}: " . mb_substr((string) $e->texto, 0, 180)],
+            'justificacao' => ["Pedido interno nº {$c->id} ainda pendente", "{$de}: " . mb_substr((string) $e->texto, 0, 180)],
             default    => ["Pedido interno nº {$c->id}", "Editado por {$de}"],
         };
 
         $this->enviar(fn () => PushSubscription::whereIn('user_id', PedidosInternos::destinatarios($c, $e->user_id))->get(), [
             'titulo' => $titulo, 'corpo' => $corpo, 'url' => "/pedidos-internos/{$c->id}", 'tag' => "interno-{$c->id}",
         ]);
+    }
+
+    /** Um aviso igual para vários aparelhos (ex.: o lembrete diário). */
+    public function lembrete(callable $aparelhos, string $titulo, string $corpo, string $url, string $tag): int
+    {
+        return $this->enviar($aparelhos, ['titulo' => $titulo, 'corpo' => $corpo, 'url' => $url, 'tag' => $tag]);
     }
 
     /** Camião saiu do porto → todos os que têm acesso às descargas. */

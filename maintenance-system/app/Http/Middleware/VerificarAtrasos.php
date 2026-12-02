@@ -27,6 +27,10 @@ class VerificarAtrasos
             if (Cache::add('avisos-de-atraso', 1, 60)) {
                 app(AvisosDeAtraso::class)->verificar();
             }
+            // Lembrete diário dos pedidos internos pendentes: basta olhar de 5 em 5 minutos
+            if (Cache::add('lembrete-pedidos-internos', 1, 300)) {
+                app(\App\Services\LembretePedidosInternos::class)->enviarSeForHora();
+            }
         } catch (Throwable) {
             // a resposta já foi enviada: um problema aqui não pode afectar ninguém
         }

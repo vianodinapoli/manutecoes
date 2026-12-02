@@ -1016,7 +1016,7 @@
                                     @if (auth()->user()->hasRole('super-admin'))
                                         {{-- Dropdown custom --}}
                                         <div class="status-dropdown-wrap">
-                                            <div class="status-dropdown-btn {{ $stKey }}"
+                                            <div class="status-dropdown-btn {{ $stKey }}" data-estado-pedido="{{ $compra->id }}"
                                                 onclick="toggleStatusDropdown(this, {{ $compra->id }})">
                                                 <span class="dot"></span>
                                                 <span class="lbl">{{ $compra->status }}</span>
@@ -1046,7 +1046,7 @@
                                             </form>
                                         </div>
                                     @else
-                                        <span class="status-pill {{ $stKey }}">
+                                        <span class="status-pill {{ $stKey }}" data-estado-pedido="{{ $compra->id }}">
                                             <span class="dot"></span>
                                             {{ $compra->status }}
                                         </span>
@@ -1659,6 +1659,16 @@
                                 res.item_status_updated_by + '</div>');
                         }
                         recalcProgressFromDOM();
+                        // O pedido pode ter passado a "Em processo": a linha da lista acompanha
+                        if (res.estado) {
+                            var chave = { 'Pendente': 'pendente', 'Em processo': 'processo', 'Aprovado': 'aprovado', 'Rejeitado': 'rejeitado', 'Finalizado': 'finalizado' }[res.estado];
+                            document.querySelectorAll('[data-estado-pedido="' + res.pedido_id + '"]').forEach(function (el) {
+                                el.classList.remove('pendente', 'processo', 'aprovado', 'rejeitado', 'finalizado');
+                                el.classList.add(chave);
+                                var lbl = el.querySelector('.lbl');
+                                if (lbl) lbl.textContent = res.estado; else el.lastChild.textContent = ' ' + res.estado;
+                            });
+                        }
                     },
                     error: function() {
                         alert('Erro ao actualizar o estado do item.');
@@ -1681,6 +1691,7 @@
             estado: 'Estado: ' + ((e.dados && e.dados.de) ? e.dados.de + ' → ' : '') + (e.dados ? e.dados.para : ''),
             item: (e.dados ? e.dados.artigo + ': ' + e.dados.para : 'Artigo actualizado'),
             editado: 'Pedido editado',
+            justificacao: 'Ainda pendente (' + (e.dados ? e.dados.dias : '?') + ' dias): ' + (e.texto || ''),
         })[e.tipo] || e.tipo;
 
         function mostrar(l) {

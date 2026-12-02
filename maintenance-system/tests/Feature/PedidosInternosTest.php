@@ -164,4 +164,50 @@ class PedidosInternosTest extends TestCase
         $this->assertSame(['avisados' => ['Admin']], MaterialPurchaseEvento::latest('id')->first()->dados);
         $this->assertEqualsCanonicalizing([$outra->id, $this->central->id, $sa->id], $c->seguidores()->pluck('users.id')->all());
     }
+
+    public function test_primeiro_artigo_comprado_poe_o_pedido_em_processo_e_avisa_uma_vez(): void
+    {
+        $avisos = [];
+        $this->mock(\App\Services\NotificacoesPush::class, function ($m) use (&$avisos) {
+            $m->shouldReceive('pedidoInterno')->andReturnUsing(function ($c, $ev) use (&$avisos) { $avisos[$ev] = MaterialPurchaseEvento::find($ev)->tipo; });
+        });
+        $c = $this->pedir();
+        [$a, $b] = $c->items()->orderBy('id')->get()->all();
+        $this->actingAs($this->central);
+
+        $this->patchJson("/compras/items/{$a->id}/status", ['item_status' => 'rejected'])->assertJsonPath('estado', 'Pendente');
+        $this->patchJson("/compras/items/{$b->id}/status", ['item_status' => 'purchased'])->assertOk()
+            ->assertJsonPath('estado', 'Em processo')->assertJsonPath('estado_por', 'Compras')->assertJsonPath('pedido_id', $c->id);
+        $this->assertSame(['Em processo', 'Compras'], [$c->fresh()->status, $c->fresh()->status_updated_by]);
+        $ultimo = MaterialPurchaseEvento::latest('id')->first();
+        $this->assertSame(['de' => 'Pendente', 'para' => 'Em processo', 'artigo' => '<b>Luvas</b>'], $ultimo->dados);
+        // um aviso por passo: o pedido, o "recusado" e o "comprado + Em processo" (não um a mais)
+        $this->assertSame(['criado', 'item', 'estado'], array_values($avisos));
+
+        // já em processo, aprovado de novo à mão, ou finalizado: só o "Pendente" e o "Aprovado" mudam sozinhos
+        $this->patchJson("/compras/items/{$b->id}/status", ['item_status' => null]);
+        $c->update(['status' => 'Finalizado']);
+        $this->patchJson("/compras/items/{$b->id}/status", ['item_status' => 'purchased'])->assertJsonPath('estado', 'Finalizado');
+        $c->update(['status' => 'Aprovado']);
+        $this->patchJson("/compras/items/{$a->id}/status", ['item_status' => 'purchased'])->assertJsonPath('estado', 'Em processo');
+    }
+
+    public function test_aviso_de_compra_diz_o_artigo(): void
+    {
+        $c = $this->pedir();
+        $this->actingAs($this->central)->patchJson('/compras/items/' . $c->items()->first()->id . '/status', ['item_status' => 'purchased']);
+        $e = MaterialPurchaseEvento::latest('id')->first();
+        config(['webpush.public_key' => 'p', 'webpush.private_key' => 'k']);
+        \App\Models\PushSubscription::create(['user_id' => $this->campo->id, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/x', 'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/x'), 'p256dh' => 'a', 'auth' => 'b']);
+        $enviado = null;
+        $cliente = \Mockery::mock(\Minishlink\WebPush\WebPush::class);
+        $cliente->shouldReceive('queueNotification')->andReturnUsing(function ($s, $json) use (&$enviado) { $enviado = json_decode($json, true); });
+        $cliente->shouldReceive('flush')->andReturn([]);
+        $push = new class($cliente) extends \App\Services\NotificacoesPush {
+            public function __construct(private $c) {}
+            protected function cliente(): \Minishlink\WebPush\WebPush { return $this->c; }
+        };
+        $push->pedidoInterno($c, $e->id);
+        $this->assertSame(["Pedido interno nº {$c->id}: Em processo", 'Comprado: Filtro de óleo · por Compras'], [$enviado['titulo'], $enviado['corpo']]);
+    }
 }

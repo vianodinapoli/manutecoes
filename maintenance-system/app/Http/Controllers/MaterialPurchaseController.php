@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\MaterialPurchase;
 use App\Models\MaterialPurchaseItem;
+use App\Services\LembretePedidosInternos;
 use App\Services\NotificacoesPush;
+use Illuminate\Support\Facades\Cache;
 use App\Services\PedidosInternos;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -215,14 +217,23 @@ class MaterialPurchaseController extends Controller
 {
     $item = \App\Models\MaterialPurchaseItem::findOrFail($itemId);
     $request->validate(['item_status' => 'nullable|in:rejected,purchased']);
-    $antes = $item->item_status;
+    $antes  = $item->item_status;
+    $compra = $item->purchase;
     $item->update(['item_status' => $request->item_status]);
     if ($antes !== $item->item_status) {
-        $e = $this->pedidos->registar($item->purchase, 'item', auth()->user(), null,
+        $e = $this->pedidos->registar($compra, 'item', auth()->user(), null,
             ['artigo' => $item->item_name, 'para' => PedidosInternos::ARTIGO[$item->item_status] ?? 'Por tratar']);
-        $this->avisar($item->purchase, $e);
+
+        // O primeiro artigo comprado põe o pedido "Em processo"; o aviso diz as duas coisas
+        if ($item->item_status === 'purchased' && in_array($compra->status, PedidosInternos::PASSAM_A_PROCESSO, true)) {
+            $de = $compra->status;
+            $compra->update(['status' => 'Em processo', 'status_updated_by' => auth()->user()->name]);
+            $e = $this->pedidos->registar($compra, 'estado', auth()->user(), null, ['de' => $de, 'para' => 'Em processo', 'artigo' => $item->item_name]);
+        }
+        $this->avisar($compra, $e);
     }
-    return response()->json(['success' => true, 'item_status' => $item->item_status]);
+    return response()->json(['success' => true, 'item_status' => $item->item_status, 'pedido_id' => $compra->id,
+        'estado' => $compra->status, 'estado_por' => $compra->status_updated_by]);
 }
 
     /** Linha do tempo e conversa, para a janela de detalhes. Abrir marca como lido. */
@@ -242,6 +253,31 @@ class MaterialPurchaseController extends Controller
         $this->avisar($compra, $e);
 
         return response()->json(['linha' => $this->pedidos->linha($compra, auth()->user())], 201);
+    }
+
+    /** Janela diária: justificações (opcionais) dos pedidos pendentes há mais de um dia. */
+    public function justificar(Request $request, LembretePedidosInternos $lembrete)
+    {
+        $d = $request->validate(['justificacao' => 'nullable|array|max:200', 'justificacao.*' => 'nullable|string|max:1000']);
+        $n = 0;
+        foreach (array_filter(array_map('trim', $d['justificacao'] ?? [])) as $id => $texto) {
+            $c = MaterialPurchase::where('status', 'Pendente')->find($id);
+            if ($c) {
+                $lembrete->justificar($c, auth()->user(), $texto);
+                $n++;
+            }
+        }
+        $this->agoraNao();
+
+        return back()->with('success', $n ? ($n === 1 ? 'Justificação guardada.' : "$n justificações guardadas.") : 'Sem justificações: voltamos a lembrar amanhã.');
+    }
+
+    /** Não voltar a mostrar a janela hoje a esta pessoa. */
+    public function agoraNao()
+    {
+        Cache::put('lembrete-visto:' . auth()->id() . ':' . now(LembretePedidosInternos::TZ)->toDateString(), 1, now()->addDays(2));
+
+        return response()->noContent();
     }
 
     /** Avisa no telemóvel quem segue o pedido (ver PedidosInternos::destinatarios). */
