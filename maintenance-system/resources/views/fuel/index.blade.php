@@ -94,25 +94,6 @@
     .acerto-divida-display{background:#fce8e6;border:1px solid #f8b8b8;border-radius:10px;padding:12px 16px;margin-bottom:16px}
     .acerto-slider{width:100%;accent-color:#198754;height:6px;cursor:pointer}
     .acerto-preview{background:#e6f4ea;border:1px solid #a3d9b1;border-radius:8px;padding:10px 14px;margin-top:12px;display:none}
-    .fuel-toast{position:fixed;bottom:24px;right:24px;z-index:9999;min-width:280px;border-radius:12px;padding:14px 18px;box-shadow:0 8px 32px rgba(0,0,0,.18);display:flex;align-items:center;gap:10px;font-size:.82rem;font-weight:600;transform:translateY(100px);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1)}
-    .fuel-toast.show{transform:translateY(0);opacity:1}
-    .fuel-toast.success{background:#fff;border-left:4px solid #198754;color:#1a1a2e}
-    .fuel-toast.error{background:#fff;border-left:4px solid #dc3545;color:#1a1a2e}
-    .confirm-overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9999;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
-    .confirm-overlay.open{opacity:1;pointer-events:all}
-    .confirm-box{background:#fff;border-radius:20px;max-width:400px;width:calc(100% - 32px);box-shadow:0 24px 64px rgba(0,0,0,.18);transform:scale(.93) translateY(10px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);overflow:hidden}
-    .confirm-overlay.open .confirm-box{transform:scale(1) translateY(0)}
-    .confirm-header{background:#fef2f2;padding:28px 28px 20px;text-align:center;border-bottom:1px solid #fecaca}
-    .confirm-icon{width:56px;height:56px;background:#fee2e2;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:#dc2626;margin:0 auto 14px}
-    .confirm-title{font-size:1.05rem;font-weight:700;color:#1e293b;margin-bottom:6px}
-    .confirm-sub{font-size:.82rem;color:#94a3b8;line-height:1.6}
-    .confirm-body{padding:20px 28px 24px}
-    .confirm-warning{display:flex;align-items:center;gap:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:.78rem;color:#92400e;margin-bottom:20px}
-    .confirm-actions{display:flex;gap:10px}
-    .confirm-actions button{flex:1;padding:11px;border-radius:10px;font-size:.82rem;font-weight:600;border:none;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
-    .btn-cancel-confirm{background:#f1f5f9;color:#475569}.btn-cancel-confirm:hover{background:#e2e8f0}
-    .btn-delete-confirm{background:#dc2626;color:#fff;box-shadow:0 2px 8px rgba(220,38,38,.3)}.btn-delete-confirm:hover{background:#b91c1c}
-    .btn-delete-confirm:disabled{background:#f87171;cursor:not-allowed;box-shadow:none}
     @media print{.no-print{display:none!important}}
     @media (max-width:767.98px){
         .page-actions{width:100%}
@@ -507,7 +488,8 @@
                             <button type="button" class="action-btn text-danger border-danger border-opacity-25 btn-delete"
                                 data-id="{{ $item->id }}"
                                 data-tipo="{{ $item->tipo }}"
-                                data-label="{{ $item->tipo }} — {{ $item->ident }} ({{ date('d/m/Y', strtotime($item->date)) }})"
+                                data-premir="Eliminar {{ $item->tipo }} — {{ $item->ident }} ({{ date('d/m/Y', strtotime($item->date)) }})?"
+                                data-premir-texto="Afecta o stock do tanque. Não dá para desfazer."
                                 data-url="{{ $item->tipo == 'ENTRADA' ? route('fuel.entry.destroy', $item->id) : route('fuel.log.destroy', $item->id) }}"
                                 title="Eliminar">
                                 <i class="bi bi-trash3"></i>
@@ -526,24 +508,6 @@
                     {{ $movimentos->firstItem() ?? 0 }}–{{ $movimentos->lastItem() ?? 0 }} de {{ number_format($movimentos->total(),0,',','.') }} movimentos
                 </span>
                 <div class="overflow-auto">{{ $movimentos->onEachSide(1)->links('pagination::bootstrap-4') }}</div>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- MODAL: Confirmar eliminação --}}
-<div class="confirm-overlay" id="confirmOverlay">
-    <div class="confirm-box">
-        <div class="confirm-header">
-            <div class="confirm-icon"><i class="bi bi-trash3-fill"></i></div>
-            <div class="confirm-title">Eliminar registo?</div>
-            <div class="confirm-sub">Tens a certeza que queres eliminar<br><strong id="confirmLabel"></strong>?</div>
-        </div>
-        <div class="confirm-body">
-            <div class="confirm-warning"><i class="bi bi-exclamation-triangle-fill"></i> Esta acção afecta o stock do tanque e não pode ser desfeita.</div>
-            <div class="confirm-actions">
-                <button class="btn-cancel-confirm" onclick="closeConfirm()"><i class="bi bi-x-lg"></i> Cancelar</button>
-                <button class="btn-delete-confirm" id="confirmOkBtn"><i class="bi bi-trash3"></i> Eliminar</button>
             </div>
         </div>
     </div>
@@ -874,13 +838,7 @@
     </div>
 </div>
 
-<div id="fuelToast" class="fuel-toast">
-    <i id="fuelToastIcon" class="bi bi-check-circle-fill" style="font-size:1.1rem;"></i>
-    <span id="fuelToastMsg"></span>
-</div>
-
 <script>
-var _deleteUrl = null;
 var APAGAR_TANQUE = @js($apagarTanque);
 
 // Mudar um dono já definido refaz as dívidas: pede justificação
@@ -938,7 +896,6 @@ function abrirApagarTanque(id){
     sel.prop('disabled', true);
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalApagarTanque')).show();
 }
-var _deleteRow = null;
 
 // Dados dos tanques injectados pelo PHP — sem lógica PHP dentro do script
 var TANQUES = @js($tanques->map->only(['id', 'nome', 'owner', 'capacidade', 'stock_atual'])->values());
@@ -1134,12 +1091,26 @@ $(document).ready(function(){
         });
     });
 
+    // Eliminar: confirmado ao manter premido (data-premir)
     $(document).on('click', '.btn-delete', function(){
-        _deleteUrl = $(this).data('url');
-        _deleteRow = $(this).closest('tr');
-        $('#confirmLabel').text($(this).data('label'));
-        $('#confirmOkBtn').prop('disabled', false).html('<i class="bi bi-trash3"></i> Eliminar');
-        $('#confirmOverlay').addClass('open');
+        var btn = this, linha = $(this).closest('tr');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        $.ajax({
+            url: $(this).data('url'), type: 'POST',
+            data: { _method: 'DELETE', _token: '{{ csrf_token() }}' },
+            success: function(){
+                linha.fadeOut(300, function(){ $(this).remove(); });
+                showToast('Registo eliminado.', 'success');
+                setTimeout(function(){ window.location.reload(); }, 900);
+            },
+            error: function(xhr){
+                if (xhr.status === 200) { linha.fadeOut(300, function(){ $(this).remove(); }); showToast('Registo eliminado.', 'success'); return; }
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-trash3"></i>';
+                showToast(mensagemErro(xhr, 'Erro ao eliminar. Tenta novamente.'), 'error');
+            }
+        });
     });
 
     // Validação do novo tanque: stock inicial não pode passar da capacidade
@@ -1153,45 +1124,12 @@ $(document).ready(function(){
     });
 });
 
-$('#confirmOkBtn').on('click', function(){
-    var btn = this;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> A eliminar...';
-    $.ajax({
-        url: _deleteUrl, type: 'POST',
-        data: { _method: 'DELETE', _token: '{{ csrf_token() }}' },
-        success: function(){
-            closeConfirm();
-            _deleteRow.fadeOut(300, function(){ $(this).remove(); });
-            showToast('Registo eliminado com sucesso.', 'success');
-            setTimeout(function(){ window.location.reload(); }, 900);
-        },
-        error: function(xhr){
-            closeConfirm();
-            if (xhr.status === 200) { _deleteRow.fadeOut(300, function(){ $(this).remove(); }); showToast('Registo eliminado.', 'success'); }
-            else showToast(mensagemErro(xhr, 'Erro ao eliminar. Tenta novamente.'), 'error');
-        }
-    });
-});
-
-$('#confirmOverlay').on('click', function(e){ if (e.target === this) closeConfirm(); });
-$(document).on('keydown', function(e){ if (e.key === 'Escape') closeConfirm(); });
 function mensagemErro(xhr, padrao){ return (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : padrao; }
-function closeConfirm(){ $('#confirmOverlay').removeClass('open'); }
 
 function calc(){
     var i = parseFloat(document.getElementById('ci').value) || 0;
     var f = parseFloat(document.getElementById('cf').value) || 0;
     document.getElementById('qty').value = f - i > 0 ? f - i : 0;
-}
-
-function showToast(msg, type){
-    type = type || 'success';
-    var t = document.getElementById('fuelToast');
-    document.getElementById('fuelToastMsg').textContent = msg;
-    document.getElementById('fuelToastIcon').className = 'bi bi-' + (type === 'success' ? 'check-circle-fill text-success' : 'exclamation-circle-fill text-danger');
-    t.className = 'fuel-toast ' + type + ' show';
-    setTimeout(function(){ t.classList.remove('show'); }, Math.max(4000, msg.length * 75)); // tempo para ler a média
 }
 
 // Mensagens vindas do servidor (ex.: após criar um tanque)

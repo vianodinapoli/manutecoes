@@ -251,7 +251,8 @@
                                     class="action-icon danger btn-delete"
                                     title="Eliminar"
                                     data-action="{{ route('stock-items.destroy', $item->id) }}"
-                                    data-label="{{ $item->referencia }}">
+                                    data-premir="Eliminar a variação {{ $item->referencia }}?"
+                                    data-premir-texto="A referência é removida do stock. Não dá para desfazer.">
                                 <i class="bi bi-trash"></i>
                             </button>
                             @endcan
@@ -273,44 +274,10 @@
 
 </div>
 
-{{-- MODAL CONFIRMACAO ELIMINAR --}}
-<div class="confirm-overlay" id="confirmOverlay">
-    <div class="confirm-box">
-        <div class="confirm-icon"><i class="bi bi-trash3-fill"></i></div>
-        <div class="confirm-title">Eliminar variacao?</div>
-        <div class="confirm-msg">Esta accao e irreversivel. A referencia sera removida permanentemente do stock.</div>
-        <div class="confirm-id" id="confirmLabel">—</div>
-        <div class="confirm-actions">
-            <button class="confirm-cancel" onclick="closeConfirm()">
-                <i class="bi bi-x"></i> Cancelar
-            </button>
-            <button class="confirm-ok" id="confirmOkBtn">
-                <i class="bi bi-trash3"></i> Eliminar
-            </button>
-        </div>
-    </div>
-</div>
-
 <form id="deleteForm" method="POST" style="display:none;">
     @csrf
     @method('DELETE')
 </form>
-
-<style>
-    .confirm-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 9999; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
-    .confirm-overlay.open { opacity: 1; pointer-events: all; }
-    .confirm-box { background: #fff; border-radius: 14px; padding: 28px 28px 22px; max-width: 380px; width: calc(100% - 32px); box-shadow: 0 20px 60px rgba(0,0,0,.18); transform: translateY(8px) scale(.98); transition: transform .2s; border-top: 4px solid #dc2626; }
-    .confirm-overlay.open .confirm-box { transform: none; }
-    .confirm-icon  { width: 44px; height: 44px; background: #fef2f2; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #dc2626; margin-bottom: 14px; }
-    .confirm-title { font-size: .95rem; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
-    .confirm-msg   { font-size: .8rem; color: #64748b; line-height: 1.5; margin-bottom: 12px; }
-    .confirm-id    { font-size: .78rem; font-weight: 700; color: #1e293b; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; display: inline-block; margin-bottom: 18px; }
-    .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
-    .confirm-cancel  { padding: 7px 18px; border-radius: 8px; font-size: .78rem; font-weight: 600; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; transition: all .15s; }
-    .confirm-cancel:hover { background: #f8fafc; }
-    .confirm-ok { padding: 7px 18px; border-radius: 8px; font-size: .78rem; font-weight: 600; border: none; background: #dc2626; color: #fff; cursor: pointer; transition: all .15s; }
-    .confirm-ok:hover { background: #b91c1c; }
-</style>
 
 <script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
 <script>
@@ -344,29 +311,11 @@ $(function () {
         $('#noResultsRow').toggle(!any);
     });
 
-    /* ── Modal eliminar ── */
+    /* ── Eliminar: confirmado ao manter premido (data-premir) ── */
     $(document).on('click', '.btn-delete', function (e) {
         e.stopPropagation(); // evita toggle do grupo
-        $('#confirmLabel').text($(this).data('label'));
-        $('#deleteForm').attr('action', $(this).data('action'));
-        $('#confirmOverlay').addClass('open');
-    });
-
-    $('#confirmOkBtn').on('click', function () {
-        $('#deleteForm').submit();
-    });
-
-    $('#confirmOverlay').on('click', function (e) {
-        if (e.target === this) closeConfirm();
-    });
-
-    $(document).on('keydown', function (e) {
-        if (e.key === 'Escape') closeConfirm();
+        $('#deleteForm').attr('action', $(this).data('action')).submit();
     });
 });
-
-function closeConfirm() {
-    $('#confirmOverlay').removeClass('open');
-}
 </script>
 </x-app-layout>

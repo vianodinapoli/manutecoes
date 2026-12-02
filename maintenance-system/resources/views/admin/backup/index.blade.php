@@ -112,7 +112,7 @@
         </div>
         <div class="card-body">
             <form method="POST" action="{{ route('admin.backup.restore') }}" enctype="multipart/form-data"
-                  onsubmit="return confirm('Tens a certeza? A base de dados actual será substituída. Uma cópia automática será guardada no servidor antes de restaurar.')">
+                  >
                 @csrf
 
                 <div class="drop-zone" id="dropZone">
@@ -135,7 +135,9 @@
                     </p>
                 </div>
 
-                <button type="submit" class="btn-restore" id="btnRestore" disabled>
+                <button type="submit" class="btn-restore" id="btnRestore" disabled
+                        data-premir="Substituir a base de dados actual?"
+                        data-premir-texto="Uma cópia automática é guardada no servidor antes de restaurar.">
                     <i class="bi bi-arrow-counterclockwise"></i> Restaurar Base de Dados
                 </button>
             </form>

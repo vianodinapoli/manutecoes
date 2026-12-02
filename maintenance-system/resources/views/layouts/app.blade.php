@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>SGL - Creativ demo</title>
+    {{-- Novidades por ver: o número no menu, no separador e no ícone da app (actualiza-se sozinho mais abaixo) --}}
+    @php $novidades = app(\App\Services\Novidades::class)->contar(auth()->user()); @endphp
+    <title>{{ $novidades['total'] > 0 ? '(' . $novidades['total'] . ') ' : '' }}SGL - Creativ demo</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}" id="faviconSigi">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -408,44 +411,6 @@
         }
         .content-body { flex: 1; padding: 28px; }
 
-        /* ── TOAST ── */
-        .toast-wrap {
-            position: fixed; bottom: 24px; right: 24px; z-index: 99999;
-            display: flex; flex-direction: column; gap: 10px; pointer-events: none;
-        }
-        .toast-item {
-            display: flex; align-items: flex-start; gap: 12px;
-            background: #fff; border: 1px solid rgba(0,0,0,.08);
-            border-radius: 14px; padding: 14px 16px 18px;
-            min-width: 290px; max-width: 370px;
-            box-shadow: 0 20px 60px rgba(0,0,0,.12), 0 4px 16px rgba(0,0,0,.06);
-            pointer-events: all; position: relative;
-            transform: translateX(110%) scale(.96); opacity: 0;
-            transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .3s;
-        }
-        .toast-item.show { transform: translateX(0) scale(1); opacity: 1; }
-        .toast-item.hide { transform: translateX(110%) scale(.96); opacity: 0; }
-        .toast-icon {
-            width: 34px; height: 34px; border-radius: 9px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 13px; flex-shrink: 0;
-        }
-        .toast-icon.success { background: #f0fdf4; color: #16a34a; }
-        .toast-icon.error   { background: #fef2f2; color: #dc2626; }
-        .toast-icon.warning { background: #fffbeb; color: #d97706; }
-        .toast-icon.info    { background: #eff6ff; color: #2563eb; }
-        .toast-body { flex: 1; min-width: 0; }
-        .toast-title { font-size: 13px; font-weight: 600; color: #0f172a; margin-bottom: 2px; font-family: 'Syne', sans-serif; }
-        .toast-msg { font-size: 12.5px; color: #64748b; line-height: 1.45; }
-        .toast-close { background: none; border: none; padding: 0; color: #cbd5e1; cursor: pointer; font-size: 13px; line-height: 1; margin-top: 1px; flex-shrink: 0; transition: color .15s; }
-        .toast-close:hover { color: #475569; }
-        .toast-progress { height: 3px; border-radius: 0 0 14px 14px; position: absolute; bottom: 0; left: 0; right: 0; overflow: hidden; }
-        .toast-progress-bar { height: 100%; transition: width linear; }
-        .toast-progress-bar.success { background: #16a34a; }
-        .toast-progress-bar.error   { background: #dc2626; }
-        .toast-progress-bar.warning { background: #d97706; }
-        .toast-progress-bar.info    { background: #2563eb; }
-
         /* ── TELEMÓVEL / TABLET: o menu passa a gaveta por cima do conteúdo ── */
         .sb-open-btn, .sb-backdrop { display: none; }
         @media (max-width: 991.98px) {
@@ -470,8 +435,6 @@
             .nav-item, .sb-dropdown-trigger { min-height: 44px; }
             .content-body { padding: 12px 4px; }
             .page-header { padding: 0 16px; height: auto; min-height: 56px; }
-            .toast-wrap { left: 16px; right: 16px; bottom: 16px; align-items: flex-end; }
-            .toast-item { min-width: 0; max-width: 100%; }
         }
         @media print { #sidebar, .sb-backdrop, .sb-open-btn { display: none !important; } }
     </style>
@@ -595,6 +558,8 @@
                 <div class="sb-dropdown-trigger" :class="open ? 'open' : ''" @click="open = !open">
                     <i class="fas fa-shopping-cart ni-icon"></i>
                     <span class="ni-text">Pedidos / Requisições</span>
+                    @can('acesso pedidos')<span class="ni-badge {{ $novidades['pedidos'] > 0 ? '' : 'is-zero' }}" data-novidades="pedidos" title="Pedidos internos com novidades">{{ $novidades['pedidos'] }}</span>
+                    <span class="sb-dot {{ $novidades['pedidos'] > 0 ? '' : 'is-zero' }}" data-novidades-dot="pedidos"></span>@endcan
                     <i class="fas fa-chevron-right sb-chevron"></i>
                 </div>
                 <div x-show="open" x-cloak x-collapse class="sb-dropdown-items">
@@ -602,6 +567,7 @@
                     @can('acesso pedidos')
                     <x-nav-link :href="route('compras.index')" :active="request()->routeIs('compras.index')" class="nav-item">
                         <i class="fas fa-list-ul ni-icon"></i><span class="ni-text">Pedidos Internos</span>
+                        <span class="ni-badge {{ $novidades['pedidos'] > 0 ? '' : 'is-zero' }}" data-novidades="pedidos">{{ $novidades['pedidos'] }}</span>
                     </x-nav-link>
                     @endcan
 
@@ -631,7 +597,7 @@
                 <div class="sb-flyout">
                     <div class="sb-flyout-label">Pedidos / Requisições</div>
                     @can('acesso pedidos')
-                    <a href="{{ route('compras.index') }}"><i class="fas fa-list-ul"></i> Pedidos Internos</a>
+                    <a href="{{ route('compras.index') }}"><i class="fas fa-list-ul"></i> Pedidos Internos <span class="ni-badge {{ $novidades['pedidos'] > 0 ? '' : 'is-zero' }}" data-novidades="pedidos">{{ $novidades['pedidos'] }}</span></a>
                     @endcan
                     @can('requisicoes-material')
                     <a href="{{ route('requisicoes-material.index') }}"><i class="fas fa-dolly"></i> Req. de Material</a>
@@ -908,39 +874,9 @@
 
 {{-- Scripts --}}
 <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
-<div class="toast-wrap" id="toastWrap"></div>
+@include('components.feedback')
 
 <script>
-    /* ── Toast ── */
-    function showToast(msg, type, title) {
-        type  = type  || 'success';
-        title = title || { success:'Sucesso', error:'Erro', warning:'Aviso', info:'Info' }[type];
-        var icons = { success:'fas fa-check-circle', error:'fas fa-times-circle', warning:'fas fa-exclamation-triangle', info:'fas fa-info-circle' };
-        var id = 'toast-' + Date.now();
-        var html =
-            '<div class="toast-item" id="'+id+'">' +
-              '<div class="toast-icon '+type+'"><i class="'+icons[type]+'"></i></div>' +
-              '<div class="toast-body"><div class="toast-title">'+title+'</div><div class="toast-msg">'+msg+'</div></div>' +
-              '<button class="toast-close" onclick="dismissToast(\''+id+'\')"><i class="fas fa-times"></i></button>' +
-              '<div class="toast-progress"><div class="toast-progress-bar '+type+'" style="width:100%" id="bar-'+id+'"></div></div>' +
-            '</div>';
-        $('#toastWrap').append(html);
-        var el = document.getElementById(id);
-        requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add('show'); }); });
-        var bar = document.getElementById('bar-'+id);
-        bar.style.transition = 'width 4s linear';
-        requestAnimationFrame(function(){ requestAnimationFrame(function(){ bar.style.width = '0%'; }); });
-        setTimeout(function(){ dismissToast(id); }, 4000);
-    }
-    function dismissToast(id) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        el.classList.add('hide');
-        setTimeout(function(){ if (el) el.remove(); }, 380);
-    }
-
-    {{-- Com ticket_url, o toast de sucesso é o da própria vista (traz o link "Imprimir ticket"); aqui só mostramos os restantes --}}
-
     /* ── Sidebar toggle ── */
     document.addEventListener('DOMContentLoaded', function () {
         var sidebar = document.getElementById('sidebar');
@@ -978,22 +914,85 @@
 @stack('scripts')
 <script src="{{ asset('js/balanca.js') }}"></script>
 @include('compras._lembrete')
-@can('aprovar-combustivel')
 <script>
-// Pedidos por aprovar: o número do menu actualiza-se sozinho
+/* ── Novidades: como no WhatsApp ──
+   O número aparece no menu, no título do separador "(3) …", no ícone do separador
+   e no ícone da app (quando o site está instalado como app no computador ou no tablet). */
 (function () {
-    setInterval(async () => {
-        if (document.hidden) return;
+    const URL_NOVIDADES = @js(route('novidades'));
+    const favicon = document.getElementById('faviconSigi');
+    const faviconOriginal = favicon ? favicon.href : null;
+    let imagem = null, ultimoTotal = null;
+
+    function pintar(sel, n) {
+        document.querySelectorAll(sel).forEach(b => {
+            if (!b.classList.contains('sb-dot')) b.textContent = n > 99 ? '99+' : n;
+            b.classList.toggle('is-zero', !(n > 0));
+        });
+    }
+
+    function desenharFavicon(n) {
+        if (!favicon || !faviconOriginal) return;
+        if (!(n > 0)) { favicon.href = faviconOriginal; return; }
+        const desenhar = () => {
+            try {
+                const c = document.createElement('canvas'); c.width = c.height = 32;
+                const g = c.getContext('2d');
+                if (imagem && imagem.complete && imagem.naturalWidth) g.drawImage(imagem, 0, 0, 32, 32);
+                const texto = n > 9 ? '9+' : String(n);
+                g.beginPath(); g.arc(22, 10, 10, 0, Math.PI * 2); g.fillStyle = '#c60a1a'; g.fill();
+                g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+                g.fillStyle = '#fff'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+                g.fillText(texto, 22, 11);
+                favicon.href = c.toDataURL('image/png');
+            } catch (e) { /* imagem de outro domínio: fica o ícone normal */ }
+        };
+        if (!imagem) { imagem = new Image(); imagem.onload = desenhar; imagem.onerror = desenhar; imagem.src = faviconOriginal; }
+        else desenhar();
+    }
+
+    function mostrar(d, inicio) {
+        const total = Number(d.total) || 0;
+        pintar('[data-novidades="pedidos"], [data-novidades-dot="pedidos"]', Number(d.pedidos) || 0);
+        if (document.querySelector('[data-por-aprovar]')) {
+            pintar('[data-por-aprovar]', Number(d.combustivel) || 0);
+            // A página de aprovações recarrega quando o número muda; ao abrir, já vem certo do servidor
+            if (!inicio) document.dispatchEvent(new CustomEvent('por-aprovar', { detail: Number(d.combustivel) || 0 }));
+        }
+        document.title = (total > 0 ? '(' + (total > 99 ? '99+' : total) + ') ' : '') + document.title.replace(/^\(\d+\+?\)\s*/, '');
+        if (total !== ultimoTotal) {
+            desenharFavicon(total);
+            try {
+                if (total > 0 && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {});
+                else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+            } catch (e) { /* navegador sem suporte */ }
+        }
+        ultimoTotal = total;
+        document.dispatchEvent(new CustomEvent('novidades', { detail: d }));
+    }
+
+    let aPedir = false;
+    async function atualizar() {
+        if (aPedir) return;
+        aPedir = true;
         try {
-            const r = await fetch(@js(route('fuel.aprovacoes.count')), { headers: { Accept: 'application/json' }, cache: 'no-store' });
-            if (!r.ok) return;
-            const n = (await r.json()).n;
-            document.querySelectorAll('[data-por-aprovar]').forEach(b => { b.textContent = n; b.classList.toggle('is-zero', n === 0); });
-            document.dispatchEvent(new CustomEvent('por-aprovar', { detail: n }));
-        } catch (e) { /* sem rede */ }
-    }, 10000);
+            const r = await fetch(URL_NOVIDADES, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (r.ok) mostrar(await r.json());
+        } catch (e) { /* sem rede: fica o último número */ }
+        aPedir = false;
+    }
+    // Qualquer página pode pedir uma actualização logo a seguir a abrir ou responder a algo
+    window.atualizarNovidades = atualizar;
+
+    mostrar(@json($novidades), true);
+    // Com a página à vista: a cada 15 s. Noutro separador continua, mais devagar, para o "(3)" aparecer no título
+    let ultimo = Date.now();
+    setInterval(() => {
+        const espera = document.hidden ? 60000 : 15000;
+        if (Date.now() - ultimo >= espera) { ultimo = Date.now(); atualizar(); }
+    }, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { ultimo = Date.now(); atualizar(); } });
 })();
 </script>
-@endcan
 </body>
 </html>

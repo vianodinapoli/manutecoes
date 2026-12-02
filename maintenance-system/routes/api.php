@@ -21,6 +21,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/eu', [AuthController::class, 'eu']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    // Contador de novidades: o número no ícone da app do tablet
+    Route::get('/novidades', \App\Http\Controllers\NovidadesController::class);
+
     // Stock
     Route::middleware('can:acesso stock')->group(function () {
         Route::get('/stock', [StockController::class, 'index']);

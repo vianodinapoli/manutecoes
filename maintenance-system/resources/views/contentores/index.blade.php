@@ -243,10 +243,11 @@
                                     data-c="{{ json_encode($dadosEdicao) }}">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <form action="{{ route('contentores.destroy', $c) }}" method="POST" class="d-inline"
-                                  onsubmit="return confirm('Apagar o contentor {{ $c->numero }}?')">
+                            <form action="{{ route('contentores.destroy', $c) }}" method="POST" class="d-inline">
                                 @csrf @method('DELETE')
-                                <button class="ct-act danger" title="Apagar"><i class="bi bi-trash"></i></button>
+                                <button class="ct-act danger" title="Apagar"
+                                        data-premir="Apagar o contentor {{ $c->numero }}?"
+                                        data-premir-texto="Não dá para desfazer."><i class="bi bi-trash"></i></button>
                             </form>
                         </td>
                     </tr>

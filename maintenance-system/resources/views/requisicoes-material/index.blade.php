@@ -262,34 +262,6 @@
 .predef-item-add { width:24px; height:24px; border-radius:6px; background:var(--fem-red); color:#fff; display:flex; align-items:center; justify-content:center; font-size:.65rem; flex-shrink:0; transition:transform .15s; }
 .predef-item:hover .predef-item-add { transform:scale(1.1); }
 
-/* ── Toast ── */
-.toast-req { position:fixed; top:24px; right:24px; z-index:99999; background:#fff; border-radius:12px; padding:16px 20px; display:flex; align-items:center; gap:12px; box-shadow:0 8px 32px rgba(0,0,0,.12); border-left:4px solid var(--fem-green); min-width:300px; transform:translateX(120%); transition:transform .35s cubic-bezier(.34,1.56,.64,1); }
-.toast-req.show  { transform:translateX(0); }
-.toast-req .t-icon { width:36px; height:36px; background:#f0fdf4; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--fem-green); font-size:1rem; flex-shrink:0; }
-.toast-req.error { border-left-color:#dc2626; }
-.toast-req.error .t-icon { background:#fef2f2; color:#dc2626; }
-.toast-req .t-text  { flex:1; }
-.toast-req .t-title { font-size:.82rem; font-weight:700; color:#1e293b; margin-bottom:2px; }
-.toast-req .t-sub   { font-size:.74rem; color:#94a3b8; }
-.toast-req .t-close { background:none; border:none; color:#94a3b8; cursor:pointer; font-size:1rem; padding:0; line-height:1; }
-
-/* ── Confirm overlay ── */
-.confirm-overlay { position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity .25s; backdrop-filter:blur(2px); }
-.confirm-overlay.open { opacity:1; pointer-events:all; }
-.confirm-box { background:#fff; border-radius:20px; max-width:400px; width:calc(100% - 32px); box-shadow:0 24px 64px rgba(0,0,0,.18); transform:scale(.93) translateY(10px); transition:transform .25s cubic-bezier(.34,1.56,.64,1); overflow:hidden; }
-.confirm-overlay.open .confirm-box { transform:scale(1) translateY(0); }
-.confirm-header { background:#fef2f2; padding:28px 28px 20px; text-align:center; border-bottom:1px solid #fecaca; }
-.confirm-icon   { width:56px; height:56px; background:#fee2e2; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.5rem; color:#dc2626; margin:0 auto 14px; }
-.confirm-title  { font-size:1.05rem; font-weight:700; color:#1e293b; margin-bottom:6px; }
-.confirm-sub    { font-size:.82rem; color:#94a3b8; line-height:1.6; }
-.confirm-body   { padding:20px 28px 24px; }
-.confirm-warning { display:flex; align-items:center; gap:8px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 14px; font-size:.78rem; color:#92400e; margin-bottom:20px; }
-.confirm-actions { display:flex; gap:10px; }
-.confirm-actions button { flex:1; padding:11px; border-radius:10px; font-size:.82rem; font-weight:600; border:none; cursor:pointer; transition:all .15s; display:flex; align-items:center; justify-content:center; gap:6px; }
-.btn-cancel-confirm { background:#f1f5f9; color:#475569; } .btn-cancel-confirm:hover { background:#e2e8f0; }
-.btn-delete-confirm { background:#dc2626; color:#fff; box-shadow:0 2px 8px rgba(220,38,38,.3); } .btn-delete-confirm:hover { background:#b91c1c; }
-.btn-delete-confirm:disabled { background:#f87171; cursor:not-allowed; box-shadow:none; }
-
 /* ── Gestão predefinições modal ── */
 .predef-manage-item { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f1f3f5; }
 .predef-manage-item:last-child { border-bottom:none; }
@@ -684,8 +656,9 @@
                                
                                 <button class="action-btn text-danger border-danger border-opacity-25 btn-delete"
                                     data-id="{{ $req->id }}"
-                                    data-num="#{{ str_pad($req->id, 4, '0', STR_PAD_LEFT) }}"
-                                    title="Eliminar">
+                                    title="Eliminar"
+                                    data-premir="Eliminar a requisição #{{ str_pad($req->id, 4, '0', STR_PAD_LEFT) }}?"
+                                    data-premir-texto="Não dá para desfazer.">
                                     <i class="fas fa-trash"></i>
                                 </button>
                             @endcan
@@ -1125,40 +1098,6 @@
 </div>
 
 
-{{-- TOAST --}}
-<div class="toast-req" id="toastSuccess">
-    <div class="t-icon"><i class="fas fa-check" id="toastIcon"></i></div>
-    <div class="t-text">
-        <div class="t-title" id="toastTitle">Operação concluída</div>
-        <div class="t-sub"   id="toastSub">Requisição guardada com sucesso.</div>
-    </div>
-    <button class="t-close" onclick="closeToast()"><i class="fas fa-times"></i></button>
-</div>
-
-{{-- CONFIRM DELETE OVERLAY --}}
-<div class="confirm-overlay" id="confirmOverlay">
-    <div class="confirm-box">
-        <div class="confirm-header">
-            <div class="confirm-icon"><i class="fas fa-trash"></i></div>
-            <div class="confirm-title">Eliminar requisição?</div>
-            <div class="confirm-sub">Tens a certeza que queres eliminar <strong id="confirmLabel"></strong>?</div>
-        </div>
-        <div class="confirm-body">
-            <div class="confirm-warning">
-                <i class="fas fa-exclamation-triangle"></i>
-                Esta acção é irreversível e não pode ser desfeita.
-            </div>
-            <div class="confirm-actions">
-                <button class="btn-cancel-confirm" onclick="closeConfirm()">
-                    <i class="fas fa-times"></i> Cancelar
-                </button>
-                <button class="btn-delete-confirm" id="confirmOkBtn">
-                    <i class="fas fa-trash"></i> Eliminar
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
 @endsection
 
 
@@ -1785,51 +1724,25 @@ $('#btnGuardarEditCarga').on('click', function () {
 // ════════════════════════════════════════════
 // Eliminar
 // ════════════════════════════════════════════
-let _deleteId = null;
-
+// Confirmado ao manter premido (data-premir); a linha some só depois da resposta
 $(document).on('click', '.btn-delete', function () {
-    _deleteId = $(this).data('id');
-    $('#confirmLabel').text($(this).data('num'));
-    $('#confirmOkBtn').prop('disabled', false).html('<i class="fas fa-trash"></i> Eliminar');
-    $('#confirmOverlay').addClass('open');
-});
-
-$('#confirmOkBtn').on('click', function () {
-    $(this).prop('disabled', true)
-        .html('<span class="spinner-border spinner-border-sm me-1"></span> A eliminar...');
+    const btn = $(this), id = btn.data('id');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
 
     $.ajax({
-        url:    `/requisicoes-material/${_deleteId}`,
+        url:    `/requisicoes-material/${id}`,
         method: 'POST',
         data:   { _token: '{{ csrf_token() }}', _method: 'DELETE' },
         success() {
-            closeConfirm();
-            table.row(`tr[data-req-id="${_deleteId}"]`).remove().draw();
-            showToast('Requisição eliminada com sucesso.', false);
+            table.row(`tr[data-req-id="${id}"]`).remove().draw();
+            showToast('Requisição eliminada.', 'success');
         },
-        error(xhr) {
-            closeConfirm();
-            showToast('Erro ao eliminar a requisição.', true);
+        error() {
+            btn.prop('disabled', false).html('<i class="fas fa-trash"></i>');
+            showToast('Não foi possível eliminar a requisição.', 'error');
         },
     });
 });
 
-$('#confirmOverlay').on('click', function (e) { if (e.target === this) closeConfirm(); });
-$(document).on('keydown', e => { if (e.key === 'Escape') closeConfirm(); });
-function closeConfirm() { $('#confirmOverlay').removeClass('open'); }
-
-// ════════════════════════════════════════════
-// Toast
-// ════════════════════════════════════════════
-function showToast(msg, isError = false) {
-    const toast = $('#toastSuccess');
-    toast.toggleClass('error', isError);
-    $('#toastIcon').attr('class', isError ? 'fas fa-times' : 'fas fa-check');
-    $('#toastTitle').text(isError ? 'Ocorreu um erro' : 'Operação concluída');
-    $('#toastSub').text(msg);
-    toast.addClass('show');
-    setTimeout(closeToast, 4000);
-}
-function closeToast() { $('#toastSuccess').removeClass('show'); }
 </script>
 @endpush

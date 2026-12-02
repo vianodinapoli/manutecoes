@@ -45,7 +45,7 @@
             <form action="{{ route('operations.destroy', $operation) }}" method="POST" class="m-0">
                 @csrf @method('DELETE')
                 <button class="btn btn-outline-danger btn-sm fw-bold" style="border-radius:7px;font-size:.75rem;"
-                        onclick="return confirm('Eliminar esta operação planeada?')">
+                        data-premir="Eliminar esta operação planeada?" data-premir-texto="Não dá para desfazer.">
                     <i class="bi bi-trash3 me-1"></i>Eliminar
                 </button>
             </form>
@@ -54,7 +54,7 @@
             <form action="{{ route('operations.start', $operation) }}" method="POST" class="m-0">
                 @csrf @method('PATCH')
                 <button class="btn btn-success btn-sm fw-bold shadow-sm" style="border-radius:7px;font-size:.75rem;"
-                        onclick="return confirm('Iniciar a descarga? Depois de iniciada, o plano fica bloqueado.')">
+                        data-premir="Iniciar a descarga?" data-premir-texto="Depois de iniciada, o plano fica bloqueado." data-premir-tipo="aviso">
                     <i class="bi bi-play-circle me-1"></i>Iniciar descarga
                 </button>
             </form>

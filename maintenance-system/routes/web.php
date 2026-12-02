@@ -52,6 +52,9 @@ Route::prefix('dashboard')->middleware('auth')->group(function () {
 // ── Rotas protegidas ────────────────────────────────────────
 Route::middleware('auth')->group(function () {
 
+    // Contador de novidades (menu, separador e ícone da app)
+    Route::get('/novidades', \App\Http\Controllers\NovidadesController::class)->name('novidades');
+
     // Perfil
     Route::get('/profile',    [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile',  [ProfileController::class, 'update'])->name('profile.update');

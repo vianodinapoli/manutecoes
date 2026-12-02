@@ -201,10 +201,11 @@
                                     <i class="bi bi-pencil-fill"></i> Editar
                                 </button>
                                 @if(!$isSelf)
-                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
-                                      onsubmit="return confirm('Apagar {{ addslashes($user->name) }} permanentemente?')">
+                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="btn-del" title="Eliminar">
+                                    <button type="submit" class="btn-del" title="Eliminar"
+                                            data-premir="Apagar {{ $user->name }}?"
+                                            data-premir-texto="O utilizador é apagado permanentemente.">
                                         <i class="bi bi-trash3"></i>
                                     </button>
                                 </form>

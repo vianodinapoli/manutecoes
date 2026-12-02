@@ -228,15 +228,6 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
 .lbl-b{font-size:.68rem;font-weight:400;color:#64748b}
 .lbl-b small{font-weight:300;color:#94a3b8}
 
-/* ── Modal de confirmação ────────────────────────────── */
-.confirm-icon{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;
-              justify-content:center;font-size:1.35rem;margin:0 auto 12px}
-.confirm-icon.perigo{background:#fee2e2;color:#dc3545}
-.confirm-icon.aviso{background:#fef3c7;color:#b45309}
-.confirm-icon.info{background:#e0ecff;color:#0d6efd}
-#confirmarTitulo{font-size:.9rem;font-weight:500;color:#1e293b}
-#confirmarTexto{color:#64748b;font-size:.74rem;margin-bottom:0}
-
 /* ── Modais sem zoom ao tocar (o deslizar está em x-modais-rolar) ──────── */
 @media (max-width:767.98px){
     .modal input,.modal select,.modal textarea,.fi select,.fi input{font-size:16px !important}
@@ -285,15 +276,11 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <i class="bi bi-pencil"></i>Editar Operação
                 </button>
 
-                <form action="{{ route('operations.archiveOperation', $operation) }}" method="POST" class="m-0"
-                      data-confirm
-                      data-confirm-tipo="aviso"
-                      data-confirm-icone="bi-archive"
-                      data-confirm-titulo="Arquivar esta operação?"
-                      data-confirm-texto="A operação do navio {{ $operation->navio }} vai para o Arquivo e deixa de aceitar novas descargas. Pode reactivá-la quando quiser."
-                      data-confirm-ok="Sim, arquivar">
+                <form action="{{ route('operations.archiveOperation', $operation) }}" method="POST" class="m-0">
                     @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-outline-dark btn-op">
+                    <button type="submit" class="btn btn-outline-dark btn-op"
+                            data-premir="Arquivar esta operação?" data-premir-tipo="aviso"
+                            data-premir-texto="A operação do navio {{ $operation->navio }} vai para o Arquivo e deixa de aceitar novas descargas. Pode reactivá-la quando quiser.">
                         <i class="bi bi-archive"></i>Arquivar
                     </button>
                 </form>
@@ -303,15 +290,11 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <i class="bi bi-plus-lg"></i>Nova Descarga
                 </button>
             @else
-                <form action="{{ route('operations.restore', $operation) }}" method="POST" class="m-0"
-                      data-confirm
-                      data-confirm-tipo="info"
-                      data-confirm-icone="bi-arrow-counterclockwise"
-                      data-confirm-titulo="Reactivar esta operação?"
-                      data-confirm-texto="A operação do navio {{ $operation->navio }} volta a ficar em curso e poderá registar novas descargas."
-                      data-confirm-ok="Sim, reactivar">
+                <form action="{{ route('operations.restore', $operation) }}" method="POST" class="m-0">
                     @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-outline-warning btn-op">
+                    <button type="submit" class="btn btn-outline-warning btn-op"
+                            data-premir="Reactivar esta operação?" data-premir-tipo="info"
+                            data-premir-texto="A operação do navio {{ $operation->navio }} volta a ficar em curso e poderá registar novas descargas.">
                         <i class="bi bi-arrow-counterclockwise"></i>Reactivar
                     </button>
                 </form>
@@ -763,16 +746,12 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                                 <i class="bi bi-pencil"></i>
                             </button>
                             @if(auth()->user()?->hasRole('super-admin'))
-                            <form action="{{ route('discharges.destroy', $d->id) }}" method="POST" class="m-0"
-                                  data-confirm
-                                  data-confirm-tipo="perigo"
-                                  data-confirm-icone="bi-trash3"
-                                  data-confirm-titulo="Eliminar este registo?"
-                                  data-confirm-texto="A descarga #{{ $d->id }} (guia {{ $d->numero_guia }}, motorista {{ $d->motorista }}) será eliminada. Esta acção não pode ser desfeita."
-                                  data-confirm-ok="Sim, eliminar">
+                            <form action="{{ route('discharges.destroy', $d->id) }}" method="POST" class="m-0">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="ab text-danger border-danger border-opacity-25"
-                                        title="Eliminar" aria-label="Eliminar descarga">
+                                        title="Eliminar" aria-label="Eliminar descarga"
+                                        data-premir="Eliminar este registo?"
+                                        data-premir-texto="A descarga #{{ $d->id }} (guia {{ $d->numero_guia }}, motorista {{ $d->motorista }}) será eliminada. Não dá para desfazer.">
                                     <i class="bi bi-trash3"></i>
                                 </button>
                             </form>
@@ -1016,27 +995,6 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
     </div>
 </div>
 
-{{-- MODAL DE CONFIRMAÇÃO (apagar, arquivar, reactivar) --}}
-<div class="modal fade" id="confirmarModal" tabindex="-1" aria-labelledby="confirmarTitulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="--bs-modal-width:380px;">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-body text-center p-4">
-                <div class="confirm-icon perigo" id="confirmarIconeBox"><i class="bi bi-trash3" id="confirmarIcone"></i></div>
-                <h2 class="h5" id="confirmarTitulo">Tem a certeza?</h2>
-                <p id="confirmarTexto"></p>
-                <div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
-                    <button type="button" class="btn btn-light border btn-op flex-fill" data-bs-dismiss="modal">
-                        <i class="bi bi-x-lg"></i>Cancelar
-                    </button>
-                    <button type="button" class="btn btn-danger btn-op flex-fill" id="confirmarOk">
-                        <i class="bi bi-check-lg" id="confirmarOkIcone"></i><span>Confirmar</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
 {{-- MODAL EDITAR OPERAÇÃO --}}
 @unless($readonly)
     @include('operations._modal')
@@ -1159,77 +1117,6 @@ document.addEventListener('show.bs.modal', function (e) {
     const dlg = e.target.querySelector('.modal-dialog');
     if (dlg) dlg.classList.add('modal-dialog-centered');
 });
-
-/* ── Confirmação amigável (formulários com data-confirm)
-   Delegado ao documento: continua a funcionar depois de cada actualização da tabela. ── */
-(function () {
-    const modalEl = document.getElementById('confirmarModal');
-    const okBtn   = document.getElementById('confirmarOk');
-    const TIPOS = {
-        perigo: { icone: 'bi-trash3',                btn: 'btn-danger'  },
-        aviso:  { icone: 'bi-archive',               btn: 'btn-warning' },
-        info:   { icone: 'bi-arrow-counterclockwise', btn: 'btn-primary' },
-    };
-    let pendente = null; // { acao, token, metodo }
-
-    function submeter(p) {
-        const f = document.createElement('form');
-        f.method = 'POST';
-        f.action = p.acao;
-        f.style.display = 'none';
-        [['_token', p.token], ['_method', p.metodo]].forEach(([n, v]) => {
-            if (!v) return;
-            const i = document.createElement('input');
-            i.type = 'hidden'; i.name = n; i.value = v;
-            f.appendChild(i);
-        });
-        document.body.appendChild(f);
-        f.submit();
-    }
-
-    document.addEventListener('submit', function (e) {
-        const form = e.target;
-        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) return;
-        e.preventDefault();
-
-        pendente = {
-            acao: form.action,
-            token: (form.querySelector('input[name="_token"]') || {}).value,
-            metodo: (form.querySelector('input[name="_method"]') || {}).value,
-        };
-        const tipo   = TIPOS[form.dataset.confirmTipo] ? form.dataset.confirmTipo : 'perigo';
-        const icone  = form.dataset.confirmIcone || TIPOS[tipo].icone;
-        const titulo = form.dataset.confirmTitulo || 'Tem a certeza?';
-        const texto  = form.dataset.confirmTexto || 'Esta acção não pode ser desfeita.';
-        const ok     = form.dataset.confirmOk || 'Confirmar';
-
-        // Sem Bootstrap JS: usa a confirmação simples do navegador
-        if (!(window.bootstrap && window.bootstrap.Modal)) {
-            if (window.confirm(titulo + '\n\n' + texto)) submeter(pendente);
-            pendente = null;
-            return;
-        }
-
-        document.getElementById('confirmarTitulo').textContent = titulo;
-        document.getElementById('confirmarTexto').textContent = texto;
-        document.getElementById('confirmarIconeBox').className = 'confirm-icon ' + tipo;
-        document.getElementById('confirmarIcone').className = 'bi ' + icone;
-        okBtn.className = 'btn btn-op flex-fill ' + TIPOS[tipo].btn;
-        document.getElementById('confirmarOkIcone').className = 'bi ' + icone;
-        okBtn.querySelector('span').textContent = ok;
-        okBtn.disabled = false;
-        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
-    });
-
-    okBtn.addEventListener('click', function () {
-        if (!pendente) return;
-        okBtn.disabled = true;
-        okBtn.querySelector('span').textContent = 'A processar...';
-        submeter(pendente);
-    });
-
-    modalEl.addEventListener('hidden.bs.modal', function () { pendente = null; });
-})();
 
 /* ── Alerta de tempo: camiões que saíram do porto e ainda não chegaram à balança ── */
 function atualizarSla() {

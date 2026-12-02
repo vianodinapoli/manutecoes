@@ -47,12 +47,6 @@
     .op-del{position:relative;z-index:2;margin:0}   /* acima do link que cobre o cartão */
     .op-del .btn{border-radius:8px;font-size:.74rem;font-weight:600;min-height:32px;padding:.25rem .6rem}
 
-    /* ── Modal de confirmação ────────────────────────────── */
-    .confirm-icon{width:54px;height:54px;border-radius:50%;background:#fee2e2;color:#dc3545;
-                  display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 12px}
-    #confirmarTitulo{font-size:1rem;font-weight:700;color:#1e293b}
-    #confirmarTexto{color:#64748b;font-size:.82rem;margin-bottom:0}
-
     /* ── Modais sem zoom ao tocar (o deslizar está em x-modais-rolar) ──────── */
     @media (max-width:767.98px){
         /* 16px evita o zoom automático do iPhone/iPad ao tocar num campo */
@@ -190,16 +184,14 @@
                         <span class="op-open"><i class="bi bi-arrow-right-circle"></i>Abrir operação</span>
 
                         @if($podeApagar)
-                        <form method="POST" action="{{ route('operations.destroy', $op) }}" class="op-del"
-                              data-confirm
-                              data-confirm-titulo="{{ $nCamioes > 0 ? 'Apagar operação com camiões?' : 'Apagar esta operação?' }}"
-                              data-confirm-texto="{{ $nCamioes > 0
-                                  ? 'ATENÇÃO: a operação do navio '.$op->navio.' tem '.$nCamioes.' '.($nCamioes === 1 ? 'camião registado' : 'camiões registados').'. Todos os camiões, pesagens e a carta nova serão apagados. Esta acção não pode ser desfeita.'
-                                  : 'A operação do navio '.$op->navio.' será apagada. Esta acção não pode ser desfeita.' }}"
-                              data-confirm-ok="Sim, apagar">
+                        <form method="POST" action="{{ route('operations.destroy', $op) }}" class="op-del">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Apagar a operação {{ $op->navio }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Apagar a operação {{ $op->navio }}"
+                                    data-premir="{{ $nCamioes > 0 ? 'Apagar operação com camiões?' : 'Apagar esta operação?' }}"
+                                    data-premir-texto="{{ $nCamioes > 0
+                                        ? 'A operação do navio '.$op->navio.' tem '.$nCamioes.' '.($nCamioes === 1 ? 'camião registado' : 'camiões registados').'. Todos os camiões, pesagens e a carta nova serão apagados. Não dá para desfazer.'
+                                        : 'A operação do navio '.$op->navio.' será apagada. Não dá para desfazer.' }}">
                                 <i class="bi bi-trash3"></i><span class="ms-1">Apagar</span>
                             </button>
                         </form>
@@ -219,27 +211,6 @@
                 </div>
             </div>
             @endforelse
-        </div>
-    </div>
-</div>
-
-{{-- Modal de confirmação (apagar e acções semelhantes) --}}
-<div class="modal fade" id="confirmarModal" tabindex="-1" aria-labelledby="confirmarTitulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="--bs-modal-width:400px;">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-body text-center p-4">
-                <div class="confirm-icon"><i class="bi bi-trash3"></i></div>
-                <h2 class="h5" id="confirmarTitulo">Tem a certeza?</h2>
-                <p id="confirmarTexto"></p>
-                <div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
-                    <button type="button" class="btn btn-light border btn-op flex-fill" data-bs-dismiss="modal">
-                        <i class="bi bi-x-lg"></i>Cancelar
-                    </button>
-                    <button type="button" class="btn btn-danger btn-op flex-fill" id="confirmarOk">
-                        <i class="bi bi-trash3"></i><span>Sim, apagar</span>
-                    </button>
-                </div>
-            </div>
         </div>
     </div>
 </div>
@@ -278,66 +249,6 @@
 
     // Depois de cada actualização automática, recalcula tempos e cores
     document.addEventListener('auto-refresh:feito', atualizarAlertas);
-
-    // ── Confirmação amigável (formulários com data-confirm) ──────────
-    // Delegado ao documento: continua a funcionar depois de cada actualização da lista.
-    (function () {
-        const modalEl = document.getElementById('confirmarModal');
-        const okBtn = document.getElementById('confirmarOk');
-        let pendente = null; // { acao, token, metodo }
-
-        function submeter(p) {
-            const f = document.createElement('form');
-            f.method = 'POST';
-            f.action = p.acao;
-            f.style.display = 'none';
-            [['_token', p.token], ['_method', p.metodo]].forEach(([n, v]) => {
-                if (!v) return;
-                const i = document.createElement('input');
-                i.type = 'hidden'; i.name = n; i.value = v;
-                f.appendChild(i);
-            });
-            document.body.appendChild(f);
-            f.submit();
-        }
-
-        document.addEventListener('submit', function (e) {
-            const form = e.target;
-            if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) return;
-            e.preventDefault();
-
-            pendente = {
-                acao: form.action,
-                token: (form.querySelector('input[name="_token"]') || {}).value,
-                metodo: (form.querySelector('input[name="_method"]') || {}).value,
-            };
-            const titulo = form.dataset.confirmTitulo || 'Tem a certeza?';
-            const texto = form.dataset.confirmTexto || 'Esta acção não pode ser desfeita.';
-            const ok = form.dataset.confirmOk || 'Confirmar';
-
-            // Sem Bootstrap JS: usa a confirmação simples do navegador
-            if (!(window.bootstrap && window.bootstrap.Modal)) {
-                if (window.confirm(titulo + '\n\n' + texto)) submeter(pendente);
-                pendente = null;
-                return;
-            }
-
-            document.getElementById('confirmarTitulo').textContent = titulo;
-            document.getElementById('confirmarTexto').textContent = texto;
-            okBtn.querySelector('span').textContent = ok;
-            okBtn.disabled = false;
-            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        });
-
-        okBtn.addEventListener('click', function () {
-            if (!pendente) return;
-            okBtn.disabled = true;
-            okBtn.querySelector('span').textContent = 'A apagar...';
-            submeter(pendente);
-        });
-
-        modalEl.addEventListener('hidden.bs.modal', function () { pendente = null; });
-    })();
 
     // ── Todos os modais ficam centrados e com scroll interno ─────────
     document.addEventListener('show.bs.modal', function (e) {

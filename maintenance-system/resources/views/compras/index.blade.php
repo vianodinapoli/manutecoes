@@ -483,195 +483,6 @@
             box-shadow: 0 4px 10px rgba(198, 10, 26, .3)
         }
 
-        /* ── Toast ── */
-        .toast-success {
-            position: fixed;
-            top: 24px;
-            right: 24px;
-            z-index: 99999;
-            background: #fff;
-            border-radius: 12px;
-            padding: 16px 20px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, .12);
-            border-left: 4px solid #16a34a;
-            min-width: 300px;
-            transform: translateX(120%);
-            transition: transform 0.35s cubic-bezier(.34, 1.56, .64, 1)
-        }
-
-        .toast-success.show {
-            transform: translateX(0)
-        }
-
-        .toast-icon {
-            width: 36px;
-            height: 36px;
-            background: #f0fdf4;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #16a34a;
-            font-size: 1rem;
-            flex-shrink: 0
-        }
-
-        .toast-text {
-            flex: 1
-        }
-
-        .toast-title {
-            font-size: .82rem;
-            font-weight: 700;
-            color: #1e293b;
-            margin-bottom: 2px
-        }
-
-        .toast-sub {
-            font-size: .74rem;
-            color: #94a3b8
-        }
-
-        .toast-close {
-            background: none;
-            border: none;
-            color: #94a3b8;
-            cursor: pointer;
-            font-size: 1rem;
-            padding: 0;
-            line-height: 1
-        }
-
-        .toast-close:hover {
-            color: #475569
-        }
-
-        /* ── Confirm modal ── */
-        .confirm-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, .5);
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity .25s
-        }
-
-        .confirm-overlay.open {
-            opacity: 1;
-            pointer-events: all
-        }
-
-        .confirm-box {
-            background: #fff;
-            border-radius: 20px;
-            max-width: 400px;
-            width: calc(100% - 32px);
-            box-shadow: 0 24px 64px rgba(0, 0, 0, .18);
-            transform: scale(.93) translateY(10px);
-            transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
-            overflow: hidden
-        }
-
-        .confirm-overlay.open .confirm-box {
-            transform: scale(1) translateY(0)
-        }
-
-        .confirm-header {
-            background: #fef2f2;
-            padding: 28px 28px 20px;
-            text-align: center;
-            border-bottom: 1px solid #fecaca
-        }
-
-        .confirm-icon {
-            width: 56px;
-            height: 56px;
-            background: #fee2e2;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
-            color: #dc2626;
-            margin: 0 auto 14px
-        }
-
-        .confirm-title {
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #1e293b;
-            margin-bottom: 6px
-        }
-
-        .confirm-sub {
-            font-size: .82rem;
-            color: #94a3b8;
-            line-height: 1.6
-        }
-
-        .confirm-body {
-            padding: 20px 28px 24px
-        }
-
-        .confirm-warning {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: #fffbeb;
-            border: 1px solid #fde68a;
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-size: .78rem;
-            color: #92400e;
-            margin-bottom: 20px
-        }
-
-        .confirm-actions {
-            display: flex;
-            gap: 10px
-        }
-
-        .confirm-actions button {
-            flex: 1;
-            padding: 11px;
-            border-radius: 10px;
-            font-size: .82rem;
-            font-weight: 600;
-            border: none;
-            cursor: pointer;
-            transition: all .15s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px
-        }
-
-        .btn-cancel-confirm {
-            background: #f1f5f9;
-            color: #475569
-        }
-
-        .btn-cancel-confirm:hover {
-            background: #e2e8f0
-        }
-
-        .btn-delete-confirm {
-            background: #dc2626;
-            color: #fff;
-            box-shadow: 0 2px 8px rgba(220, 38, 38, .3)
-        }
-
-        .btn-delete-confirm:hover {
-            background: #b91c1c
-        }
-
         /* ── Modal detalhes ── */
         .modal-header-fem {
             background: #c60a1a;
@@ -1133,7 +944,8 @@
                                             <button type="button"
                                                 class="action-btn text-danger border-danger border-opacity-25 btn-delete"
                                                 title="Eliminar" data-form="deleteForm-{{ $compra->id }}"
-                                                data-label="#{{ $compra->id }}">
+                                                data-premir="Apagar a compra #{{ $compra->id }}?"
+                                                data-premir-texto="Todos os itens e anexos associados são removidos. Não dá para desfazer.">
                                                 <i class="bi bi-trash3"></i>
                                             </button>
                                         @endif
@@ -1149,42 +961,6 @@
             </div>
         </div>
 
-    </div>
-
-    {{-- TOAST --}}
-    <div class="toast-success" id="toastSuccess">
-        <div class="toast-icon"><i class="bi bi-check-lg"></i></div>
-        <div class="toast-text">
-            <div class="toast-title">Compra eliminada</div>
-            <div class="toast-sub">O registo foi removido com sucesso.</div>
-        </div>
-        <button class="toast-close" onclick="closeToast()"><i class="bi bi-x-lg"></i></button>
-    </div>
-
-    {{-- MODAL CONFIRMAÇÃO ELIMINAR --}}
-    <div class="confirm-overlay" id="confirmOverlay">
-        <div class="confirm-box">
-            <div class="confirm-header">
-                <div class="confirm-icon"><i class="bi bi-trash3-fill"></i></div>
-                <div class="confirm-title">Apagar solicitação?</div>
-                <div class="confirm-sub">Tens a certeza que queres eliminar a compra <strong
-                        id="confirmLabel"></strong>?</div>
-            </div>
-            <div class="confirm-body">
-                <div class="confirm-warning">
-                    <i class="bi bi-exclamation-triangle-fill"></i>
-                    Esta acção é irreversível. Todos os itens e anexos associados serão removidos.
-                </div>
-                <div class="confirm-actions">
-                    <button class="btn-cancel-confirm" onclick="closeConfirm()">
-                        <i class="bi bi-x-lg"></i> Cancelar
-                    </button>
-                    <button class="btn-delete-confirm" id="confirmOkBtn">
-                        <i class="bi bi-trash3"></i> Apagar
-                    </button>
-                </div>
-            </div>
-        </div>
     </div>
 
     {{-- MODAL DETALHES --}}
@@ -1342,45 +1118,20 @@
     <script src="https://cdn.datatables.net/v/bs5/dt-2.0.8/datatables.min.js"></script>
 
     <script>
-        var _deleteFormId = null;
         var _activeMenu = null;
         var podeEditarItens =
             {{ auth()->user()->hasRole('super-admin') || auth()->user()->hasRole('gestor') ? 'true' : 'false' }};
 
-        /* ── Toast ── */
-        function showToast() {
-            document.getElementById('toastSuccess').classList.add('show');
-            setTimeout(closeToast, 4000);
-        }
-
-        function closeToast() {
-            document.getElementById('toastSuccess').classList.remove('show');
-        }
         @if (session('deleted'))
             document.addEventListener('DOMContentLoaded', function() {
-                showToast();
+                showToast('O registo foi removido.', 'success', 'Compra eliminada');
             });
         @endif
 
-        /* ── Confirm delete ── */
+        /* ── Eliminar: confirmado ao manter premido (data-premir) ── */
         $(document).on('click', '.btn-delete', function() {
-            _deleteFormId = $(this).data('form');
-            $('#confirmLabel').text($(this).data('label'));
-            $('#confirmOverlay').addClass('open');
+            $('#' + $(this).data('form')).submit();
         });
-        $('#confirmOkBtn').on('click', function() {
-            if (_deleteFormId) $('#' + _deleteFormId).submit();
-        });
-        $('#confirmOverlay').on('click', function(e) {
-            if (e.target === this) closeConfirm();
-        });
-        $(document).on('keydown', function(e) {
-            if (e.key === 'Escape') closeConfirm();
-        });
-
-        function closeConfirm() {
-            $('#confirmOverlay').removeClass('open');
-        }
 
         /* ── Status dropdown ── */
         function toggleStatusDropdown(btn, id) {
@@ -1738,7 +1489,8 @@
             linha.replaceChildren();
             delete linha.dataset.visto;
             erro.hidden = true;
-            carregar();
+            // Abrir marca como lido: o número do menu e do separador baixa logo
+            carregar().then(() => window.atualizarNovidades?.());
             clearInterval(t);
             t = setInterval(carregar, 8000);
             b.parentElement.querySelector('.badge.bg-danger')?.closest('div')?.remove();

@@ -79,7 +79,7 @@
                                 <form action="{{ route('operations.restore', $op) }}" method="POST" class="m-0">
                                     @csrf @method('PATCH')
                                     <button class="btn btn-outline-warning btn-sm py-0 px-2" title="Reactivar"
-                                            onclick="return confirm('Reactivar esta operação?')">
+                                            data-premir="Reactivar esta operação?" data-premir-tipo="info">
                                         <i class="bi bi-arrow-counterclockwise"></i>
                                     </button>
                                 </form>

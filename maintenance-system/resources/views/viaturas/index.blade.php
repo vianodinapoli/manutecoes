@@ -212,10 +212,6 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .doc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 20px; font-size: 12.5px; color: var(--navy-mid); background: var(--navy-ghost); cursor: pointer; text-decoration: none; transition: all var(--transition); }
 .doc-chip:hover { background: var(--navy-pale); border-color: var(--navy-light); }
 
-.toast-wrap { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
-.toast { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: var(--radius); background: var(--navy); color: #fff; font-size: 13.5px; font-weight: 500; box-shadow: var(--shadow-lg); animation: slideUp .22s ease; min-width: 260px; }
-.toast.success { background: #065f46; }
-.toast.error   { background: #991b1b; }
 
 @@media (max-width: 900px) {
     .stats-row { grid-template-columns: 1fr 1fr; }
@@ -245,7 +241,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
     /* Esconder tudo menos o conteúdo de impressão */
     body > *:not(#printArea) { display: none !important; }
     #sidebar, nav, .page-top-actions, .card-header-right,
-    .action-group, .vt-overlay, .toast-wrap { display: none !important; }
+    .action-group, .vt-overlay { display: none !important; }
 
     #printArea {
         display: block !important;
@@ -427,7 +423,8 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                                 </button>
                                 <button class="btn btn-ghost btn-icon btn-sm" title="Eliminar"
-                                    data-id="{{ $v->id }}" data-mat="{{ $v->matricula }}" onclick="confirmarEliminar(this.dataset.id, this.dataset.mat)" style="color:var(--red)">
+                                    data-id="{{ $v->id }}" onclick="confirmarEliminar(this.dataset.id)" style="color:var(--red)"
+                                    data-premir="Eliminar a viatura {{ $v->matricula }}?" data-premir-texto="Todos os documentos associados são apagados permanentemente.">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
                                 </button>
                             </div>
@@ -876,36 +873,10 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
     </div>
 </div>
 
-<div class="vt-overlay" id="modalEliminar">
-    <div class="vt-modal vt-modal-sm">
-        <div class="vt-modal-header">
-            <div class="vt-modal-header-left">
-                <div class="vt-modal-icon" style="background:var(--red-bg);color:var(--red)">🗑️</div>
-                <div>
-                    <div class="vt-modal-title">Eliminar Viatura</div>
-                    <div class="vt-modal-subtitle">Esta acção é irreversível</div>
-                </div>
-            </div>
-            <button class="vt-modal-close" onclick="fecharModal('modalEliminar')">×</button>
-        </div>
-        <div class="vt-modal-body">
-            <p style="color:var(--ink-mid);font-size:14px;line-height:1.6">
-                Tem a certeza que pretende eliminar a viatura com matrícula
-                <strong id="eliminarMat" style="color:var(--navy);font-family:var(--font-mono)">—</strong>?
-                <br>Todos os documentos associados serão apagados permanentemente.
-            </p>
-        </div>
-        <div class="vt-modal-footer">
-            <button class="btn btn-secondary" onclick="fecharModal('modalEliminar')">Cancelar</button>
-            <form id="formEliminar" method="POST" style="display:inline">
-                @csrf @method('DELETE')
-                <button type="submit" class="btn btn-danger">Sim, eliminar</button>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="toast-wrap" id="toastWrap"></div>
+{{-- Eliminar viatura: confirmado ao manter premido o botão da linha --}}
+<form id="formEliminar" method="POST" class="d-none">
+    @csrf @method('DELETE')
+</form>
 
 @endsection
 
@@ -917,14 +888,8 @@ function fecharModal(id) { const el = document.getElementById(id); if (!el) retu
 document.querySelectorAll('.vt-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) fecharModal(o.id); }));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.vt-overlay.active').forEach(m => fecharModal(m.id)); });
 
-function toast(msg, type = '') {
-    const w = document.getElementById('toastWrap');
-    const t = document.createElement('div');
-    t.className = `toast ${type}`;
-    t.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span> ${msg}`;
-    w.appendChild(t);
-    setTimeout(() => t.remove(), 3500);
-}
+// Avisos: usa a faixa comum do layout
+function toast(msg, type = '') { showToast(msg, type || 'info'); }
 
 /* ── Dados ── */
 const _viaturas = @json($viaturas);
@@ -1014,7 +979,7 @@ function abrirModalEditar(id) {
     renderizarTags();
     const ef = document.getElementById('existingFiles'); ef.innerHTML = '';
     const docs = Array.isArray(v.documentos) ? v.documentos : [];
-    docs.forEach(d => { const nome = d.nome||d.name||d.original_name||'Ficheiro'; ef.innerHTML += '<div class="file-item"><span class="file-icon">'+fileIcon(nome)+'</span><div class="file-info"><div class="file-name">'+nome+'</div><div class="file-size">Ficheiro existente</div></div><button type="button" class="file-remove" onclick="eliminarDocExistente('+d.id+', this)">&times;</button></div>'; });
+    docs.forEach(d => { const nome = d.nome||d.name||d.original_name||'Ficheiro'; ef.innerHTML += '<div class="file-item"><span class="file-icon">'+fileIcon(nome)+'</span><div class="file-info"><div class="file-name">'+nome+'</div><div class="file-size">Ficheiro existente</div></div><button type="button" class="file-remove" data-premir="Remover este documento?" data-premir-texto="Não dá para desfazer." onclick="eliminarDocExistente('+d.id+', this)">&times;</button></div>'; });
     document.getElementById('fileList').innerHTML = '';
 }
 function toInputDate(str) { if (!str) return ''; if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0,10); if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) { const [dd,mm,yyyy] = str.split('/'); return yyyy+'-'+mm+'-'+dd; } return str; }
@@ -1030,10 +995,10 @@ function previewFicheiros(files) { const list = document.getElementById('fileLis
 const dz = document.getElementById('dropzone');
 if (dz) { dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); }); dz.addEventListener('dragleave', () => dz.classList.remove('dragover')); dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); document.getElementById('fileInput').files = e.dataTransfer.files; previewFicheiros(e.dataTransfer.files); }); }
 
-function eliminarDocExistente(docId, btn) { if (!confirm('Remover este documento?')) return; fetch(`/viaturas/documento/${docId}`, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { if (d.success) { btn.closest('.file-item').remove(); toast('Documento removido', 'success'); } else toast('Erro ao remover documento', 'error'); }).catch(() => toast('Erro de ligação', 'error')); }
+function eliminarDocExistente(docId, btn) { fetch(`/viaturas/documento/${docId}`, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { if (d.success) { btn.closest('.file-item').remove(); toast('Documento removido', 'success'); } else toast('Erro ao remover documento', 'error'); }).catch(() => toast('Erro de ligação', 'error')); }
 
 /* ── Eliminar viatura ── */
-function confirmarEliminar(id, matricula) { document.getElementById('eliminarMat').textContent = matricula; document.getElementById('formEliminar').action = `/viaturas/${id}`; abrirModal('modalEliminar'); }
+function confirmarEliminar(id) { const f = document.getElementById('formEliminar'); f.action = `/viaturas/${id}`; f.submit(); }
 
 /* ── Exportar ── */
 function exportar() { window.location.href = '{{ route("viaturas.export") }}'; }

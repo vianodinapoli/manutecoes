@@ -201,13 +201,18 @@ class NotificacoesPush
             }
 
             $push = $this->cliente();
+            $contas = []; // um cálculo por pessoa, mesmo com vários aparelhos
 
             foreach ($aparelhos as $a) {
+                // "badge": o número que o ícone da app passa a mostrar (como no WhatsApp)
+                $contas[$a->user_id] ??= app(Novidades::class)->contar($a->user)['total'];
+                $dados = (is_callable($mensagem) ? $mensagem($a) : $mensagem) + ['badge' => $contas[$a->user_id]];
+
                 $push->queueNotification(Subscription::create([
                     'endpoint'        => $a->endpoint,
                     'contentEncoding' => 'aes128gcm',
                     'keys'            => ['p256dh' => $a->p256dh, 'auth' => $a->auth],
-                ]), json_encode(is_callable($mensagem) ? $mensagem($a) : $mensagem, JSON_UNESCAPED_UNICODE), ['TTL' => 3600, 'urgency' => 'high']);
+                ]), json_encode($dados, JSON_UNESCAPED_UNICODE), ['TTL' => 3600, 'urgency' => 'high']);
             }
 
             foreach ($push->flush() as $r) {

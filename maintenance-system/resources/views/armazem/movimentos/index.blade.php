@@ -122,15 +122,8 @@
     .tipo-btn.selected.saida   .tipo-btn-label { color: #991b1b; }
 
     /* ══ CONFIRM MODAL ══ */
-    .confirm-box { background: #fff; border-radius: 16px; width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,.2); padding: 28px 24px 20px; text-align: center; animation: modalIn .2s ease; }
-    .confirm-icon { width: 52px; height: 52px; background: #fef2f2; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; color: #dc2626; margin: 0 auto 14px; }
-    .confirm-title { font-size: .95rem; font-weight: 800; color: #1e293b; margin-bottom: 6px; }
-    .confirm-desc  { font-size: .8rem; color: #64748b; margin-bottom: 20px; line-height: 1.5; }
-    .confirm-actions { display: flex; gap: 8px; justify-content: center; }
     .btn-confirm-cancel { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 18px; font-size: .82rem; font-weight: 600; color: #64748b; cursor: pointer; }
     .btn-confirm-cancel:hover { background: #f1f5f9; }
-    .btn-confirm-delete { background: #dc2626; color: #fff; border: none; border-radius: 8px; padding: 8px 18px; font-size: .82rem; font-weight: 600; cursor: pointer; }
-    .btn-confirm-delete:hover { background: #b91c1c; }
 
     /* ══ OBS TRUNCATE ══ */
     .obs-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: block; color: #94a3b8; font-size: .75rem; }
@@ -348,12 +341,9 @@
                                 </button>
                                 <button class="btn-danger-sm"
                                     title="Anular movimento"
-                                    onclick="confirmarAnulacao(
-                                        {{ $mov->id }},
-                                        '{{ $mov->tipo === 'entrada' ? 'entrada' : 'saída' }}',
-                                        '{{ addslashes($mov->stockItem->nome ?? '') }}',
-                                        {{ $mov->quantidade }}
-                                    )">
+                                    data-premir="Anular {{ $mov->tipo === 'entrada' ? 'a entrada' : 'a saída' }} de {{ number_format($mov->quantidade, 2, ',', '.') }} × {{ $mov->stockItem->nome ?? '' }}?"
+                                    data-premir-texto="O stock é {{ $mov->tipo === 'entrada' ? 'retirado' : 'devolvido' }} automaticamente."
+                                    onclick="anularMovimento({{ $mov->id }})">
                                     <i class="bi bi-x-lg"></i>
                                 </button>
                             </div>
@@ -565,27 +555,11 @@
 </div>
 
 
-{{-- ═══════════════════════════════════════════════
-     MODAL — CONFIRMAR ANULAÇÃO
-═══════════════════════════════════════════════ --}}
-<div class="modal-overlay" id="modalConfirmar">
-    <div style="display:flex;align-items:center;justify-content:center;width:100%;">
-        <div class="confirm-box">
-            <div class="confirm-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
-            <div class="confirm-title">Anular movimento?</div>
-            <div class="confirm-desc" id="confirm-desc">Esta ação irá reverter o stock do produto.</div>
-            <div class="confirm-actions">
-                <button class="btn-confirm-cancel" onclick="fecharModal('modalConfirmar')">Cancelar</button>
-                <form id="formAnular" method="POST">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn-confirm-delete">Anular</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
+{{-- Anular movimento: confirmado ao manter premido o botão da linha --}}
+<form id="formAnular" method="POST" class="d-none">
+    @csrf
+    @method('DELETE')
+</form>
 
 <script>
 
@@ -700,19 +674,11 @@ function abrirModalEditar(id, tipo, stockItemId, quantidade, responsavel, observ
     document.body.style.overflow = 'hidden';
 }
 
-/* ══ Confirmar anulação ════════════════════════════ */
-function confirmarAnulacao(id, tipo, produto, quantidade) {
-    document.getElementById('formAnular').action = "{{ url('/movimentos') }}/" + id;
-
-    var qtd  = parseFloat(quantidade).toLocaleString('pt-MZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    var acao = tipo === 'entrada' ? 'retirado do stock' : 'devolvido ao stock';
-
-    document.getElementById('confirm-desc').innerHTML =
-        'Vai anular <strong>' + tipo + '</strong> de <strong>' + qtd + '</strong> × <strong>' + produto + '</strong>.<br>' +
-        'O stock será <strong>' + acao + '</strong> automaticamente.';
-
-    document.getElementById('modalConfirmar').classList.add('show');
-    document.body.style.overflow = 'hidden';
+/* ══ Anular movimento (já confirmado com data-premir) ══ */
+function anularMovimento(id) {
+    var f = document.getElementById('formAnular');
+    f.action = "{{ url('/movimentos') }}/" + id;
+    f.submit();
 }
 
 /* ══ Abrir modal se houver erros de validação ══════ */
