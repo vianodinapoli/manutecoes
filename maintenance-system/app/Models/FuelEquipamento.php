@@ -79,21 +79,27 @@ class FuelEquipamento extends Model
     /** Para os formulários: ao escrever a matrícula, preenche-se o resto com o que se sabe dela. */
     public static function paraFormularios(): Collection
     {
-        // De cada coisa, o valor do abastecimento mais recente que a tenha (na leitura, não a maior: pode ser um engano)
+        // De cada coisa, o valor do abastecimento mais recente que a tenha (na leitura, não a maior: pode ser um engano).
+        // Uma consulta por coisa, só com a última linha de cada matrícula: não se lê o histórico todo.
+        $ultimo = function (string $coluna, ?callable $filtro = null) {
+            $q = DB::table('fuel_logs')->whereNotNull('plate_key')->whereNotNull($coluna)
+                ->selectRaw("plate_key, $coluna AS v, ROW_NUMBER() OVER (PARTITION BY plate_key ORDER BY date DESC, id DESC) AS n");
+            if ($filtro) {
+                $filtro($q);
+            }
+
+            return DB::query()->fromSub($q, 'u')->where('n', 1)->pluck('v', 'plate_key');
+        };
+        $km        = $ultimo('km');
+        $horimetro = $ultimo('horimetro');
+        $destino   = $ultimo('destino', fn ($q) => $q->where('destino', '!=', ''));
+        $motorista = $ultimo('driver', fn ($q) => $q->whereNotIn('driver', FuelLog::SEM_MOTORISTA));
+        $empresa   = $ultimo('company', fn ($q) => $q->whereRaw("LOWER(TRIM(company)) NOT IN ('', 'n/a')"));
         $ultimos = [];
-        foreach (FuelLog::whereNotNull('plate_key')->orderBy('date')->orderBy('id')->toBase()
-            ->get(['plate_key', 'km', 'horimetro', 'driver', 'company', 'destino']) as $l) {
-            $u = &$ultimos[$l->plate_key];
-            $u['km']        = $l->km ?? $u['km'] ?? null;
-            $u['destino']   = $l->destino ?? $u['destino'] ?? null;
-            $u['horimetro'] = $l->horimetro ?? $u['horimetro'] ?? null;
-            if (! in_array(trim((string) $l->driver), FuelLog::SEM_MOTORISTA, true)) {
-                $u['motorista'] = trim($l->driver);
+        foreach ([$km, $horimetro, $destino, $motorista, $empresa] as $i => $valores) {
+            foreach ($valores as $chave => $v) {
+                $ultimos[$chave][['km', 'horimetro', 'destino', 'motorista', 'empresa'][$i]] = is_string($v) ? trim($v) : $v;
             }
-            if (! in_array(DividasCombustivel::chave($l->company), ['', 'n/a'], true)) {
-                $u['empresa'] = trim($l->company);
-            }
-            unset($u);
         }
 
         return self::orderBy('matricula')->get()->map(function ($e) use ($ultimos) {

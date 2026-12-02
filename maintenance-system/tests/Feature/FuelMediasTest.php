@@ -91,6 +91,9 @@ class FuelMediasTest extends TestCase
         $sem = $this->dados();
         unset($sem['leitura'], $sem['leitura_tipo']);
         $this->post('/combustivel', $sem)->assertSessionHasErrors('leitura');
+        // revisão: os erros dos contadores e da leitura aparecem juntos
+        $this->post('/combustivel', ['end_counter' => 0] + $sem)->assertSessionHasErrors(['end_counter', 'leitura']);
+        $this->postJson('/api/fuel/saidas', ['end_counter' => 0] + $sem)->assertJsonValidationErrors(['end_counter', 'leitura']);
         $this->postJson('/api/fuel/saidas', $sem)->assertJsonValidationErrors('leitura');
         $this->postJson('/api/fuel/saidas', $sem + ['leitura_tipo' => 'nenhuma'])->assertJsonValidationErrors('sem_leitura');
         $this->assertSame(0, FuelLog::count());

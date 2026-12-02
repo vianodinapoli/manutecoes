@@ -34,9 +34,14 @@ return new class extends Migration
         }
 
         // Do mais recente para o mais antigo: a empresa que fica é a última conhecida
-        FuelLog::orderByDesc('id')->get()->each(function (FuelLog $log) {
+        $vistas = [];
+        FuelLog::orderByDesc('id')->get()->each(function (FuelLog $log) use (&$vistas) {
             DB::table('fuel_logs')->where('id', $log->id)->update(['plate_key' => FuelEquipamento::chave($log->plate)]);
-            FuelEquipamento::garantir($log);
+            // Uma vez por matrícula (a mais recente): repetir só repetia as mesmas procuras
+            if (! isset($vistas[$k = FuelEquipamento::chave($log->plate)])) {
+                $vistas[$k] = true;
+                FuelEquipamento::garantir($log);
+            }
         });
     }
 

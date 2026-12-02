@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MaterialPurchase;
 use App\Models\MaterialPurchaseEvento;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -78,7 +79,8 @@ class PedidosInternos
             return [$c, true];
         }
 
-        return [DB::transaction(function () use ($d, $uuid, $quem) {
+        try {
+            return [DB::transaction(function () use ($d, $uuid, $quem) {
             $c = MaterialPurchase::create([
                 'user_id' => $quem->id, 'urgencia' => $d['urgencia'], 'status' => 'Pendente',
                 'fornecedor' => trim($d['fornecedor'] ?? '') ?: null, 'description' => trim($d['description'] ?? '') ?: null,
@@ -91,7 +93,13 @@ class PedidosInternos
             $this->registar($c, 'criado', $quem, null, $this->nomes($d['avisar']));
 
             return $c;
-        }), false];
+            }), false];
+        } catch (UniqueConstraintViolationException $e) {
+            // O mesmo pedido enviado duas vezes ao mesmo tempo (ex.: fila sem rede e botão): o outro ganhou
+            $c = $uuid ? MaterialPurchase::where('client_uuid', $uuid)->where('user_id', $quem->id)->first() : null;
+
+            return $c ? [$c, true] : throw $e;
+        }
     }
 
     public function registar(MaterialPurchase $c, string $tipo, ?User $quem, ?string $texto = null, array $dados = []): MaterialPurchaseEvento
@@ -104,8 +112,7 @@ class PedidosInternos
         if ($quem && ! $e->do_pedinte) {
             $c->seguidores()->syncWithoutDetaching([$quem->id]);
         }
-        // Quem escreve já viu tudo do seu lado
-        $c->forceFill([$e->do_pedinte ? 'visto_pedinte_ate' : 'visto_central_ate' => $e->id])->saveQuietly();
+        // O "visto" só avança quando esse lado abre o pedido (viu()): fazer algo na lista não lê mensagens
 
         return $e;
     }

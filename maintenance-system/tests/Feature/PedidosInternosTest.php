@@ -210,4 +210,38 @@ class PedidosInternosTest extends TestCase
         $push->pedidoInterno($c, $e->id);
         $this->assertSame(["Pedido interno nº {$c->id}: Em processo", 'Comprado: Filtro de óleo · por Compras'], [$enviado['titulo'], $enviado['corpo']]);
     }
+
+    /** Revisão: mudar o estado na lista não pode dar como lida a mensagem de quem pediu. */
+    public function test_mensagem_continua_por_ler_ate_a_central_abrir_o_pedido(): void
+    {
+        $c = $this->pedir();
+        $this->postJson("/api/pedidos-internos/{$c->id}/mensagens", ['texto' => 'É urgente'])->assertCreated();
+        $this->actingAs($this->central);
+        $this->patch("/compras/{$c->id}/status", ['status' => 'Em processo']);
+        $this->patchJson('/compras/items/' . $c->items()->first()->id . '/status', ['item_status' => 'rejected']);
+        $this->get('/compras')->assertViewHas('porLer', [$c->id]);
+        $this->getJson("/compras/{$c->id}/conversa");
+        $this->get('/compras')->assertViewHas('porLer', []);
+        // e o que o próprio pedinte escreve não esconde as novidades da central
+        Sanctum::actingAs($this->campo);
+        $this->getJson('/api/pedidos-internos')->assertJsonPath('pedidos.0.novo', true);
+    }
+
+    /** Revisão: editar o pedido mantém o estado dos artigos que ficam. */
+    public function test_editar_mantem_comprado_e_nao_vai_ser_comprado(): void
+    {
+        $c = $this->pedir();
+        [$a, $b] = $c->items()->orderBy('id')->get()->all();
+        $this->actingAs($this->central);
+        $this->patchJson("/compras/items/{$a->id}/status", ['item_status' => 'purchased']);
+        $this->patchJson("/compras/items/{$b->id}/status", ['item_status' => 'rejected']);
+        $this->put("/compras/{$c->id}", ['urgencia' => 'Normal', 'items' => [
+            ['id' => $a->id, 'name' => 'Filtro de óleo grande', 'quantity' => 3, 'destino' => 'Oficina'],
+            ['name' => 'Novo', 'quantity' => 1, 'destino' => 'Armazém'],
+        ]])->assertRedirect();
+        $itens = $c->items()->orderBy('id')->get();
+        $this->assertSame([[$a->id, 'Filtro de óleo grande', 3, 'purchased'], ['Novo', null]],
+            [[$itens[0]->id, $itens[0]->item_name, (int) $itens[0]->quantity, $itens[0]->item_status], [$itens[1]->item_name, $itens[1]->item_status]]);
+        $this->assertCount(2, $itens); // o "Luvas" saiu
+    }
 }

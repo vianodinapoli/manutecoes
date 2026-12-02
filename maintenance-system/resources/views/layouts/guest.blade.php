@@ -333,7 +333,7 @@
     <div class="panel-form">
 
         <div class="logo-area">
-            <a href="{{ route('dashboard') }}">
+            <a href="{{ url('/') }}">
                 <img src="{{ asset('images/bymozelogo.png') }}" alt="Bymoze Logo">
             </a>
             <span class="logo-badge">Platforma</span>

@@ -87,7 +87,7 @@ class FuelApiController extends Controller
     {
         $this->autorizar($request);
 
-        $dados = $request->validate([
+        [$dados, $leitura, $tipo] = MediasCombustivel::validarSaida($request, [
             'tank_id'       => 'required|exists:tanks,id,deleted_at,NULL',
             'date'          => 'required|date',
             'plate'         => 'required|string|max:50',
@@ -100,7 +100,6 @@ class FuelApiController extends Controller
         ], [
             'end_counter.gt' => 'O contador final tem de ser maior que o inicial.',
         ]);
-        [$leitura, $tipo] = MediasCombustivel::leitura($request);
 
         $quantidade = $dados['end_counter'] - $dados['start_counter'];
 

@@ -1486,6 +1486,13 @@
                 table.draw();
             });
 
+            /* Texto escrito por utilizadores (também no tablet) nunca entra no HTML como código */
+            function esc(v) {
+                return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                });
+            }
+
             /* ── Modal detalhes ── */
             $(document).on('click', '.btn-show-details', function() {
                 var btn = $(this);
@@ -1510,10 +1517,10 @@
                     if (anexos.length > 0) {
                         anexos.forEach(function(doc) {
                             htmlAnexos +=
-                                '<a href="/storage/' + doc.file_path +
+                                '<a href="/storage/' + esc(encodeURI(doc.file_path)) +
                                 '" target="_blank" class="btn btn-sm px-3" ' +
                                 'style="background:#fdf2f2;border:1px solid #fecaca;color:#c60a1a;border-radius:8px;font-size:.75rem;font-weight:600;">' +
-                                '<i class="bi bi-file-earmark-pdf me-1"></i>' + doc.file_name +
+                                '<i class="bi bi-file-earmark-pdf me-1"></i>' + esc(doc.file_name) +
                                 '</a>';
                         });
                     } else {
@@ -1543,8 +1550,8 @@
                         if (st === 'purchased') printBadge =
                             ' <span class="item-status-print text-success d-none d-print-inline">✓ Comprado</span>';
                         var updatedBy = item.item_status_updated_by ?
-                            '<div class="updated-by-tag"><i class="bi bi-person-check"></i>' + item
-                            .item_status_updated_by + '</div>' :
+                            '<div class="updated-by-tag"><i class="bi bi-person-check"></i>' + esc(item
+                            .item_status_updated_by) + '</div>' :
                             '';
                         var estadoCell = '';
                         if (podeEditarItens) {
@@ -1568,10 +1575,10 @@
                         html +=
                             '<tr class="text-center ' + rowClass + '" data-item-id="' + item.id +
                             '" data-item-status="' + (st || '') + '">' +
-                            '<td class="text-start ps-3">' + item.item_name + printBadge + updatedBy +
+                            '<td class="text-start ps-3">' + esc(item.item_name) + printBadge + updatedBy +
                             '</td>' +
-                            '<td class="fw-bold">' + item.quantity + '</td>' +
-                            '<td>' + (item.destino || '—') + '</td>' +
+                            '<td class="fw-bold">' + esc(item.quantity) + '</td>' +
+                            '<td>' + (esc(item.destino) || '—') + '</td>' +
                             '<td class="d-print-none">' + estadoCell + '</td>' +
                             '</tr>';
                     });

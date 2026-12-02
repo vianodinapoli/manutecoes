@@ -32,6 +32,27 @@ class MediasCombustivel
 
     /* ── leitura pedida em cada abastecimento ── */
 
+    /** Valida a saída e a leitura juntas: os erros aparecem todos de uma vez. Devolve [dados, leitura, tipo]. */
+    public static function validarSaida(Request $request, array $regras, array $mensagens = []): array
+    {
+        $erros = [];
+        try {
+            $dados = $request->validate($regras, $mensagens);
+        } catch (ValidationException $e) {
+            $erros = $e->errors();
+        }
+        try {
+            [$leitura, $tipo] = self::leitura($request);
+        } catch (ValidationException $e) {
+            $erros += $e->errors();
+        }
+        if ($erros) {
+            throw ValidationException::withMessages($erros);
+        }
+
+        return [$dados, $leitura, $tipo];
+    }
+
     /** Valida a leitura da saída. Aceita também o campo "km" sozinho (versões anteriores do tablet). */
     public static function leitura(Request $request): array
     {

@@ -173,14 +173,21 @@ class MaterialPurchaseController extends Controller
 
                 // 2. Sincronizar Itens (Estratégia: Remover atuais e reinserir)
                 // É a forma mais limpa para formulários dinâmicos multilineares
-                $compra->items()->delete(); 
+                // Os artigos que já existiam são actualizados (mantêm "comprado"/"não vai ser comprado");
+                // os que saíram do formulário apagam-se e os novos criam-se
+                $actuais = $compra->items()->get()->keyBy('id');
+                $ficam = [];
                 foreach ($request->items as $item) {
-                    $compra->items()->create([
-                        'item_name' => $item['name'],
-                        'quantity'  => $item['quantity'],
-                        'destino'   => $item['destino'],
-                    ]);
+                    $dados = ['item_name' => $item['name'], 'quantity' => $item['quantity'], 'destino' => $item['destino']];
+                    $existente = isset($item['id']) ? $actuais->get((int) $item['id']) : null;
+                    if ($existente) {
+                        $existente->update($dados);
+                        $ficam[] = $existente->id;
+                    } else {
+                        $ficam[] = $compra->items()->create($dados)->id;
+                    }
                 }
+                $compra->items()->whereNotIn('id', $ficam)->delete();
 
                 // 3. Remover anexos selecionados (se houver)
                 if ($request->has('delete_attachments')) {

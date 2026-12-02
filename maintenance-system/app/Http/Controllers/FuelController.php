@@ -196,7 +196,7 @@ class FuelController extends Controller
     // ── Registar Saída ──
     public function store(Request $request)
     {
-        $dados = $request->validate([
+        [$dados, $leitura, $tipo] = MediasCombustivel::validarSaida($request, [
             'tank_id'       => ['required', $this->tanqueActivo()],
             'date'          => 'required|date',
             'plate'         => 'required|string|max:50',
@@ -208,7 +208,6 @@ class FuelController extends Controller
             'destino'       => 'nullable|string|max:100',
             'notes'         => 'nullable|string|max:255',
         ], self::MENSAGENS);
-        [$leitura, $tipo] = MediasCombustivel::leitura($request);
 
         $quantidade = $dados['end_counter'] - $dados['start_counter'];
 

@@ -296,7 +296,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
     <div class="page-top">
         <div class="page-top-left">
             <div class="page-breadcrumb">
-                <a href="{{ route('dashboard') }}">Início</a>
+                <a href="{{ url('/') }}">Início</a>
                 <span>›</span>
                 <span>Viaturas</span>
             </div>
