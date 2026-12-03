@@ -156,7 +156,7 @@ $(document).ready(function(){
     @endif
 });
 
-// ── Eliminar: confirmado ao manter premido (data-premir) ──
+// ── Eliminar: confirmado no aviso (data-premir) ──
 $(document).on('click', '.btn-delete', function() {
     $('#' + $(this).data('form')).submit();
 });

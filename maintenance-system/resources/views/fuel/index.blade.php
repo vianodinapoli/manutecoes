@@ -1097,7 +1097,7 @@ $(document).ready(function(){
         });
     });
 
-    // Eliminar: confirmado ao manter premido (data-premir)
+    // Eliminar: confirmado no aviso (data-premir)
     $(document).on('click', '.btn-delete', function(){
         var btn = this, linha = $(this).closest('tr');
         btn.disabled = true;

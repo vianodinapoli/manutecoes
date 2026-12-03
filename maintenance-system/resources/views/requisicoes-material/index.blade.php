@@ -1724,7 +1724,7 @@ $('#btnGuardarEditCarga').on('click', function () {
 // ════════════════════════════════════════════
 // Eliminar
 // ════════════════════════════════════════════
-// Confirmado ao manter premido (data-premir); a linha some só depois da resposta
+// Confirmado no aviso (data-premir); a linha some só depois da resposta
 $(document).on('click', '.btn-delete', function () {
     const btn = $(this), id = btn.data('id');
     btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');

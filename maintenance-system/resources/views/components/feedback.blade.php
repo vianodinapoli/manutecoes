@@ -1,11 +1,12 @@
 {{--
-    FEEDBACK — avisos (toast em faixa), confirmar mantendo premido e esqueleto das tabelas.
+    FEEDBACK — avisos (toast em faixa), confirmar antes de apagar e esqueleto das tabelas.
     Incluído uma vez no layout principal; serve todas as páginas (computador da central e tablet).
 
     Avisos:        showToast('Requisição guardada', 'success' | 'error' | 'warning' | 'info', 'Título opcional')
                    showToast('Falhou', true)  → o mesmo que 'error' (forma antiga de algumas páginas)
     Confirmar:     <button data-premir="Apagar o contentor?" data-premir-texto="Não dá para desfazer." data-premir-tipo="perigo|aviso|info">
-                   O clique só passa depois de manter premido; depois corre a acção original (submit, onclick…).
+                   O clique abre um aviso com Cancelar / Apagar; só ao confirmar corre a acção original (submit, onclick…).
+                   O botão usa o verbo do título ("Apagar", "Arquivar"…) ou data-premir-botao="…".
     Esqueleto:     esqueleto(tabelaOuContentor, true|false)
                    Aparece sozinho ao mudar de página/filtrar e enquanto uma DataTable está a processar.
 --}}
@@ -46,29 +47,29 @@
     .sigi-aviso-x:hover { background: rgba(15,23,42,.06); color: #0f172a; }
     .sigi-aviso-barra { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--c); opacity: .55; transform-origin: left; }
 
-    /* ── CONFIRMAR: manter premido ── */
-    [data-premir] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-    .sigi-premir-ativo { position: relative; overflow: hidden; }
-    .sigi-premir-fill {
-        position: absolute; inset: 0; width: 0; pointer-events: none;
-        background: rgba(198,10,26,.22); z-index: 0;
-    }
+    /* ── CONFIRMAR: aviso com Cancelar / Confirmar ── */
     .sigi-premir-bolha {
         --c: #c60a1a;
-        position: fixed; z-index: 100001; width: 260px; max-width: calc(100vw - 24px);
+        position: fixed; z-index: 100001; width: 280px; max-width: calc(100vw - 24px);
         background: #fff; color: #0f172a; border: 1px solid #e5e7eb; border-radius: 12px;
-        padding: 11px 13px 12px; font-family: 'DM Sans', sans-serif;
+        padding: 12px 14px; font-family: 'DM Sans', sans-serif;
         box-shadow: 0 14px 40px rgba(15,23,42,.18);
         opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; pointer-events: none;
     }
-    .sigi-premir-bolha.mostrar { opacity: 1; transform: none; }
+    .sigi-premir-bolha.mostrar { opacity: 1; transform: none; pointer-events: auto; }
     .sigi-premir-bolha.aviso { --c: #b45309; }
     .sigi-premir-bolha.info  { --c: #1d4ed8; }
     .sigi-premir-tit { font-size: 13.5px; font-weight: 600; margin: 0 0 2px; }
-    .sigi-premir-det { font-size: 12.5px; color: #64748b; margin: 0 0 8px; line-height: 1.4; }
-    .sigi-premir-trilho { height: 6px; border-radius: 3px; background: #f1f5f9; overflow: hidden; }
-    .sigi-premir-trilho > span { display: block; height: 100%; width: 0; background: var(--c); }
-    .sigi-premir-dica { font-size: 12px; color: var(--c); margin-top: 6px; font-weight: 500; }
+    .sigi-premir-det { font-size: 12.5px; color: #64748b; margin: 0; line-height: 1.4; }
+    .sigi-premir-botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    .sigi-premir-botoes button {
+        height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+        font-family: inherit;
+    }
+    .sigi-premir-nao { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .sigi-premir-nao:hover { background: #f8fafc; }
+    .sigi-premir-sim { background: var(--c); color: #fff; border: 1px solid var(--c); }
+    .sigi-premir-sim:hover { filter: brightness(.92); }
 
     /* ── ESQUELETO: linhas no lugar dos dados ── */
     .sigi-esq {
@@ -159,31 +160,47 @@
         fechar(typeof elOuId === 'string' ? document.getElementById(elOuId) : elOuId);
     };
 
-    /* ═══════════ CONFIRMAR: MANTER PREMIDO ═══════════ */
-    var DURACAO = 1200;
-    var bolha = null, alvo = null, fill = null, inicioPremir = 0, raf = 0, esconderTimer = 0;
+    /* ═══════════ CONFIRMAR: UM CLIQUE ABRE O AVISO COM CANCELAR / CONFIRMAR ═══════════ */
+    var bolha = null, alvo = null;
 
     function criarBolha() {
         if (bolha) return bolha;
         bolha = document.createElement('div');
         bolha.className = 'sigi-premir-bolha';
-        bolha.setAttribute('role', 'status');
-        bolha.setAttribute('aria-live', 'polite');
+        bolha.setAttribute('role', 'alertdialog');
+        bolha.setAttribute('aria-modal', 'false');
         bolha.innerHTML = '<p class="sigi-premir-tit"></p><p class="sigi-premir-det"></p>' +
-                          '<div class="sigi-premir-trilho"><span></span></div><div class="sigi-premir-dica"></div>';
+            '<div class="sigi-premir-botoes"><button type="button" class="sigi-premir-nao">Cancelar</button>' +
+            '<button type="button" class="sigi-premir-sim"></button></div>';
         document.body.appendChild(bolha);
+        bolha.querySelector('.sigi-premir-nao').addEventListener('click', fecharBolha);
+        bolha.querySelector('.sigi-premir-sim').addEventListener('click', function () {
+            var el = alvo;
+            fecharBolha();
+            if (!el) return;
+            el.dataset.premirOk = '1';
+            el.click();                       // corre a acção original (submit, onclick…)
+            setTimeout(function () { delete el.dataset.premirOk; }, 0);
+        });
         return bolha;
     }
 
-    function mostrarBolha(el, dica) {
+    // "Apagar o contentor?" → botão "Apagar"; sem verbo reconhecível → "Confirmar"
+    function rotulo(el) {
+        if (el.dataset.premirBotao) return el.dataset.premirBotao;
+        var v = (el.dataset.premir || '').trim().split(/\s+/)[0] || '';
+        return /^[A-ZÁÉÍÓÚ][a-zà-ú]+(ar|er|ir)$/.test(v) ? v : 'Confirmar';
+    }
+
+    function abrirBolha(el) {
         var b = criarBolha();
-        clearTimeout(esconderTimer);
+        alvo = el;
         b.className = 'sigi-premir-bolha ' + (el.dataset.premirTipo || 'perigo');
         b.querySelector('.sigi-premir-tit').textContent = el.dataset.premir || 'Tem a certeza?';
         var det = b.querySelector('.sigi-premir-det');
         det.textContent = el.dataset.premirTexto || '';
         det.style.display = el.dataset.premirTexto ? '' : 'none';
-        b.querySelector('.sigi-premir-dica').textContent = dica;
+        b.querySelector('.sigi-premir-sim').textContent = rotulo(el);
 
         // Por cima do botão; se não couber, por baixo
         var r = el.getBoundingClientRect();
@@ -195,108 +212,35 @@
         if (top < 12) top = r.bottom + 10;
         b.style.left = left + 'px';
         b.style.top = top + 'px';
+        b.querySelector('.sigi-premir-nao').focus({ preventScroll: true });
     }
 
-    function esconderBolha(depois) {
-        clearTimeout(esconderTimer);
-        esconderTimer = setTimeout(function () { if (bolha) bolha.classList.remove('mostrar'); }, depois || 0);
+    function fecharBolha() {
+        alvo = null;
+        if (bolha) bolha.classList.remove('mostrar');
     }
-
-    function progresso(p) {
-        if (fill) fill.style.width = (p * 100) + '%';
-        if (bolha) bolha.querySelector('.sigi-premir-trilho > span').style.width = (p * 100) + '%';
-    }
-
-    function comecar(el) {
-        if (alvo) return;
-        alvo = el;
-        el.classList.add('sigi-premir-ativo');
-        fill = document.createElement('span');
-        fill.className = 'sigi-premir-fill';
-        el.insertBefore(fill, el.firstChild);
-        mostrarBolha(el, 'Mantém premido…');
-        inicioPremir = performance.now();
-        progresso(0);
-        (function passo(agora) {
-            if (!alvo) return;
-            var p = Math.min(1, ((agora || performance.now()) - inicioPremir) / DURACAO);
-            progresso(p);
-            if (p >= 1) return concluir();
-            raf = requestAnimationFrame(passo);
-        })();
-    }
-
-    function limpar() {
-        cancelAnimationFrame(raf);
-        if (fill) fill.remove();
-        if (alvo) alvo.classList.remove('sigi-premir-ativo');
-        fill = null; alvo = null;
-    }
-
-    function largar() {
-        if (!alvo) return;
-        var el = alvo;
-        limpar();
-        progresso(0);
-        mostrarBolha(el, 'Mantém premido até a barra encher.');
-        esconderBolha(2500);
-    }
-
-    function concluir() {
-        var el = alvo;
-        limpar();
-        if (bolha) bolha.querySelector('.sigi-premir-dica').textContent = 'Confirmado';
-        esconderBolha(450);
-        if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
-        el.dataset.premirOk = '1';
-        el.click();
-        setTimeout(function () { delete el.dataset.premirOk; }, 0);
-        // O dedo/rato ainda está em baixo: o clique natural que vem ao largar é ignorado em silêncio
-        acabado = el;
-        setTimeout(function () { if (acabado === el) acabado = null; }, 1500);
-    }
-    var acabado = null;
 
     function premirDe(t) {
         var el = t && t.closest ? t.closest('[data-premir]') : null;
         return el && !el.disabled ? el : null;
     }
 
-    // Bloqueia o clique normal (rato, toque ou teclado) até estar confirmado
+    // O clique no botão abre o aviso; a acção só corre ao carregar em Confirmar
     document.addEventListener('click', function (e) {
         var el = premirDe(e.target);
-        if (!el || el.dataset.premirOk === '1') return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (el === acabado) { acabado = null; return; }
-        // Se acabou de largar cedo, a bolha já diz o que fazer: não a substitui
-        if (!alvo && !(bolha && bolha.classList.contains('mostrar'))) { mostrarBolha(el, 'Mantém premido para confirmar.'); esconderBolha(2500); }
+        if (el && el.dataset.premirOk !== '1') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (alvo === el) fecharBolha(); else abrirBolha(el);
+            return;
+        }
+        // Clique fora do aviso fecha-o
+        if (alvo && bolha && !bolha.contains(e.target) && !el) fecharBolha();
     }, true);
 
-    document.addEventListener('pointerdown', function (e) {
-        if (e.button !== 0) return;
-        var el = premirDe(e.target);
-        if (!el) return;
-        comecar(el);
-    }, true);
-    ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, largar, true); });
-    document.addEventListener('pointerout', function (e) {
-        if (alvo && e.target === alvo && !alvo.contains(e.relatedTarget)) largar();
-    }, true);
-    document.addEventListener('contextmenu', function (e) { if (premirDe(e.target)) e.preventDefault(); }, true);
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        var el = premirDe(e.target);
-        if (!el) return;
-        e.preventDefault();
-        if (!e.repeat) comecar(el);
-    }, true);
-    document.addEventListener('keyup', function (e) {
-        if ((e.key === 'Enter' || e.key === ' ') && alvo) { e.preventDefault(); largar(); }
-    }, true);
-    window.addEventListener('blur', largar);
-    window.addEventListener('scroll', function () { if (!alvo) esconderBolha(0); }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && alvo) fecharBolha(); });
+    window.addEventListener('resize', function () { if (alvo) fecharBolha(); });
+    window.addEventListener('scroll', function (e) { if (alvo && !(bolha && bolha.contains(e.target))) fecharBolha(); }, true);
 
     /* ═══════════ ESQUELETO ═══════════ */
     window.esqueleto = function (el, ligar) {
