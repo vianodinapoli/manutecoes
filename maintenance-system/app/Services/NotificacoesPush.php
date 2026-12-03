@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Discharge;
+use App\Models\FuelLog;
 use App\Models\FuelRequest;
 use App\Models\MaterialPurchase;
 use App\Models\MaterialPurchaseEvento;
@@ -20,6 +21,14 @@ use Throwable;
 class NotificacoesPush
 {
     private const DESCARGAS   = 'acesso discharges';
+
+    /** Avisos que um gestor pode escolher receber sempre, mesmo sem ser escolhido nem ter a página. */
+    public const TIPOS = [
+        'abastecimentos'      => 'Abastecimentos registados',
+        'pedidos_combustivel' => 'Pedidos de combustível (novo, aprovado, recusado, abastecido)',
+        'descargas'           => 'Descargas de navio (saída do porto, atrasos, concluídas)',
+        'pedidos_internos'    => 'Pedidos internos (novos, compras, mensagens)',
+    ];
 
     public function configurado(): bool
     {
@@ -61,6 +70,33 @@ class NotificacoesPush
             fn () => PushSubscription::with('user')->get()
                 ->filter(fn ($s) => $s->user && $s->user->id !== $quemFez && Paginas::temCombustivel($s->user))->values(),
             fn ($aparelho) => $mensagem + ['url' => $this->urlDoPedido($p, $aparelho->user)],
+            'pedidos_combustivel', $quemFez,
+        );
+    }
+
+    /** Abastecimento registado → as pessoas que quem o registou escolheu avisar. */
+    public function abastecimento(FuelLog $log, array $ids, ?int $quemFez = null): void
+    {
+        $leitura = match (true) {
+            $log->km !== null        => number_format((float) $log->km, 0, ',', '.') . ' km',
+            $log->horimetro !== null => rtrim(rtrim(number_format((float) $log->horimetro, 1, ',', '.'), '0'), ',') . ' h',
+            default                  => null,
+        };
+        $tanque = \App\Models\Tank::withTrashed()->find($log->tank_id)?->nome;
+        $sem = fn (?string $v) => in_array(trim((string) $v), [...FuelLog::SEM_MOTORISTA, 'Não informado'], true) ? null : $v;
+
+        $this->enviar(
+            fn () => PushSubscription::with('user')->whereIn('user_id', $ids)->get(),
+            fn ($aparelho) => [
+                'titulo' => "Abastecimento: {$log->plate} · " . $this->litros((float) $log->quantity),
+                'corpo'  => mb_substr(implode(' · ', array_filter([
+                    $sem($log->company), $sem($log->driver), $leitura, $tanque ? "tanque {$tanque}" : null,
+                    $log->destino, $log->notes, "por {$log->operator}",
+                ])), 0, 250),
+                'url'    => $aparelho->user?->can('acesso combustivel') ? '/combustivel' : '/',
+                'tag'    => "abastecimento-{$log->id}",
+            ],
+            'abastecimentos', $quemFez,
         );
     }
 
@@ -104,7 +140,7 @@ class NotificacoesPush
         $this->enviar(fn () => PushSubscription::whereIn('user_id', PedidosInternos::destinatarios($c, $e->user_id))->get(), [
             // Etiqueta própria por passo: cada compra / não compra fica no telemóvel, em vez de substituir a anterior
             'titulo' => $titulo, 'corpo' => $corpo, 'url' => "/pedidos-internos/{$c->id}", 'tag' => "interno-{$c->id}-{$e->id}",
-        ]);
+        ], 'pedidos_internos', $e->user_id);
     }
 
     /** "2 de 5 comprados" (e quantos não vão ser comprados). */
@@ -159,7 +195,7 @@ class NotificacoesPush
             'corpo'  => implode(' · ', array_filter($corpo)),
             'url'    => "/operacoes/{$d->operation_id}/camioes/{$d->id}",
             'tag'    => "camiao-{$d->id}",   // o aviso novo do mesmo camião substitui o anterior
-        ]);
+        ], 'descargas');
     }
 
     /** Teste para os aparelhos de um utilizador. Devolve quantos receberam. */
@@ -198,8 +234,11 @@ class NotificacoesPush
             ->filter(fn ($s) => $s->user?->can($permissao))->values();
     }
 
-    /** $mensagem: a mesma para todos, ou uma função que a faz para cada aparelho. */
-    private function enviar(callable $procurar, array|callable $mensagem): int
+    /**
+     * $mensagem: a mesma para todos, ou uma função que a faz para cada aparelho.
+     * $tipo: junta os gestores que escolheram receber sempre este aviso (nunca $excepto, quem o fez).
+     */
+    private function enviar(callable $procurar, array|callable $mensagem, ?string $tipo = null, ?int $excepto = null): int
     {
         if (! $this->configurado()) {
             return 0;
@@ -209,6 +248,12 @@ class NotificacoesPush
         try {
             // Procurar também fica protegido: uma falha aqui nunca pode chegar a quem pediu
             $aparelhos = $procurar();
+            if ($tipo) {
+                $aparelhos = $aparelhos->concat(
+                    PushSubscription::with('user')->whereNotIn('id', $aparelhos->pluck('id')->all())->get()
+                        ->filter(fn ($a) => $a->user && $a->user->id !== $excepto && $a->user->recebeSempre($tipo))
+                )->values();
+            }
             if ($aparelhos->isEmpty()) {
                 return 0;
             }

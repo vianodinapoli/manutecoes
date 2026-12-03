@@ -94,6 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('fuel')->group(function () {
         Route::get('/',         [FuelApiController::class, 'index']);
         Route::post('/saidas',  [FuelApiController::class, 'storeSaida']);
+        Route::get('/pessoas',  [FuelApiController::class, 'pessoas']);
         Route::post('/entradas',[FuelApiController::class, 'storeEntrada']);
 
         // Pedidos: pede quem tem a página; o gestor aprova; a bomba atende

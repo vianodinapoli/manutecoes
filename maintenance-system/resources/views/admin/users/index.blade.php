@@ -20,6 +20,7 @@
     .role-badge { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:.68rem; font-weight:700; border:1px solid; }
     .role-badge.admin { background:#fef2f2; color:#991b1b; border-color:#fecaca; }
     .role-badge.gestor { background:#fffbeb; color:#92400e; border-color:#fde68a; }
+    .role-badge.visita { background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
     .role-badge.user  { background:#f1f5f9; color:#475569; border-color:#e2e8f0; }
     .perm-chips { display:flex; flex-wrap:wrap; gap:4px; }
     .perm-chip { display:inline-flex; align-items:center; padding:2px 7px; border-radius:5px; font-size:.62rem; font-weight:600; background:#eff6ff; color:#1a56db; border:1px solid #bfdbfe; }
@@ -174,6 +175,8 @@
                                 <span class="role-badge admin"><i class="bi bi-shield-check"></i> Super Admin</span>
                             @elseif($isGestor)
                                 <span class="role-badge gestor"><i class="bi bi-briefcase"></i> Gestor</span>
+                            @elseif($user->hasRole('visita'))
+                                <span class="role-badge visita"><i class="bi bi-eye"></i> Visita</span>
                             @else
                                 <span class="role-badge user"><i class="bi bi-person"></i> Utilizador</span>
                             @endif
@@ -184,7 +187,13 @@
                             <div class="perm-chips">
                                 @if($isSuperAdmin)
                                     <span class="perm-chip inherited"><i class="bi bi-infinity me-1"></i> Todas as permissões</span>
+                                @elseif($isGestor)
+                                    <span class="perm-chip inherited"><i class="bi bi-infinity me-1"></i> Vê todas as páginas</span>
+                                    @foreach($user->avisos_sempre ?? [] as $a)
+                                        <span class="perm-chip"><i class="bi bi-bell-fill me-1"></i>{{ \Illuminate\Support\Str::before($tiposAvisos[$a] ?? $a, ' (') }}</span>
+                                    @endforeach
                                 @else
+                                    @if($user->hasRole('visita'))<span class="perm-chip inherited"><i class="bi bi-eye me-1"></i> Só ver</span>@endif
                                     @forelse($permsDirectas as $p)
                                         <span class="perm-chip">{{ $modulos[$p]['label'] ?? $p }}</span>
                                     @empty
@@ -226,6 +235,7 @@
                             isSelf:       {{ $isSelf ? 'true' : 'false' }},
                             isSuperAdmin: {{ $isSuperAdmin ? 'true' : 'false' }},
                             perms:        {!! json_encode($permsDirectas->values()) !!},
+                            avisos:       {!! json_encode(array_values($user->avisos_sempre ?? [])) !!},
                         };
                     </script>
                     @endforeach
@@ -301,9 +311,24 @@
                     <label class="form-label-sm">Cargo <span class="required-star">*</span></label>
                     <select name="role" id="criar-role" class="form-input" onchange="togglePermissoesCriar(this.value)">
                         @foreach($roles as $role)
-                        <option value="{{ $role->name }}">{{ ucfirst(str_replace('-', ' ', $role->name)) }}</option>
+                        <option value="{{ $role->name }}">{{ $nomesCargos[$role->name] ?? ucfirst(str_replace('-', ' ', $role->name)) }}</option>
                         @endforeach
                     </select>
+                </div>
+
+                <div id="cargo-info-criar" class="modulos-note" style="margin:-4px 0 12px;"></div>
+
+                <div id="avisos-section-criar" style="display:none;">
+                    <div class="section-title"><i class="bi bi-bell-fill"></i> Avisos que recebe sempre no telemóvel</div>
+                    <div class="modulos-grid" style="margin-bottom:12px;">
+                        @foreach($tiposAvisos as $tipo => $label)
+                        <label class="modulo-check">
+                            <input type="checkbox" name="avisos_sempre[]" value="{{ $tipo }}"
+                                   onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked)">
+                            <span class="modulo-label"><i class="bi bi-bell"></i> {{ $label }}</span>
+                        </label>
+                        @endforeach
+                    </div>
                 </div>
 
                 <div id="permissoes-section-criar">
@@ -398,9 +423,24 @@
                     <label class="form-label-sm">Cargo</label>
                     <select name="role" id="edit-role" class="form-input" onchange="togglePermissoesEditar(this.value)">
                         @foreach($roles as $role)
-                        <option value="{{ $role->name }}">{{ ucfirst(str_replace('-', ' ', $role->name)) }}</option>
+                        <option value="{{ $role->name }}">{{ $nomesCargos[$role->name] ?? ucfirst(str_replace('-', ' ', $role->name)) }}</option>
                         @endforeach
                     </select>
+                </div>
+
+                <div id="cargo-info-editar" class="modulos-note" style="margin:-4px 0 12px;"></div>
+
+                <div id="avisos-section-editar" style="display:none;">
+                    <div class="section-title"><i class="bi bi-bell-fill"></i> Avisos que recebe sempre no telemóvel</div>
+                    <div class="modulos-grid" style="margin-bottom:12px;">
+                        @foreach($tiposAvisos as $tipo => $label)
+                        <label class="modulo-check">
+                            <input type="checkbox" name="avisos_sempre[]" value="{{ $tipo }}"
+                                   onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked)">
+                            <span class="modulo-label"><i class="bi bi-bell"></i> {{ $label }}</span>
+                        </label>
+                        @endforeach
+                    </div>
                 </div>
 
                 <div id="permissoes-section-editar">
@@ -471,6 +511,10 @@
             var cb = document.querySelector('#modalEditar [name="permissoes[]"][value="' + p + '"]');
             if (cb) { cb.checked = true; cb.closest('.modulo-check').classList.add('checked'); }
         });
+        document.querySelectorAll('#modalEditar [name="avisos_sempre[]"]').forEach(function(cb) {
+            cb.checked = u.avisos.indexOf(cb.value) !== -1;
+            cb.closest('.modulo-check').classList.toggle('checked', cb.checked);
+        });
 
         togglePermissoesEditar(u.role);
         document.getElementById('modalEditar').classList.add('show');
@@ -487,12 +531,23 @@
         var todas = cbs.every(function(c){ return c.checked; });
         cbs.forEach(function(c){ c.checked = !todas; c.closest('.modulo-check').classList.toggle('checked', c.checked); });
     }
-    function togglePermissoesCriar(role) { _togglePerms('#permissoes-section-criar', role); }
-    function togglePermissoesEditar(role) { _togglePerms('#permissoes-section-editar', role); }
+    function togglePermissoesCriar(role) { _togglePerms('#permissoes-section-criar', role); _cargo('criar', role); }
+    function togglePermissoesEditar(role) { _togglePerms('#permissoes-section-editar', role); _cargo('editar', role); }
+
+    var INFO_CARGOS = {
+        'super-admin': 'Acesso a tudo, incluindo utilizadores e cópias de segurança.',
+        'gestor': 'Vê e usa todas as páginas e aprova pedidos de combustível. Escolha abaixo os avisos que recebe sempre, mesmo sem ser escolhido.',
+        'visita': 'Só vê as páginas marcadas abaixo. Não cria, não edita e não apaga nada. No tablet é informado disso ao entrar.',
+        'utilizador': 'Vê e usa só as páginas marcadas abaixo.'
+    };
+    function _cargo(sufixo, role) {
+        document.getElementById('cargo-info-' + sufixo).innerHTML = '<i class="bi bi-info-circle"></i> ' + (INFO_CARGOS[role] || '');
+        document.getElementById('avisos-section-' + sufixo).style.display = role === 'gestor' ? '' : 'none';
+    }
 
     function _togglePerms(sectionSelector, role) {
         var inputs = document.querySelectorAll(sectionSelector + ' input[type=checkbox]');
-        if (role === 'super-admin') {
+        if (role === 'super-admin' || role === 'gestor') {
             inputs.forEach(function(cb) {
                 cb.disabled = true;
                 cb.checked  = true;

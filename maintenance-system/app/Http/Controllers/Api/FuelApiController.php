@@ -7,6 +7,7 @@ use App\Models\FuelEntry;
 use App\Models\FuelEquipamento;
 use App\Models\FuelLog;
 use App\Models\Tank;
+use App\Services\AvisoAbastecimento;
 use App\Services\MediasCombustivel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -102,6 +103,7 @@ class FuelApiController extends Controller
         ]);
 
         $quantidade = $dados['end_counter'] - $dados['start_counter'];
+        $avisar = AvisoAbastecimento::escolhidos($request);
 
         [$log, $media] = DB::transaction(function () use ($dados, $quantidade, $request, $leitura, $tipo) {
             Tank::movimentar([$dados['tank_id'] => -$quantidade], 'end_counter');
@@ -124,10 +126,20 @@ class FuelApiController extends Controller
             return [$log, app(MediasCombustivel::class)->depoisDe($log, FuelEquipamento::garantir($log, $tipo))];
         });
 
+        AvisoAbastecimento::enviar($log, $avisar);
+
         return $this->criado(
             'Abastecimento registado: ' . $this->litros($quantidade) . '. ' . $media,
-            ['log' => $log]
+            ['log' => $log, 'avisados' => count($avisar)]
         );
+    }
+
+    /** GET /fuel/pessoas — quem se pode escolher para avisar de um abastecimento. */
+    public function pessoas(Request $request): JsonResponse
+    {
+        $this->autorizar($request);
+
+        return response()->json(['pessoas' => AvisoAbastecimento::pessoas($request->user())]);
     }
 
     /** POST /fuel/entradas — atesto (entrada de cisterna). */

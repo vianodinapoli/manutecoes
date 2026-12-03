@@ -855,6 +855,10 @@
 
         @include('layouts.navigation')
 
+        @if(auth()->user()?->eVisita())
+            @include('layouts._visita')
+        @endif
+
         @if (isset($header))
         <div class="page-header">
             {{ $header }}

@@ -41,12 +41,13 @@ class PermissoesTest extends TestCase
         return FuelRequest::create($x + ['matricula' => 'ABC-' . FuelRequest::count(), 'leitura_tipo' => 'km', 'leitura' => 100, 'operador' => 'Z', 'quantidade' => 50, 'local' => 'FEM', 'local_tipo' => 'empresa', 'pedido_por_nome' => 'Campo']);
     }
 
-    public function test_so_gestor_com_a_pagina_ou_super_admin_aprovam(): void
+    /** O gestor vê todas as páginas e por isso aprova sempre; os outros nunca, mesmo com a página. */
+    public function test_so_gestor_ou_super_admin_aprovam(): void
     {
         $bomba = $this->pessoa('utilizador', 'acesso combustivel', 'combustivel lista');
         $com = [
             [$this->pessoa('utilizador', Paginas::APROVAR), false],          // tem a página mas não é gestor
-            [$this->pessoa('gestor', 'acesso combustivel', 'combustivel lista'), false], // é gestor mas não lhe foi atribuída
+            [$this->pessoa('gestor', 'acesso combustivel', 'combustivel lista'), true],  // o gestor vê todas as páginas
             [$bomba, false],
             [$this->pessoa('gestor', Paginas::APROVAR), true],
             [$this->pessoa('super-admin'), true],
@@ -112,7 +113,7 @@ class PermissoesTest extends TestCase
             }
             $url = $pg['rota'] === 'fuel.medias' ? route('fuel.medias', 'camioes') : route($pg['rota']);
 
-            $sem = $this->pessoa('gestor', ...array_diff($todas, [$perm]));
+            $sem = $this->pessoa('utilizador', ...array_diff($todas, [$perm]));
             $this->actingAs($sem, 'web')->get($url)->assertForbidden();
 
             $so = $this->pessoa('utilizador', $perm);
@@ -160,8 +161,13 @@ class PermissoesTest extends TestCase
         $u = $this->pessoa('utilizador', 'acesso caixa');
         $this->actingAs($sa, 'web')->get('/admin/users')->assertOk()->assertSee('Aprovar pedidos')->assertSee('Médias de consumo');
         $this->put("/admin/users/{$u->id}", ['name' => 'N', 'email' => $u->email, 'role' => 'gestor', 'permissoes' => [Paginas::APROVAR, 'combustivel medias', 'gerir utilizadores']])->assertSessionHasNoErrors();
+        // O gestor vê todas as páginas: as marcadas não ficam guardadas
+        $this->assertSame([], $u->fresh()->getDirectPermissions()->pluck('name')->all());
+        $this->assertTrue(Paginas::podeAprovar($u->fresh()) && $u->fresh()->can('combustivel medias') && $u->fresh()->can('acesso caixa'));
+
+        $this->put("/admin/users/{$u->id}", ['name' => 'N', 'email' => $u->email, 'role' => 'utilizador', 'permissoes' => [Paginas::APROVAR, 'combustivel medias', 'gerir utilizadores']])->assertSessionHasNoErrors();
         $this->assertEqualsCanonicalizing([Paginas::APROVAR, 'combustivel medias'], $u->fresh()->getAllPermissions()->pluck('name')->all());
-        $this->assertTrue(Paginas::podeAprovar($u->fresh()));
+        $this->assertFalse(Paginas::podeAprovar($u->fresh()));
         $this->actingAs($u->fresh(), 'web')->get('/admin/users')->assertForbidden();
     }
 
@@ -194,7 +200,8 @@ class PermissoesTest extends TestCase
         $this->assertSame([], $tem($sa));
         $this->assertTrue($sa->fresh()->can('combustivel frota') && $sa->fresh()->can('requisicoes-material'));
         $this->assertSame([], Role::findByName('utilizador', 'web')->fresh()->permissions->pluck('name')->all());
-        $this->assertSame([true, false, true], array_map(fn ($u) => Paginas::podeAprovar($u->fresh()), [$gestor, $porto, $sa]));
+        // Mais tarde o gestor passou a ver todas as páginas: todos os gestores aprovam
+        $this->assertSame([true, true, true], array_map(fn ($u) => Paginas::podeAprovar($u->fresh()), [$gestor, $porto, $sa]));
     }
 
     /** Uma página criada depois de o super-admin ter recebido as permissões também lhe aparece. */

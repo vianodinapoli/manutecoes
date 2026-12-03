@@ -24,6 +24,7 @@ class User extends Authenticatable
         'password',
          'departamento',
     'funcao',
+        'avisos_sempre',
     ];
 
     /**
@@ -46,6 +47,25 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'avisos_sempre' => 'array',
         ];
+    }
+
+    /** Gestor: vê todas as páginas e recebe sempre os avisos escolhidos. */
+    public function eGestor(): bool
+    {
+        return $this->hasRole('gestor');
+    }
+
+    /** Visita: só vê as páginas atribuídas; não cria, não edita, não apaga. */
+    public function eVisita(): bool
+    {
+        return $this->hasRole('visita');
+    }
+
+    /** Gestor que escolheu receber sempre este tipo de aviso (ver NotificacoesPush::TIPOS). */
+    public function recebeSempre(string $tipo): bool
+    {
+        return $this->eGestor() && in_array($tipo, $this->avisos_sempre ?? [], true);
     }
 }

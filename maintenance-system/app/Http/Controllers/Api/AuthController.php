@@ -40,10 +40,14 @@ class AuthController extends Controller
     {
         return [
             'roles'       => $user->getRoleNames(),
-            // O super-admin vê todas as páginas, também as que se criarem depois
-            'permissions' => $user->hasRole('super-admin')
-                ? \Spatie\Permission\Models\Permission::where('guard_name', 'web')->pluck('name')
-                : $user->getAllPermissions()->pluck('name'),
+            // O super-admin vê todas as páginas, também as que se criarem depois; o gestor vê todas as páginas
+            'permissions' => match (true) {
+                $user->hasRole('super-admin') => \Spatie\Permission\Models\Permission::where('guard_name', 'web')->pluck('name'),
+                $user->eGestor()              => collect(array_keys(Paginas::todas())),
+                default                       => $user->getAllPermissions()->pluck('name'),
+            },
+            // Conta de visita: o tablet mostra que só pode ver
+            'visita'      => $user->eVisita(),
             'paginas'     => true, // este servidor já tem permissões por página
             'aprova_combustivel' => Paginas::podeAprovar($user),
         ];

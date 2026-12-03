@@ -168,7 +168,7 @@
         <div class="saldo-section-title">
             <i class="bi bi-building text-danger"></i>
             Saldo Devedor por Empresa
-            <span style="font-size:.6rem;color:#adb5bd;font-weight:400;text-transform:none;letter-spacing:0;">— clique em ↺ para registar devolução</span>
+            <span data-dica-gravar style="font-size:.6rem;color:#adb5bd;font-weight:400;text-transform:none;letter-spacing:0;">— clique em ↺ para registar devolução</span>
         </div>
         <div class="d-flex flex-wrap gap-2">
             @php $maxDivida = collect($saldosEmpresas)->max('saidas') ?: 1; @endphp
@@ -330,6 +330,19 @@
                             <label class="form-label-sm">Nota</label>
                             <input type="text" name="notes" class="form-control" maxlength="255" placeholder="Opcional" value="{{ old('notes') }}">
                         </div>
+                        @if($pessoasAvisar->isNotEmpty())
+                        @php $marcados = array_map('intval', (array) old('avisar', [])); @endphp
+                        <div class="col-12">
+                            <details id="sd_avisar" @if($marcados) open @endif>
+                                <summary class="form-label-sm" style="cursor:pointer;"><i class="bi bi-bell me-1"></i>Notificar no telemóvel <span id="sd_avisar_n" class="text-muted">{{ $marcados ? '(' . count($marcados) . ')' : '' }}</span></summary>
+                                <div class="d-flex flex-wrap gap-2 pt-2">
+                                    @foreach($pessoasAvisar as $p)
+                                    <label class="border rounded-pill px-3 py-1" style="cursor:pointer;font-size:.82rem;"><input type="checkbox" name="avisar[]" value="{{ $p['id'] }}" class="form-check-input me-1" @checked(in_array($p['id'], $marcados, true))>{{ $p['name'] }}</label>
+                                    @endforeach
+                                </div>
+                            </details>
+                        </div>
+                        @endif
                         <div class="col-12 text-end pt-1">
                             <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm" style="border-radius:8px;">
                                 <i class="bi bi-check-circle me-1"></i> Confirmar Saída
@@ -1409,6 +1422,12 @@ async function gerarRelatorioPDF() {
     win.document.write(html);
     win.document.close();
 }
+
+// Quantas pessoas vão ser avisadas do abastecimento
+document.getElementById('sd_avisar')?.addEventListener('change', e => {
+    const n = e.currentTarget.querySelectorAll('input:checked').length;
+    document.getElementById('sd_avisar_n').textContent = n ? `(${n})` : '';
+});
 </script>
 
 </x-app-layout>

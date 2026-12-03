@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
    ->withMiddleware(function (Middleware $middleware) {
     $middleware->append(\App\Http\Middleware\ComprimirResposta::class);
     $middleware->append(\App\Http\Middleware\VerificarAtrasos::class);
+    // Conta de visita: só leitura, no site e na API do tablet
+    $middleware->appendToGroup('web', \App\Http\Middleware\SoVer::class);
+    $middleware->appendToGroup('api', \App\Http\Middleware\SoVer::class);
 
     $middleware->alias([
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

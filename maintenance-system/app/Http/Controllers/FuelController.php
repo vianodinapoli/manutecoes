@@ -9,6 +9,7 @@ use App\Models\FuelEquipamento;
 use App\Models\FuelSettlement;
 use App\Models\Tank;
 use App\Services\DividasCombustivel;
+use App\Services\AvisoAbastecimento;
 use App\Services\MediasCombustivel;
 use App\Services\PedidosCombustivel;
 use Illuminate\Database\Query\Builder;
@@ -57,6 +58,7 @@ class FuelController extends Controller
             'pedidosPendentes'     => FuelRequest::aprovados()->count(),
             'tanquesFiltro'        => Tank::withTrashed()->orderBy('nome')->get(['id', 'nome', 'deleted_at']),
             'apagarTanque'         => $this->dadosParaApagar($tanques, $dividas),
+            'pessoasAvisar'        => AvisoAbastecimento::pessoas(auth()->user()),
         ]);
     }
 
@@ -210,8 +212,9 @@ class FuelController extends Controller
         ], self::MENSAGENS);
 
         $quantidade = $dados['end_counter'] - $dados['start_counter'];
+        $avisar = AvisoAbastecimento::escolhidos($request);
 
-        $media = DB::transaction(function () use ($dados, $quantidade, $leitura, $tipo) {
+        [$log, $media] = DB::transaction(function () use ($dados, $quantidade, $leitura, $tipo) {
             Tank::movimentar([$dados['tank_id'] => -$quantidade], 'end_counter');
 
             $log = FuelLog::create([
@@ -228,10 +231,13 @@ class FuelController extends Controller
                 'notes'         => ($dados['notes'] ?? null) ?: null,
             ] + $leitura);
 
-            return app(MediasCombustivel::class)->depoisDe($log, FuelEquipamento::garantir($log, $tipo));
+            return [$log, app(MediasCombustivel::class)->depoisDe($log, FuelEquipamento::garantir($log, $tipo))];
         });
+        AvisoAbastecimento::enviar($log, $avisar);
 
-        return redirect()->back()->with('success', "Abastecimento registado! $media");
+        $avisados = count($avisar) ? ' ' . (count($avisar) === 1 ? '1 pessoa avisada.' : count($avisar) . ' pessoas avisadas.') : '';
+
+        return redirect()->back()->with('success', "Abastecimento registado! $media$avisados");
     }
 
     // ── Registar Entrada ──

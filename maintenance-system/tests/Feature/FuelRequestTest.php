@@ -223,11 +223,16 @@ class FuelRequestTest extends TestCase
 
     public function test_login_do_tablet_devolve_permissoes(): void
     {
-        Role::findOrCreate('gestor', 'web');
-        $this->bomba->assignRole('gestor');
+        Role::findOrCreate('utilizador', 'web');
+        $this->bomba->assignRole('utilizador');
         $this->postJson('/api/login', ['email' => $this->bomba->email, 'password' => 'password'])->assertOk()
-            ->assertJsonPath('user.roles', ['gestor'])->assertJsonPath('user.paginas', true)->assertJsonPath('user.aprova_combustivel', false)->assertJsonPath('user.permissions', ['acesso combustivel', 'combustivel lista'])
-            ->assertJsonPath('user.name', 'Bomba')->assertJsonMissingPath('user.password');
+            ->assertJsonPath('user.roles', ['utilizador'])->assertJsonPath('user.paginas', true)->assertJsonPath('user.aprova_combustivel', false)->assertJsonPath('user.permissions', ['acesso combustivel', 'combustivel lista'])
+            ->assertJsonPath('user.visita', false)->assertJsonPath('user.name', 'Bomba')->assertJsonMissingPath('user.password');
+
+        // O gestor recebe todas as páginas e aprova
+        $this->bomba->syncRoles(['gestor']);
+        $this->postJson('/api/login', ['email' => $this->bomba->email, 'password' => 'password'])->assertOk()
+            ->assertJsonPath('user.aprova_combustivel', true)->assertJsonCount(count(\App\Support\Paginas::todas()), 'user.permissions');
     }
 
     public function test_historico_mostra_todos_os_pedidos_e_todos_os_passos(): void
