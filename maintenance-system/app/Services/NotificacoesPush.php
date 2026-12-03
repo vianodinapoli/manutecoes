@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Discharge;
+use App\Models\DischargeOperation;
 use App\Models\FuelLog;
 use App\Models\FuelRequest;
 use App\Models\MaterialPurchase;
@@ -26,7 +27,7 @@ class NotificacoesPush
     public const TIPOS = [
         'abastecimentos'      => 'Abastecimentos registados',
         'pedidos_combustivel' => 'Pedidos de combustível (novo, aprovado, recusado, abastecido)',
-        'descargas'           => 'Descargas de navio (saída do porto, atrasos, concluídas)',
+        'descargas'           => 'Descargas de navio (início e fim da operação, saída do porto, atrasos, concluídas, conferir turno)',
         'pedidos_internos'    => 'Pedidos internos (novos, compras, mensagens)',
     ];
 
@@ -195,6 +196,32 @@ class NotificacoesPush
             'corpo'  => implode(' · ', array_filter($corpo)),
             'url'    => "/operacoes/{$d->operation_id}/camioes/{$d->id}",
             'tag'    => "camiao-{$d->id}",   // o aviso novo do mesmo camião substitui o anterior
+        ], 'descargas');
+    }
+
+    /** A operação mudou de estado (planeada, iniciada, terminada, reactivada) → quem tem acesso às descargas. */
+    public function operacao(DischargeOperation $op, string $titulo, array $corpo, ?int $quemFez = null): int
+    {
+        return $this->enviar(
+            fn () => $this->aparelhosCom(self::DESCARGAS)->filter(fn ($a) => $a->user_id !== $quemFez)->values(),
+            [
+                'titulo' => $titulo,
+                'corpo'  => mb_substr(implode(' · ', array_filter($corpo)), 0, 250),
+                'url'    => $op->status === 'archived' ? '/operacoes' : "/operacoes/{$op->id}",
+                'tag'    => "operacao-{$op->id}",
+            ],
+            'descargas', $quemFez,
+        );
+    }
+
+    /** 07:00 e 19:00: pedir para conferir o turno de uma operação em curso. */
+    public function conferirTurno(DischargeOperation $op, string $titulo, string $corpo): int
+    {
+        return $this->enviar(fn () => $this->aparelhosCom(self::DESCARGAS), [
+            'titulo' => $titulo,
+            'corpo'  => $corpo,
+            'url'    => "/operacoes/{$op->id}",
+            'tag'    => "turno-{$op->id}",
         ], 'descargas');
     }
 

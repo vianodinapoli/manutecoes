@@ -28,3 +28,9 @@ Artisan::command('backup:diario', function (\App\Services\BackupBaseDados $b) {
 Schedule::command('backup:diario')->hourly()->withoutOverlapping();
 
 Schedule::command('pedidos-internos:lembrete')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('descargas:lembrete-turno', function (\App\Services\LembreteTurno $l) {
+    $this->info($l->enviarSeForHora() . ' operação(ões) avisada(s) para conferir o turno.');
+})->purpose('Às 07:00 e 19:00 (Maputo) pede para conferir o turno das operações em curso');
+
+Schedule::command('descargas:lembrete-turno')->everyMinute()->withoutOverlapping();

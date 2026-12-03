@@ -186,4 +186,64 @@ class DischargePushTest extends TestCase
         $this->patchJson("/api/discharges/{$d->id}/saida-porto")->assertOk();
         $this->assertSame('in_transit', $d->fresh()->status);
     }
+
+    public function test_iniciar_e_terminar_a_operacao_avisam_quem_tem_descargas_menos_quem_fez(): void
+    {
+        $outro = $this->pessoa('acesso discharges', 'descargas2');
+        // Criada sem eventos: o aviso de nova operação é testado à parte
+        $op = DischargeOperation::withoutEvents(fn () => DischargeOperation::create(['navio' => 'MSC LUNA', 'empresa' => 'Cimpor', 'status' => 'planned', 'quantidade_esperada' => 4800]));
+        $op->items()->create(['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 1200, 'quantidade' => 4000]);
+
+        $this->actingAs($this->agente, 'web');
+        $this->patch("/operations/{$op->id}/iniciar")->assertSessionHasNoErrors();
+        $this->assertSame([['descargas2', 'Descarga iniciada: MSC LUNA']], array_map(fn ($e) => [$e[0], $e[1]['titulo']], $this->enviadas));
+        $this->assertSame('Cimpor · previstas 4.800 t · Já se podem registar camiões', $this->enviadas[0][1]['corpo']);
+        $this->assertSame("/operacoes/{$op->id}", $this->enviadas[0][1]['url']);
+
+        $this->camiao(['operation_id' => $op->id, 'status' => 'confirmed', 'peso_liquido' => 23500]);
+        $this->enviadas = [];
+        $this->patch("/operations/{$op->id}/arquivar")->assertSessionHasNoErrors();
+        // (nos testes o Laravel volta a correr o aviso do pedido anterior; o deste é o último)
+        $ultimo = end($this->enviadas)[1];
+        $this->assertSame('Descarga terminada: MSC LUNA', $ultimo['titulo']);
+        $this->assertSame('Cimpor · 1 camião, 23,5 t recebidas · Operação arquivada', $ultimo['corpo']);
+        $this->assertSame('/operacoes', $ultimo['url']);
+    }
+
+    public function test_nova_operacao_planeada_avisa_menos_quem_a_criou(): void
+    {
+        $this->pessoa('acesso discharges', 'descargas2');
+        $this->actingAs($this->agente, 'web');
+        DischargeOperation::create(['navio' => 'NOVO', 'empresa' => 'E', 'status' => 'planned', 'quantidade_esperada' => 0,
+            'data_chegada' => '2026-12-10']);
+        app()->terminate(); // corre o que ficou para depois da resposta
+        $this->assertSame([['descargas2', 'Nova operação planeada: NOVO', 'E · chegada 10/12/2026']],
+            array_map(fn ($e) => [$e[0], $e[1]['titulo'], $e[1]['corpo']], $this->enviadas));
+    }
+
+    public function test_lembrete_do_turno_as_07_e_19_uma_vez_por_operacao(): void
+    {
+        $this->camiao();
+        $this->camiao(['status' => 'confirmed']);
+        $l = app(\App\Services\LembreteTurno::class);
+        $tz = 'Africa/Maputo';
+
+        $this->assertSame(0, $l->enviarSeForHora(\Illuminate\Support\Carbon::parse('2026-12-04 06:59', $tz)));
+        $this->assertSame(1, $l->enviarSeForHora(\Illuminate\Support\Carbon::parse('2026-12-04 07:00', $tz)));
+        $this->assertSame(0, $l->enviarSeForHora(\Illuminate\Support\Carbon::parse('2026-12-04 07:30', $tz)));
+        $this->assertSame(1, $l->enviarSeForHora(\Illuminate\Support\Carbon::parse('2026-12-04 19:01', $tz)));
+        $this->assertSame(0, $l->enviarSeForHora(\Illuminate\Support\Carbon::parse('2026-12-04 12:00', $tz)));
+
+        $this->assertSame(['Conferir o turno da noite: ALARA', 'Conferir o turno do dia: ALARA'], $this->titulos());
+        $this->assertSame('2 camiões registados no turno · 1 por confirmar · Toque para conferir', $this->enviadas[0][1]['corpo']);
+        $this->assertSame(['descargas'], array_values(array_unique(array_column($this->enviadas, 0))));
+    }
+
+    public function test_lembrete_do_turno_ignora_operacoes_que_nao_estao_em_curso(): void
+    {
+        $this->op->update(['status' => 'archived']);
+        $this->enviadas = [];
+        $this->assertSame(0, app(\App\Services\LembreteTurno::class)->enviarSeForHora(\Illuminate\Support\Carbon::parse('2026-12-04 07:00', 'Africa/Maputo')));
+        $this->assertSame([], $this->enviadas);
+    }
 }
