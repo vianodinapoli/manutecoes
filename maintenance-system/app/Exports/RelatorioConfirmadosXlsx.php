@@ -30,6 +30,10 @@ final class RelatorioConfirmadosXlsx
         $l = XlsxHelper::secao($s, $l, 'Carga (t)');
         $l = XlsxHelper::par($s, $l, 'Esperada', $r['esperada_ton'] !== null ? (float) $r['esperada_ton'] : null, XlsxHelper::T1);
         $l = XlsxHelper::par($s, $l, 'Confirmada', (float) $r['toneladas'], XlsxHelper::T1);
+        if ($r['esperada_ton'] !== null) {
+            $falta = round((float) $r['esperada_ton'] - (float) $r['toneladas'], 3);
+            $l = XlsxHelper::par($s, $l, $falta < 0 ? 'Excesso' : 'Em falta', abs($falta), XlsxHelper::T1);
+        }
         $l = XlsxHelper::par($s, $l, 'Em trânsito', (float) $r['em_transito_ton'], XlsxHelper::T1);
 
         if (! empty($r['produtos'])) {

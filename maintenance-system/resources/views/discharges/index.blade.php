@@ -99,6 +99,31 @@
 .kpi-val{font-size:1.05rem;font-weight:400;line-height:1.1;color:#1e293b}
 .kpi-sub{font-size:.62rem;font-weight:300;color:#94a3b8;margin-top:1px}
 
+/* ── Plano por produto em cartões (só no tablet/telemóvel) ── */
+.plano-cards{display:none}
+.pc{border:1px solid #edf0f4;border-radius:9px;padding:6px 10px;background:#fbfcfe}
+.pc-top{display:flex;align-items:center;gap:6px;font-size:.7rem;color:#1e293b;font-weight:400}
+.pc-top .pc-pct{margin-left:auto;font-size:.64rem;color:#64748b}
+.pc .mini-bar{margin:5px 0 4px;min-width:0}
+.pc-nums{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.62rem;color:#94a3b8}
+.pc-nums b{color:#334155;font-weight:400 !important}
+
+/* ── Tablet: cartões mais pequenos e numa só linha ───── */
+@media (max-width:1199.98px){
+    .kpi-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:10px}
+    .kpi{padding:5px 8px 5px 11px;border-radius:9px}
+    .kpi-lbl{font-size:.5rem;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .kpi-val,.kpi-val[style]{font-size:.9rem !important;padding-top:0 !important}
+    .kpi-sub{display:none}
+}
+@media (max-width:991.98px){
+    .plano-tabela{display:none}
+    .plano-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:10px}
+}
+@media (max-width:575.98px){
+    .kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 /* ── Filtros ─────────────────────────────────────────── */
 .filter-panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 16px;margin-bottom:12px}
 .filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
@@ -379,7 +404,32 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
         @endif
 
         {{-- Plano vs realizado por produto --}}
-        <div class="table-responsive mt-3">
+        <div class="plano-cards">
+            @foreach($planItems as $pi)
+            @php
+                $reg  = (float) ($pi->registado ?? 0);
+                $conf = (float) ($pi->confirmado ?? 0);
+                $sal  = round((float) $pi->quantidade - $reg, 3);
+                $pp   = $pi->quantidade > 0 ? min(100, round($reg / $pi->quantidade * 100)) : 0;
+            @endphp
+            <div class="pc">
+                <div class="pc-top">
+                    <span class="prod-dot" style="background:{{ $cor[$pi->id]['tx'] }};margin-right:0;"></span>{{ $pi->nome }}
+                    <span class="prod-tipo" style="margin-left:0;">@if($pi->unidade === 'saco'){{ $fmt($pi->peso_unitario_kg) }} kg @else granel @endif</span>
+                    <span class="pc-pct">{{ $pp }}%</span>
+                </div>
+                <div class="mini-bar"><div style="width:{{ $pp }}%;background:{{ $cor[$pi->id]['tx'] }};"></div></div>
+                <div class="pc-nums">
+                    <span>Plano <b>{{ $fmt($pi->quantidade) }}</b></span>
+                    <span>Porto <b>{{ $fmt($reg) }}</b></span>
+                    <span>Conf. <b style="color:#198754;">{{ $fmt($conf) }}</b></span>
+                    <span>Falta <b style="color:{{ $sal > 0 ? '#dc3545' : '#198754' }};">{{ $fmt($sal) }}</b></span>
+                </div>
+            </div>
+            @endforeach
+        </div>
+
+        <div class="table-responsive mt-3 plano-tabela">
             <table class="table table-sm mb-0" id="planoTable">
                 <thead>
                     <tr>

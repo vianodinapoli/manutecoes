@@ -105,7 +105,7 @@ class OperationReportController extends Controller
             'em_transito' => (int) ($porEstado['in_transit'] ?? 0),
             'a_pesar'     => (int) ($porEstado['weighing'] ?? 0),
 
-            'esperada_ton'    => $operation->esperado_ton ?? null,
+            'esperada_ton'    => $operation->quantidade_esperada !== null ? (float) $operation->quantidade_esperada : null,
             'em_transito_ton' => round(((float) $emTransito->sum('peso_total_estimado')) / 1000, 3),
 
             'atrasados'    => $atrasados,
