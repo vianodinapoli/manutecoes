@@ -38,7 +38,12 @@ final class MediasSelecionadosXlsx
             XlsxHelper::totais($s, $l, $n);
             $l += 2;
         }
-        XlsxHelper::larguras($s, [20, 26, 34, 15, 15, 13, 16, 16, 24]);
+        XlsxHelper::larguras($s, [13, 16, 22, 8, 10, 9, 10, 10, 18]);
+        // Na vertical, a caber na largura da folha
+        $s->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_PORTRAIT);
+        $s->getPageMargins()->setLeft(0.4)->setRight(0.4)->setTop(0.5)->setBottom(0.5);
+        $s->getStyle('A1:I' . $l)->getAlignment()->setWrapText(true);
+        $s->getStyle('A1:A3')->getAlignment()->setWrapText(false);
 
         return XlsxHelper::descarregar($x, $nome);
     }

@@ -61,12 +61,12 @@ class FuelMediasController extends Controller
         }
         $dados['paginas'] = $this->paginasPorCamiao($porEmpresa, $m, $f);
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView('fuel.medias_pdf', $dados)->setPaper('a4', 'landscape')->download("{$nome}.pdf");
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('fuel.medias_pdf', $dados)->setPaper('a4', 'portrait')->download("{$nome}.pdf");
     }
 
     /**
-     * PDF: depois do resumo, uma página por camião com o motorista ao lado (foto e dados),
-     * o gráfico da média por mês e as notas por baixo.
+     * PDF: depois do resumo, um cartão por camião com o motorista (foto e dados),
+     * o gráfico da média por mês e as notas. Na vertical cabem vários por folha.
      */
     private function paginasPorCamiao(\Illuminate\Support\Collection $porEmpresa, array $m, array $f): \Illuminate\Support\Collection
     {
@@ -100,8 +100,7 @@ class FuelMediasController extends Controller
                 'mediaDele'  => $r['media'] ?? null,
                 'frota'      => $frota,
                 'acima'      => $l['media'] !== null && $frota ? round(($l['media'] / $frota - 1) * 100) : null,
-                'grafico'    => $meses->isEmpty() ? null : \App\Support\GraficoSvg::linhas($meses->map($mes)->all(), $series, $frota, 'Média da frota', $un),
-                'ultimos'    => collect($l['intervalos'])->sortByDesc('data')->take(6)->values(),
+                'grafico'    => $meses->isEmpty() ? null : \App\Support\GraficoSvg::linhas($meses->map($mes)->all(), $series, $frota, 'Média da frota', $un, 560, 135),
             ];
         }))->values();
     }

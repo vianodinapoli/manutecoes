@@ -51,10 +51,11 @@ class GraficoSvg
             if ($pts->count() > 1) {
                 $svg .= "<polyline fill='none' stroke='{$s['cor']}' stroke-width='2.4' points='" . $pts->map(fn ($p) => $f($p[0]) . ',' . $f($p[1]))->implode(' ') . "'/>";
             }
-            foreach ($pts as $p) {
+            foreach ($pts as $k => $p) {
+                $ancora = $k === 0 ? 'start' : ($k === $pts->count() - 1 ? 'end' : 'middle');
                 $svg .= "<circle cx='" . $f($p[0]) . "' cy='" . $f($p[1]) . "' r='3' fill='{$s['cor']}'/>";
                 if ($ns === 0 && $pts->count() <= 8) {
-                    $svg .= "<text x='" . $f($p[0]) . "' y='" . $f($p[1] - 7) . "' text-anchor='middle' fill='{$s['cor']}' font-size='9'>" . $num($p[2]) . '</text>';
+                    $svg .= "<text x='" . $f($p[0]) . "' y='" . $f($p[1] - 7) . "' text-anchor='{$ancora}' fill='{$s['cor']}' font-size='9'>" . $num($p[2]) . '</text>';
                 }
             }
         }

@@ -264,7 +264,9 @@ class FuelMediasTest extends TestCase
         $xlsx = $this->get("/combustivel/medias/camioes/selecionados?formato=excel&ids[]={$b}")->assertOk();
         $f = tempnam(sys_get_temp_dir(), 'x');
         file_put_contents($f, $xlsx->streamedContent());
-        $folha = \PhpOffice\PhpSpreadsheet\IOFactory::load($f)->getActiveSheet()->toArray();
+        $ws = \PhpOffice\PhpSpreadsheet\IOFactory::load($f)->getActiveSheet();
+        $this->assertSame('portrait', $ws->getPageSetup()->getOrientation());
+        $folha = $ws->toArray();
         $texto = json_encode($folha, JSON_UNESCAPED_UNICODE);
         $this->assertStringContainsString('BYMOZE', mb_strtoupper($texto));
         $this->assertStringContainsString('B-2', $texto);
@@ -324,7 +326,7 @@ class FuelMediasTest extends TestCase
         $this->get('/combustivel/medias/camioes')->assertOk()->assertDontSee(route('motoristas.show', $m), false);
     }
 
-    public function test_pdf_dos_selecionados_tem_uma_pagina_por_camiao_com_o_motorista(): void
+    public function test_pdf_dos_selecionados_tem_um_cartao_por_camiao_com_o_motorista(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
         $km = ['A-1' => 1000, 'B-2' => 5000];
@@ -346,8 +348,9 @@ class FuelMediasTest extends TestCase
         if ($dump = env('PDF_DUMP')) {
             file_put_contents($dump, $pdf);
         }
-        // Resumo + uma página por camião
-        $this->assertSame(3, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+        // Na vertical, o resumo e os cartões dos dois camiões cabem numa folha
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+        $this->assertMatchesRegularExpression('#/MediaBox\s*\[\s*0\.?0*\s+0\.?0*\s+595\.\d+\s+841\.\d+#', $pdf);
 
         // Eliminar o motorista apaga a pasta dele toda (foto e passaporte)
         $foto = $m->foto_path;
