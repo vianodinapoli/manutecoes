@@ -155,6 +155,17 @@ Route::middleware('auth')->group(function () {
         Route::get('/combustivel/medias/{grupo}',            [FuelMediasController::class, 'index'])->name('fuel.medias')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
         Route::get('/combustivel/medias/{grupo}/folha',       [FuelMediasController::class, 'folha'])->name('fuel.medias.folha')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
         Route::get('/combustivel/medias/{grupo}/excel',      [FuelMediasController::class, 'excel'])->name('fuel.medias.excel')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
+        Route::get('/combustivel/medias/{grupo}/selecionados', [FuelMediasController::class, 'selecionados'])->name('fuel.medias.selecionados')->whereIn('grupo', ['camioes', 'viaturas', 'maquinas']);
+    });
+    // Motoristas: dados e passaporte (dados pessoais) só para quem gere a frota
+    Route::middleware('permission:combustivel frota')->prefix('combustivel/motoristas')->name('motoristas.')->group(function () {
+        Route::get('/',                         [\App\Http\Controllers\MotoristaController::class, 'index'])->name('index');
+        Route::post('/',                        [\App\Http\Controllers\MotoristaController::class, 'store'])->name('store');
+        Route::get('/{motorista}',              [\App\Http\Controllers\MotoristaController::class, 'show'])->name('show');
+        Route::put('/{motorista}',              [\App\Http\Controllers\MotoristaController::class, 'update'])->name('update');
+        Route::delete('/{motorista}',           [\App\Http\Controllers\MotoristaController::class, 'destroy'])->name('destroy');
+        Route::get('/{motorista}/passaporte',   [\App\Http\Controllers\MotoristaController::class, 'passaporte'])->name('passaporte');
+        Route::get('/{motorista}/foto',         [\App\Http\Controllers\MotoristaController::class, 'foto'])->name('foto');
     });
     Route::middleware('permission:combustivel frota')->group(function () {
         Route::get('/combustivel/equipamentos',               [FuelEquipamentoController::class, 'index'])->name('fuel.equipamentos');

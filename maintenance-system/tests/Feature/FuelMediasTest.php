@@ -242,4 +242,116 @@ class FuelMediasTest extends TestCase
         $this->assertSame('Sem leitura: Avariado', $notas['B-1']);
         $this->assertSame('Leitura: salto demasiado grande', $notas['C-1']);
     }
+
+    public function test_medias_por_empresa_selecionados_em_pdf_e_excel(): void
+    {
+        $this->abastecer(['plate' => 'A-1', 'company' => 'Portocargas', 'litros' => 100, 'leitura' => 1000]);
+        $this->abastecer(['plate' => 'A-1', 'company' => 'Portocargas', 'litros' => 100, 'leitura' => 1500]);
+        $this->abastecer(['plate' => 'B-2', 'company' => 'Bymoze', 'litros' => 50, 'leitura' => 2000]);
+        $this->abastecer(['plate' => 'B-2', 'company' => 'Bymoze', 'litros' => 60, 'leitura' => 2200]);
+        $this->abastecer(['plate' => 'C-3', 'company' => 'Bymoze', 'litros' => 50, 'leitura' => 100]);
+        [$a, $b] = [FuelEquipamento::where('chave', 'A1')->value('id'), FuelEquipamento::where('chave', 'B2')->value('id')];
+
+        // A página mostra uma secção por empresa, com a caixa para marcar cada camião
+        $this->get('/combustivel/medias/camioes')->assertOk()
+            ->assertSeeInOrder(['data-marcar-empresa', 'Portocargas', 'A-1', 'data-marcar-empresa', 'Bymoze', 'B-2', 'C-3'], false)
+            ->assertSee("data-marcar=\"{$a}\"", false);
+
+        $pdf = $this->get("/combustivel/medias/camioes/selecionados?formato=pdf&ids[]={$a}&ids[]={$b}")->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->assertStringContainsString('.pdf', $pdf->headers->get('content-disposition'));
+
+        $xlsx = $this->get("/combustivel/medias/camioes/selecionados?formato=excel&ids[]={$b}")->assertOk();
+        $f = tempnam(sys_get_temp_dir(), 'x');
+        file_put_contents($f, $xlsx->streamedContent());
+        $folha = \PhpOffice\PhpSpreadsheet\IOFactory::load($f)->getActiveSheet()->toArray();
+        $texto = json_encode($folha, JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('BYMOZE', mb_strtoupper($texto));
+        $this->assertStringContainsString('B-2', $texto);
+        $this->assertStringNotContainsString('A-1', $texto); // só os marcados
+        $this->assertStringNotContainsString('C-3', $texto);
+
+        $this->getJson('/combustivel/medias/camioes/selecionados?formato=pdf')->assertJsonValidationErrors('ids');
+    }
+
+    public function test_motorista_registado_com_passaporte_e_a_sua_media(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->abastecer(['plate' => 'A-1', 'driver' => 'João Mavie', 'litros' => 100, 'leitura' => 1000]);
+        $this->abastecer(['plate' => 'A-1', 'driver' => 'joão  mavie', 'litros' => 40, 'leitura' => 1100]);   // mesmo nome, escrito diferente
+        $this->abastecer(['plate' => 'A-1', 'driver' => 'J. Mavie', 'litros' => 60, 'leitura' => 1300]);      // "outro nome"
+        $this->abastecer(['plate' => 'A-1', 'driver' => 'Outro', 'litros' => 90, 'leitura' => 1400]);
+
+        // Aparece nos abastecimentos por registar
+        $this->get('/combustivel/motoristas')->assertOk()->assertSee('João Mavie')->assertSee('Outro');
+
+        $this->post('/combustivel/motoristas', ['nome' => 'João Mavie', 'outros_nomes' => 'J. Mavie, joao mavie', 'empresa' => 'Portocargas',
+            'passaporte_numero' => 'AB123456', 'passaporte_validade' => '2020-01-01',
+            'carta_conducao' => 'CC778', 'carta_validade' => '2030-05-31',
+            'passaporte' => \Illuminate\Http\UploadedFile::fake()->image('p.jpg')])->assertSessionHasNoErrors()->assertRedirect();
+        $m = \App\Models\Motorista::sole();
+        $this->assertSame('joão mavie', $m->chave);
+        $this->assertSame(['J. Mavie', 'joao mavie'], $m->outros_nomes);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($m->passaporte_path);
+        $this->assertStringStartsWith("motoristas/{$m->id}/", $m->passaporte_path);
+
+        // Ficha: 2 intervalos dele (100 km com 40 L e 200 km com 60 L) = 100 L / 300 km; o do "Outro" não conta
+        $r = app(MediasCombustivel::class)->doMotorista($m, MediasCombustivel::filtros([]));
+        $this->assertSame([2, 300.0, 33.33], [$r['vezes'], $r['feito'], $r['media']]);
+        $this->get("/combustivel/motoristas/{$m->id}")->assertOk()->assertSee('AB123456')->assertSee('expirado')->assertSee('31/05/2030')->assertDontSee('expirada')->assertSee('33,33')
+            ->assertSee(route('motoristas.passaporte', $m), false);
+        $this->get("/combustivel/motoristas/{$m->id}/passaporte")->assertOk()->assertHeader('content-type', 'image/jpeg');
+
+        // Nas médias, o nome leva à ficha
+        $this->get('/combustivel/medias/camioes')->assertSee(route('motoristas.show', $m), false);
+
+        // O mesmo nome não pode ficar em dois motoristas
+        $this->post('/combustivel/motoristas', ['nome' => 'Joao Mavie Filho', 'outros_nomes' => 'J. Mavie'])->assertSessionHasErrors('nome');
+
+        // Eliminar apaga também o ficheiro do passaporte
+        $ficheiro = $m->passaporte_path;
+        $this->delete("/combustivel/motoristas/{$m->id}")->assertRedirect('/combustivel/motoristas');
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing($ficheiro);
+        $m = \App\Models\Motorista::create(['nome' => 'João Mavie']);
+
+        // Sem a página da frota, nada de dados pessoais nem passaporte
+        $u = \App\Models\User::factory()->create();
+        $u->givePermissionTo('combustivel medias');
+        $this->actingAs($u);
+        $this->get("/combustivel/motoristas/{$m->id}")->assertForbidden();
+        $this->get("/combustivel/motoristas/{$m->id}/passaporte")->assertForbidden();
+        $this->delete("/combustivel/motoristas/{$m->id}")->assertForbidden();
+        $this->get('/combustivel/medias/camioes')->assertOk()->assertDontSee(route('motoristas.show', $m), false);
+    }
+
+    public function test_pdf_dos_selecionados_tem_uma_pagina_por_camiao_com_o_motorista(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $km = ['A-1' => 1000, 'B-2' => 5000];
+        foreach (['2026-09-10', '2026-10-10', '2026-11-10', '2026-12-01'] as $n => $data) {
+            foreach (['A-1' => [36, 'João Mavie'], 'B-2' => [31, 'Artur Cossa']] as $plate => [$l, $quem]) {
+                $this->abastecer(['plate' => $plate, 'date' => $data, 'driver' => $quem, 'litros' => $l + $n * 2, 'leitura' => $km[$plate] += 100]);
+            }
+        }
+        $this->post('/combustivel/motoristas', ['nome' => 'João Mavie', 'passaporte_numero' => 'AB123456', 'notas' => 'Faz a rota da Beira',
+            'foto' => \Illuminate\Http\UploadedFile::fake()->image('f.jpg', 600, 800)])->assertSessionHasNoErrors();
+        $m = \App\Models\Motorista::sole();
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($m->foto_path);
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $m->fotoParaPdf());
+        $this->get("/combustivel/motoristas/{$m->id}/foto")->assertOk()->assertHeader('content-type', 'image/jpeg');
+        $this->get("/combustivel/motoristas/{$m->id}")->assertSee(route('motoristas.foto', $m), false);
+
+        $ids = FuelEquipamento::whereIn('chave', ['A1', 'B2'])->pluck('id');
+        $pdf = $this->get('/combustivel/medias/camioes/selecionados?formato=pdf&' . http_build_query(['ids' => $ids->all()]))->assertOk()->getContent();
+        if ($dump = env('PDF_DUMP')) {
+            file_put_contents($dump, $pdf);
+        }
+        // Resumo + uma página por camião
+        $this->assertSame(3, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+
+        // Eliminar o motorista apaga a pasta dele toda (foto e passaporte)
+        $foto = $m->foto_path;
+        $this->delete("/combustivel/motoristas/{$m->id}");
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing($foto);
+    }
 }

@@ -224,8 +224,12 @@ class MediasCombustivel
                 'media'  => $this->media($g->sum('litros'), $g->sum('feito'), $emHoras),
             ])->sortByDesc('media')->values();
 
+        // Nome escrito no abastecimento → motorista registado (com os dados e o passaporte)
+        $registados = \App\Models\Motorista::porChave();
+        $linhas = $linhas->map(fn ($l) => $l + ['registados' => collect($l['motoristas'])->map(fn ($n) => $registados->get(DividasCombustivel::chave($n)))->all()]);
+
         return [
-            'porMotorista' => $por('motorista'),
+            'porMotorista' => $por('motorista')->map(fn ($g) => $g + ['registado' => $registados->get(DividasCombustivel::chave($g['nome']))]),
             'porDestino'   => $por('destino'),
             'linhas'    => $linhas->sortBy([fn ($a, $b) => [$b['alerta'] ?? 0, $b['media'] ?? -1] <=> [$a['alerta'] ?? 0, $a['media'] ?? -1]])->values(),
             'empresas'  => $empresas,
@@ -233,6 +237,34 @@ class MediasCombustivel
                 'media' => $this->media($linhas->sum('litros'), $linhas->sum('feito'), $emHoras)],
             'nomes'     => $todos->pluck('empresa')->filter()->unique(fn ($n) => DividasCombustivel::chave($n))->sort()->values(),
             'emHoras'   => $emHoras,
+        ];
+    }
+
+    /**
+     * Médias de um motorista registado, em todos os camiões e viaturas que conduziu (todos em L/100 km).
+     * Cada intervalo conta para quem abasteceu nesse dia, como na tabela "Por motorista".
+     */
+    public function doMotorista(\App\Models\Motorista $m, array $f): array
+    {
+        $chaves = $m->chaves();
+        $sem = ['empresa' => '', 'q' => ''] + $f;
+        $frota = collect(['camioes', 'viaturas'])->map(fn ($g) => $this->grupo($g, $sem));
+        $intervalos = $frota->flatMap(fn ($g) => $g['linhas']->flatMap(fn ($l) => array_map(
+            fn ($i) => $i + ['matricula' => $l['equipamento']->matricula, 'empresa' => $l['equipamento']->empresa],
+            $l['intervalos'],
+        )))->filter(fn ($i) => in_array(DividasCombustivel::chave($i['motorista']), $chaves, true))->sortBy('data')->values();
+
+        $resumo = fn (Collection $g) => ['vezes' => $g->count(), 'litros' => $g->sum('litros'), 'feito' => $g->sum('feito'),
+            'media' => $this->media($g->sum('litros'), $g->sum('feito'), false)];
+
+        return $resumo($intervalos) + [
+            'intervalos' => $intervalos,
+            // Média de cada mês, para o gráfico (litros do mês ÷ km do mês)
+            'porMes'     => $intervalos->groupBy(fn ($i) => substr($i['data'], 0, 7))->map($resumo),
+            'porCamiao'  => $intervalos->groupBy('matricula')->map(fn ($g, $mat) => ['matricula' => $mat, 'empresa' => $g->first()['empresa']] + $resumo($g))
+                ->sortByDesc('feito')->values(),
+            // Para comparar: a média de toda a frota no mesmo período
+            'frota'      => $this->media($frota->sum(fn ($g) => $g['total']['litros']), $frota->sum(fn ($g) => $g['total']['feito']), false),
         ];
     }
 
