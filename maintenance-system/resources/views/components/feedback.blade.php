@@ -48,22 +48,28 @@
     .sigi-aviso-barra { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--c); opacity: .55; transform-origin: left; }
 
     /* ── CONFIRMAR: aviso com Cancelar / Confirmar ── */
+    .sigi-premir-fundo {
+        position: fixed; inset: 0; z-index: 100001; background: rgba(15,23,42,.45);
+        display: flex; align-items: center; justify-content: center; padding: 16px;
+        opacity: 0; transition: opacity .15s; pointer-events: none;
+    }
+    .sigi-premir-fundo.mostrar { opacity: 1; pointer-events: auto; }
     .sigi-premir-bolha {
         --c: #c60a1a;
-        position: fixed; z-index: 100001; width: 280px; max-width: calc(100vw - 24px);
-        background: #fff; color: #0f172a; border: 1px solid #e5e7eb; border-radius: 12px;
-        padding: 12px 14px; font-family: 'DM Sans', sans-serif;
-        box-shadow: 0 14px 40px rgba(15,23,42,.18);
-        opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; pointer-events: none;
+        width: 380px; max-width: 100%;
+        background: #fff; color: #0f172a; border-radius: 14px; border-top: 4px solid var(--c);
+        padding: 20px 22px 18px; font-family: 'DM Sans', sans-serif;
+        box-shadow: 0 24px 60px rgba(15,23,42,.3);
+        transform: scale(.96); transition: transform .15s;
     }
-    .sigi-premir-bolha.mostrar { opacity: 1; transform: none; pointer-events: auto; }
+    .sigi-premir-fundo.mostrar .sigi-premir-bolha { transform: none; }
     .sigi-premir-bolha.aviso { --c: #b45309; }
     .sigi-premir-bolha.info  { --c: #1d4ed8; }
-    .sigi-premir-tit { font-size: 13.5px; font-weight: 600; margin: 0 0 2px; }
-    .sigi-premir-det { font-size: 12.5px; color: #64748b; margin: 0; line-height: 1.4; }
-    .sigi-premir-botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    .sigi-premir-tit { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
+    .sigi-premir-det { font-size: 14px; color: #64748b; margin: 0; line-height: 1.45; }
+    .sigi-premir-botoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
     .sigi-premir-botoes button {
-        height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+        height: 40px; padding: 0 18px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer;
         font-family: inherit;
     }
     .sigi-premir-nao { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
@@ -86,10 +92,10 @@
     @keyframes sigiBrilho { 0% { background-position: -800px 0; } 100% { background-position: 800px 0; } }
 
     @media (prefers-reduced-motion: reduce) {
-        .sigi-aviso, .sigi-premir-bolha { transition: none; }
+        .sigi-aviso, .sigi-premir-fundo, .sigi-premir-bolha { transition: none; }
         .sigi-esq-linha span { animation: none; }
     }
-    @media print { .sigi-avisos, .sigi-premir-bolha, .sigi-esq { display: none !important; } }
+    @media print { .sigi-avisos, .sigi-premir-fundo, .sigi-esq { display: none !important; } }
 </style>
 
 <div class="sigi-avisos" id="sigiAvisos" role="status" aria-live="polite"></div>
@@ -161,18 +167,23 @@
     };
 
     /* ═══════════ CONFIRMAR: UM CLIQUE ABRE O AVISO COM CANCELAR / CONFIRMAR ═══════════ */
-    var bolha = null, alvo = null;
+    var fundo = null, bolha = null, alvo = null;
 
     function criarBolha() {
         if (bolha) return bolha;
+        fundo = document.createElement('div');
+        fundo.className = 'sigi-premir-fundo';
         bolha = document.createElement('div');
         bolha.className = 'sigi-premir-bolha';
         bolha.setAttribute('role', 'alertdialog');
-        bolha.setAttribute('aria-modal', 'false');
+        bolha.setAttribute('aria-modal', 'true');
         bolha.innerHTML = '<p class="sigi-premir-tit"></p><p class="sigi-premir-det"></p>' +
             '<div class="sigi-premir-botoes"><button type="button" class="sigi-premir-nao">Cancelar</button>' +
             '<button type="button" class="sigi-premir-sim"></button></div>';
-        document.body.appendChild(bolha);
+        fundo.appendChild(bolha);
+        document.body.appendChild(fundo);
+        // Clicar no fundo escuro fecha
+        fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharBolha(); });
         bolha.querySelector('.sigi-premir-nao').addEventListener('click', fecharBolha);
         bolha.querySelector('.sigi-premir-sim').addEventListener('click', function () {
             var el = alvo;
@@ -201,23 +212,13 @@
         det.textContent = el.dataset.premirTexto || '';
         det.style.display = el.dataset.premirTexto ? '' : 'none';
         b.querySelector('.sigi-premir-sim').textContent = rotulo(el);
-
-        // Por cima do botão; se não couber, por baixo
-        var r = el.getBoundingClientRect();
-        b.style.left = '0px'; b.style.top = '0px';
-        b.classList.add('mostrar');
-        var bw = b.offsetWidth, bh = b.offsetHeight;
-        var left = Math.min(Math.max(12, r.left + r.width / 2 - bw / 2), window.innerWidth - bw - 12);
-        var top = r.top - bh - 10;
-        if (top < 12) top = r.bottom + 10;
-        b.style.left = left + 'px';
-        b.style.top = top + 'px';
+        fundo.classList.add('mostrar');   // no centro do ecrã
         b.querySelector('.sigi-premir-nao').focus({ preventScroll: true });
     }
 
     function fecharBolha() {
         alvo = null;
-        if (bolha) bolha.classList.remove('mostrar');
+        if (fundo) fundo.classList.remove('mostrar');
     }
 
     function premirDe(t) {
@@ -234,13 +235,9 @@
             if (alvo === el) fecharBolha(); else abrirBolha(el);
             return;
         }
-        // Clique fora do aviso fecha-o
-        if (alvo && bolha && !bolha.contains(e.target) && !el) fecharBolha();
     }, true);
 
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && alvo) fecharBolha(); });
-    window.addEventListener('resize', function () { if (alvo) fecharBolha(); });
-    window.addEventListener('scroll', function (e) { if (alvo && !(bolha && bolha.contains(e.target))) fecharBolha(); }, true);
 
     /* ═══════════ ESQUELETO ═══════════ */
     window.esqueleto = function (el, ligar) {
