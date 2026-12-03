@@ -7,7 +7,7 @@
 
     {{-- Novidades por ver: o número no menu, no separador e no ícone da app (actualiza-se sozinho mais abaixo) --}}
     @php $novidades = app(\App\Services\Novidades::class)->contar(auth()->user()); @endphp
-    <title>{{ $novidades['total'] > 0 ? '(' . $novidades['total'] . ') ' : '' }}SGP - FEM</title>
+    <title>{{ $novidades['total'] > 0 ? '(' . $novidades['total'] . ') ' : '' }}SGO - GRUPO FEM</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" id="faviconSigi">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
@@ -455,7 +455,7 @@
                 <img src="{{ asset('images/bymozelogo.png') }}" alt="FEM">
             </div> -->
             <div class="sb-brand-text">
-                <div class="sb-brand-name">SGP - FEM</div>
+                <div class="sb-brand-name">SGO - GRUPO FEM</div>
                 <div class="sb-brand-sub">Sistema de Gestão de Operações</div>
             </div>
             <button id="toggleBtn" class="sb-toggle" title="Menu" aria-label="Fechar ou colapsar o menu">

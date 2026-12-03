@@ -148,7 +148,7 @@
     {{-- CABEÇALHO --}}
     <div class="doc-head">
         <div>
-            <div class="doc-org">SGP - FEM</div>
+            <div class="doc-org">SGO - GRUPO FEM</div>
             <div class="doc-title">Relatório de Descarga — {{ $operation->navio }}
                 <span class="estado" style="background:{{ $estado[1] }};">{{ $estado[0] }}</span>
             </div>
@@ -447,7 +447,7 @@
         <div>Verificado por</div>
         <div>Aprovado por</div>
     </div>
-    <div class="nota" style="text-align:center;">SGP - FEM · {{ $refDoc }} · {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="nota" style="text-align:center;">SGO - GRUPO FEM · {{ $refDoc }} · {{ now()->format('d/m/Y H:i') }}</div>
 
 </div>
 </body>

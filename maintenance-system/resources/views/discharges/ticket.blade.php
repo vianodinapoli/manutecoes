@@ -155,7 +155,7 @@
         {{-- Cabeçalho --}}
         <div class="head">
             <div>
-                <div class="org">SGP - FEM</div>
+                <div class="org">SGO - GRUPO FEM</div>
                 <div class="titulo">Ticket de Descarga</div>
             </div>
             <div class="meio">

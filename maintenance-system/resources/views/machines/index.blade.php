@@ -214,7 +214,7 @@
     {{-- CABEÇALHO DE IMPRESSÃO --}}
     <div class="print-header">
         <h5>Listagem de Equipamentos e Máquinas</h5>
-        <p>SGP - FEM · Extraído em {{ now()->format('d/m/Y H:i') }} · <span id="printFilterLabel"></span></p>
+        <p>SGO - GRUPO FEM · Extraído em {{ now()->format('d/m/Y H:i') }} · <span id="printFilterLabel"></span></p>
     </div>
 
     {{-- TABELA --}}
