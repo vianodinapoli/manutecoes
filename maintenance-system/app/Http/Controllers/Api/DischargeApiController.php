@@ -19,8 +19,9 @@ class DischargeApiController extends Controller
 
     public function operations()
     {
+        // Em curso primeiro; as planeadas aparecem no tablet só para consulta.
         return DischargeOperation::open()
-            ->where('status', 'active')
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
             ->latest()->get()
             ->map(fn ($op) => $this->operationPayload($op))
             ->values();
