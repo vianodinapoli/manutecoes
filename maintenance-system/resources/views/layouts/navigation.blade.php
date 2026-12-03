@@ -13,7 +13,7 @@
                     <a href="{{ url('/') }}">
     <img src="{{ asset('images/bymozelogo.png') }}" 
          class="h-12 w-auto object-contain" 
-         alt="{{ config('app.name', 'SGL - Creativ demo') }}">
+         alt="{{ config('app.name', 'SGP - FEM') }}">
 </a>
                 </div>
 

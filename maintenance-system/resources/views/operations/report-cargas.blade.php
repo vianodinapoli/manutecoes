@@ -119,7 +119,7 @@
     {{-- CABEÇALHO --}}
     <div class="doc-head">
         <div>
-            <div class="doc-org">SGL DEMO</div>
+            <div class="doc-org">SGP - FEM</div>
             <div class="doc-title">Cargas por transportadora e tipo de atrelado</div>
             <div class="doc-sub">Navio {{ $operation->navio }} · {{ $operation->empresa }}@if($operation->bl) · BL {{ $operation->bl }}@endif</div>
         </div>
@@ -278,7 +278,7 @@
         <div>Verificado por</div>
         <div>Aprovado por</div>
     </div>
-    <div class="nota" style="text-align:center;">SGL DEMO · {{ $refDoc }} · {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="nota" style="text-align:center;">SGP - FEM · {{ $refDoc }} · {{ now()->format('d/m/Y H:i') }}</div>
 
 </div>
 </body>

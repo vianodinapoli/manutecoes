@@ -7,8 +7,9 @@
 
     {{-- Novidades por ver: o número no menu, no separador e no ícone da app (actualiza-se sozinho mais abaixo) --}}
     @php $novidades = app(\App\Services\Novidades::class)->contar(auth()->user()); @endphp
-    <title>{{ $novidades['total'] > 0 ? '(' . $novidades['total'] . ') ' : '' }}SGL - Creativ demo</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}" id="faviconSigi">
+    <title>{{ $novidades['total'] > 0 ? '(' . $novidades['total'] . ') ' : '' }}SGP - FEM</title>
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" id="faviconSigi">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -454,8 +455,8 @@
                 <img src="{{ asset('images/bymozelogo.png') }}" alt="FEM">
             </div> -->
             <div class="sb-brand-text">
-                <div class="sb-brand-name">SGL - CREATIV DEMO</div>
-                <div class="sb-brand-sub">Sistema de Gestão </div>
+                <div class="sb-brand-name">SGP - FEM</div>
+                <div class="sb-brand-sub">Sistema de Gestão de Operações</div>
             </div>
             <button id="toggleBtn" class="sb-toggle" title="Menu" aria-label="Fechar ou colapsar o menu">
                 <i class="fas fa-bars" style="font-size:11px;"></i>
