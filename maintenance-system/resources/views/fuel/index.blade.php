@@ -51,9 +51,10 @@
     .table-card{background:#fff;border-radius:14px;border:1px solid #e9ecef;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.04)}
     #fuelTable thead tr{background:#f8f9fa}
     #fuelTable thead th{font-size:.67rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#868e96;border-bottom:1px solid #e9ecef;padding:8px 12px;white-space:nowrap}
-    #fuelTable tbody td{padding:7px 12px;vertical-align:middle;border-bottom:1px solid #f1f3f5;font-size:.82rem}
+    #fuelTable tbody td{padding:4px 10px;vertical-align:middle;border-bottom:1px solid #f1f3f5;font-size:.82rem}
     #fuelTable tbody tr:hover{background:#f8fff8}
     #fuelTable tbody tr:last-child td{border-bottom:none}
+    .tipo-seta{font-size:1rem;line-height:1}
     .tipo-badge{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:2px 8px;font-size:.68rem;font-weight:700;white-space:nowrap}
     .tipo-badge.entrada{background:#e6f4ea;color:#198754;border:1px solid #a3d9b1}
     .tipo-badge.saida{background:#fce8e6;color:#dc3545;border:1px solid #f8b8b8}
@@ -450,27 +451,20 @@
                 <tr>
                     <td><span class="fw-bold text-dark" style="font-size:.8rem;">{{ date('d/m/Y', strtotime($item->date)) }}</span></td>
                     <td>
-                        <span class="tipo-badge {{ $item->tipo == 'ENTRADA' ? 'entrada' : 'saida' }}">
-                            <i class="bi bi-{{ $item->tipo == 'ENTRADA' ? 'arrow-up-circle-fill' : 'arrow-down-circle-fill' }}"></i>
-                            {{ $item->tipo }}
-                        </span>
+                        <i class="bi bi-{{ $item->tipo == 'ENTRADA' ? 'arrow-up-circle' : 'arrow-down-circle' }} tipo-seta"
+                           style="color:{{ $item->tipo == 'ENTRADA' ? '#198754' : '#dc3545' }};"
+                           title="{{ $item->tipo == 'ENTRADA' ? 'Entrada' : 'Saída' }}" aria-label="{{ $item->tipo == 'ENTRADA' ? 'Entrada' : 'Saída' }}"></i>
                     </td>
                     <td><span class="fw-semibold" style="font-size:.8rem;">{{ $item->tanque_nome }}</span></td>
                     <td>
-                        <span style="font-size:.8rem;font-weight:600;">{{ $item->ident }}</span><br>
-                        <span class="text-muted" style="font-size:.7rem;">{{ $item->company }}</span>
-                        @if(isset($item->km))
-                        <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-speedometer2"></i> {{ number_format($item->km,0,',','.') }} km</span>
-                        @endif
-                        @if(isset($item->horimetro))
-                        <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-clock-history"></i> {{ number_format($item->horimetro,1,',','.') }} h</span>
-                        @endif
-                        @if(!empty($item->destino))
-                        <br><span class="text-muted" style="font-size:.7rem;"><i class="bi bi-geo-alt"></i> {{ $item->destino }}</span>
-                        @endif
-                        @if(!empty($item->notes))
-                        <br><span class="text-muted fst-italic" style="font-size:.7rem;"><i class="bi bi-chat-left-text"></i> {{ $item->notes }}</span>
-                        @endif
+                        <span style="font-size:.8rem;font-weight:600;">{{ $item->ident }}</span>
+                        <span class="text-muted" style="font-size:.7rem;">
+                            @if(!empty($item->company)) · {{ $item->company }}@endif
+                            @if(isset($item->km)) · {{ number_format($item->km,0,',','.') }} km @endif
+                            @if(isset($item->horimetro)) · {{ number_format($item->horimetro,1,',','.') }} h @endif
+                            @if(!empty($item->destino)) · {{ $item->destino }}@endif
+                            @if(!empty($item->notes)) · <i class="bi bi-chat-left-text" title="{{ $item->notes }}"></i>@endif
+                        </span>
                     </td>
                     <td class="text-center" style="font-size:.78rem;">
                         @if($item->start_counter !== null)
@@ -488,8 +482,7 @@
                     </td>
                     <td>
                         <span style="font-size:.75rem;">
-                            @if($item->operator)<i class="bi bi-person-fill text-muted me-1"></i>{{ $item->operator }}<br>@endif
-                            @if($item->driver)<i class="bi bi-truck text-muted me-1"></i>{{ $item->driver }}@endif
+                            {{ collect([$item->operator, $item->driver])->filter()->implode(' / ') }}
                         </span>
                     </td>
                     <td class="text-center no-print">

@@ -8,8 +8,9 @@
     {{-- Novidades por ver: o número no menu, no separador e no ícone da app (actualiza-se sozinho mais abaixo) --}}
     @php $novidades = app(\App\Services\Novidades::class)->contar(auth()->user()); @endphp
     <title>{{ $novidades['total'] > 0 ? '(' . $novidades['total'] . ') ' : '' }}SGO - GRUPO FEM</title>
-    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" id="faviconSigi">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2" id="faviconSigi">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}?v=2">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
