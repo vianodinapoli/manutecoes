@@ -1,5 +1,5 @@
 <div id="cartaNovaBox" style="border:1px solid #e9ecef;border-radius:10px;padding:14px">
-  <div style="font-weight:700;margin-bottom:6px;font-size:.85rem">Carta nova (lista de camiões para o tablet)</div>
+  <div style="font-weight:700;margin-bottom:6px;font-size:.85rem">Lista de camiões = DO</div>
 
   <div id="cartaNovaAviso" style="display:none;font-size:13px;color:#6c757d">
     Guarde primeiro a operação. Depois volte a abri-la para carregar a lista de camiões.
@@ -66,7 +66,7 @@
 
   window.cartaNovaCarregar = async function () {
     const f = $('cartaNovaFicheiro').files[0];
-    if (!f) { msg('Escolha o ficheiro Excel da carta nova.', true); return; }
+    if (!f) { msg('Escolha o ficheiro Excel da lista de camiões (DO).', true); return; }
 
     const btn = $('cartaNovaBtn');
     btn.disabled = true; msg('A carregar…');

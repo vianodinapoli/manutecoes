@@ -187,18 +187,21 @@ class DischargePushTest extends TestCase
         $this->assertSame('in_transit', $d->fresh()->status);
     }
 
-    public function test_iniciar_e_terminar_a_operacao_avisam_quem_tem_descargas_menos_quem_fez(): void
+    public function test_iniciar_e_terminar_a_operacao_avisam_todos_os_que_activaram(): void
     {
-        $outro = $this->pessoa('acesso discharges', 'descargas2');
         // Criada sem eventos: o aviso de nova operação é testado à parte
         $op = DischargeOperation::withoutEvents(fn () => DischargeOperation::create(['navio' => 'MSC LUNA', 'empresa' => 'Cimpor', 'status' => 'planned', 'quantidade_esperada' => 4800]));
         $op->items()->create(['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 1200, 'quantidade' => 4000]);
 
         $this->actingAs($this->agente, 'web');
         $this->patch("/operations/{$op->id}/iniciar")->assertSessionHasNoErrors();
-        $this->assertSame([['descargas2', 'Descarga iniciada: MSC LUNA']], array_map(fn ($e) => [$e[0], $e[1]['titulo']], $this->enviadas));
-        $this->assertSame('Cimpor · previstas 4.800 t · Já se podem registar camiões', $this->enviadas[0][1]['corpo']);
-        $this->assertSame("/operacoes/{$op->id}", $this->enviadas[0][1]['url']);
+        // Todos os aparelhos, também quem iniciou e quem só tem combustível (esse abre o início da app)
+        $porAparelho = collect($this->enviadas)->mapWithKeys(fn ($e) => [$e[0] => $e[1]]);
+        $this->assertEqualsCanonicalizing(['descargas', 'combustivel'], $porAparelho->keys()->all());
+        $this->assertSame('Descarga iniciada: MSC LUNA', $porAparelho['descargas']['titulo']);
+        $this->assertSame('Cimpor · previstas 4.800 t · Já se podem registar camiões', $porAparelho['descargas']['corpo']);
+        $this->assertSame("/operacoes/{$op->id}", $porAparelho['descargas']['url']);
+        $this->assertSame('/', $porAparelho['combustivel']['url']);
 
         $this->camiao(['operation_id' => $op->id, 'status' => 'confirmed', 'peso_liquido' => 23500]);
         $this->enviadas = [];
@@ -207,18 +210,24 @@ class DischargePushTest extends TestCase
         $ultimo = end($this->enviadas)[1];
         $this->assertSame('Descarga terminada: MSC LUNA', $ultimo['titulo']);
         $this->assertSame('Cimpor · 1 camião, 23,5 t recebidas · Operação arquivada', $ultimo['corpo']);
-        $this->assertSame('/operacoes', $ultimo['url']);
     }
 
-    public function test_nova_operacao_planeada_avisa_menos_quem_a_criou(): void
+    public function test_nova_operacao_planeada_avisa_todos_com_os_produtos(): void
     {
-        $this->pessoa('acesso discharges', 'descargas2');
         $this->actingAs($this->agente, 'web');
-        DischargeOperation::create(['navio' => 'NOVO', 'empresa' => 'E', 'status' => 'planned', 'quantidade_esperada' => 0,
-            'data_chegada' => '2026-12-10']);
+        $op = \Illuminate\Support\Facades\DB::transaction(function () {
+            $op = DischargeOperation::create(['navio' => 'NOVO', 'empresa' => 'E', 'status' => 'planned', 'quantidade_esperada' => 0,
+                'data_chegada' => '2026-12-10']);
+            $op->items()->create(['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 1200, 'quantidade' => 4000]);
+            $op->items()->create(['nome' => 'Granel', 'unidade' => 'tonelada', 'quantidade' => 500]);
+            return $op;
+        });
         app()->terminate(); // corre o que ficou para depois da resposta
-        $this->assertSame([['descargas2', 'Nova operação planeada: NOVO', 'E · chegada 10/12/2026']],
-            array_map(fn ($e) => [$e[0], $e[1]['titulo'], $e[1]['corpo']], $this->enviadas));
+        $porAparelho = collect($this->enviadas)->mapWithKeys(fn ($e) => [$e[0] => $e[1]]);
+        $this->assertEqualsCanonicalizing(['descargas', 'combustivel'], $porAparelho->keys()->all()); // quem planeou também
+        $this->assertSame('Nova operação planeada: NOVO', $porAparelho['descargas']['titulo']);
+        $this->assertSame('E · chegada 10/12/2026 · Alta 4.000 sacos, Granel 500 t · previstas 5.300 t', $porAparelho['descargas']['corpo']);
+        $this->assertSame("/operacoes/{$op->id}", $porAparelho['descargas']['url']);
     }
 
     public function test_lembrete_do_turno_as_07_e_19_uma_vez_por_operacao(): void

@@ -199,18 +199,22 @@ class NotificacoesPush
         ], 'descargas');
     }
 
-    /** A operação mudou de estado (planeada, iniciada, terminada, reactivada) → quem tem acesso às descargas. */
-    public function operacao(DischargeOperation $op, string $titulo, array $corpo, ?int $quemFez = null): int
+    /**
+     * A operação foi planeada, iniciada, terminada ou reactivada → todos os aparelhos com notificações activas.
+     * Quem não tem acesso às descargas abre o início da app (não a operação).
+     */
+    public function operacao(DischargeOperation $op, string $titulo, array $corpo): int
     {
+        $url = $op->status === 'archived' ? '/operacoes' : "/operacoes/{$op->id}";
+
         return $this->enviar(
-            fn () => $this->aparelhosCom(self::DESCARGAS)->filter(fn ($a) => $a->user_id !== $quemFez)->values(),
-            [
+            fn () => PushSubscription::with('user')->get()->filter(fn ($a) => $a->user)->values(),
+            fn ($a) => [
                 'titulo' => $titulo,
                 'corpo'  => mb_substr(implode(' · ', array_filter($corpo)), 0, 250),
-                'url'    => $op->status === 'archived' ? '/operacoes' : "/operacoes/{$op->id}",
+                'url'    => $a->user->can(self::DESCARGAS) ? $url : '/',
                 'tag'    => "operacao-{$op->id}",
             ],
-            'descargas', $quemFez,
         );
     }
 

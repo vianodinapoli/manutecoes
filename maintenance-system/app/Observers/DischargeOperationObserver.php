@@ -14,9 +14,12 @@ class DischargeOperationObserver implements ShouldHandleEventsAfterCommit
         if ($op->status !== 'planned') {
             return;
         }
-        $this->avisar($op, "Nova operação planeada: {$op->navio}", [
-            $op->empresa,
-            $op->data_chegada ? 'chegada ' . $op->data_chegada->format('d/m/Y') : null,
+        // O texto faz-se depois de gravar: os produtos do plano entram na mesma transacção
+        $this->avisar($op, "Nova operação planeada: {$op->navio}", fn (DischargeOperation $o) => [
+            $o->empresa,
+            $o->data_chegada ? 'chegada ' . $o->data_chegada->format('d/m/Y') : null,
+            $this->produtos($o),
+            $this->esperado($o),
         ]);
     }
 
@@ -28,28 +31,41 @@ class DischargeOperationObserver implements ShouldHandleEventsAfterCommit
         $antes = $op->getOriginal('status');
 
         match (true) {
-            $op->status === 'active' && $antes === 'planned' => $this->avisar($op, "Descarga iniciada: {$op->navio}", [
-                $op->empresa, $this->esperado($op), 'Já se podem registar camiões',
+            $op->status === 'active' && $antes === 'planned' => $this->avisar($op, "Descarga iniciada: {$op->navio}", fn ($o) => [
+                $o->empresa, $this->esperado($o), 'Já se podem registar camiões',
             ]),
-            $op->status === 'active' && $antes === 'archived' => $this->avisar($op, "Operação reactivada: {$op->navio}", [
-                $op->empresa, 'Já se podem registar camiões',
+            $op->status === 'active' && $antes === 'archived' => $this->avisar($op, "Operação reactivada: {$op->navio}", fn ($o) => [
+                $o->empresa, 'Já se podem registar camiões',
             ]),
-            $op->status === 'archived' => $this->avisar($op, "Descarga terminada: {$op->navio}", [
-                $op->empresa, $this->balanco($op), 'Operação arquivada',
+            $op->status === 'archived' => $this->avisar($op, "Descarga terminada: {$op->navio}", fn ($o) => [
+                $o->empresa, $this->balanco($o), 'Operação arquivada',
             ]),
             default => null,
         };
     }
 
-    private function avisar(DischargeOperation $op, string $titulo, array $corpo): void
+    private function avisar(DischargeOperation $op, string $titulo, callable $corpo): void
     {
-        $quem = auth()->id();
-        dispatch(fn () => app(NotificacoesPush::class)->operacao($op, $titulo, $corpo, $quem))->afterResponse();
+        dispatch(function () use ($op, $titulo, $corpo) {
+            $o = $op->fresh() ?? $op;
+            app(NotificacoesPush::class)->operacao($o, $titulo, $corpo($o));
+        })->afterResponse();
+    }
+
+    private function produtos(DischargeOperation $op): ?string
+    {
+        $itens = $op->items()->get();
+        if ($itens->isEmpty()) {
+            return null;
+        }
+        $qtd = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
+
+        return $itens->map(fn ($i) => "{$i->nome} " . $qtd($i->quantidade) . ($i->unidade === 'tonelada' ? ' t' : ' sacos'))->implode(', ');
     }
 
     private function esperado(DischargeOperation $op): ?string
     {
-        $t = (float) $op->quantidade_esperada;
+        $t = (float) $op->quantidade_esperada ?: $op->calcPesoEsperadoTon();
 
         return $t > 0 ? 'previstas ' . self::ton($t) : null;
     }

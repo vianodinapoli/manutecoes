@@ -33,7 +33,7 @@ class CartaNovaApiController extends Controller
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
         ], [
-            'file.required' => 'Escolha o ficheiro Excel da carta nova.',
+            'file.required' => 'Escolha o ficheiro Excel da lista de camiões (DO).',
             'file.mimes'    => 'O ficheiro tem de ser Excel (.xlsx ou .xls).',
             'file.max'      => 'O ficheiro é demasiado grande (máximo 5 MB).',
         ]);
