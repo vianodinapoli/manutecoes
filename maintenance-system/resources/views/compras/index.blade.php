@@ -824,7 +824,7 @@
 
                                 {{-- Status --}}
                                 <td class="text-center">
-                                    @if (auth()->user()->hasRole('super-admin'))
+                                    @if (auth()->user()->temPoderesTotais())
                                         {{-- Dropdown custom --}}
                                         <div class="status-dropdown-wrap">
                                             <div class="status-dropdown-btn {{ $stKey }}" data-estado-pedido="{{ $compra->id }}"
@@ -921,13 +921,13 @@
                                     <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap">
                                         @if (
                                             $compra->status === 'Aprovado' &&
-                                                (auth()->user()->hasRole('super-admin') || auth()->user()->hasPermissionTo('emitir requisicoes')))
+                                                (auth()->user()->temPoderesTotais() || auth()->user()->hasPermissionTo('emitir requisicoes')))
                                             <a href="{{ route('requisicoes.create', ['compra_id' => $compra->id]) }}"
                                                 class="btn-emitir-req" title="Emitir Requisição de Compra">
                                                 <i class="bi bi-file-earmark-arrow-up"></i> Emitir Req.
                                             </a>
                                         @endif
-                                        @php $podeEditar = !in_array($compra->status, ['Finalizado','Rejeitado']) || auth()->user()->hasRole('super-admin'); @endphp
+                                        @php $podeEditar = !in_array($compra->status, ['Finalizado','Rejeitado']) || auth()->user()->temPoderesTotais(); @endphp
                                         @if ($podeEditar)
                                             <a href="{{ route('compras.edit', $compra->id) }}"
                                                 class="action-btn text-warning border-warning border-opacity-25"
@@ -935,7 +935,7 @@
                                                 <i class="bi bi-pencil"></i>
                                             </a>
                                         @endif
-                                        @if (auth()->user()->hasRole('super-admin'))
+                                        @if (auth()->user()->temPoderesTotais())
                                             <form id="deleteForm-{{ $compra->id }}"
                                                 action="{{ route('compras.destroy', $compra->id) }}" method="POST"
                                                 class="d-none">
@@ -1120,7 +1120,7 @@
     <script>
         var _activeMenu = null;
         var podeEditarItens =
-            {{ auth()->user()->hasRole('super-admin') || auth()->user()->hasRole('gestor') ? 'true' : 'false' }};
+            {{ auth()->user()->hasAnyRole(['super-admin', 'admin', 'gestor']) ? 'true' : 'false' }};
 
         @if (session('deleted'))
             document.addEventListener('DOMContentLoaded', function() {

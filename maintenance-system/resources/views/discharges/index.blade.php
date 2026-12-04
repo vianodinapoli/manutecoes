@@ -795,7 +795,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                                 class="ab text-warning border-warning border-opacity-25" title="Editar" aria-label="Editar descarga">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            @if(auth()->user()?->hasRole('super-admin'))
+                            @if(auth()->user()?->temPoderesTotais())
                             <form action="{{ route('discharges.destroy', $d->id) }}" method="POST" class="m-0">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="ab text-danger border-danger border-opacity-25"

@@ -349,7 +349,7 @@ class DischargeOperationController extends Controller
     {
         abort_if($operation->isArchived(), 403, 'Operação arquivada.');
 
-        $isSuper  = auth()->user()->hasRole('super-admin');
+        $isSuper  = auth()->user()->temPoderesTotais();
         // Plano editável: livremente se Planeada; só super-admin (com motivo) se Em curso
         $editPlan = $operation->isPlanned() || ($operation->isActive() && $isSuper);
         $motivo   = $operation->isActive();
@@ -440,7 +440,7 @@ class DischargeOperationController extends Controller
 
     public function destroy(DischargeOperation $operation)
 {
-    abort_unless(auth()->user()->hasRole('super-admin'), 403);
+    abort_unless(auth()->user()->temPoderesTotais(), 403);
 
     $navio = $operation->navio;
 

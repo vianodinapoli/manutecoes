@@ -48,6 +48,8 @@ class RoleAndPermissionSeeder extends Seeder
             'acesso dashboard',
         ]);
 
+        Role::firstOrCreate(['name' => 'admin']); // poderes do super-admin só nas páginas atribuídas
+
         // Utilizador — apenas dashboard por defeito, resto atribuído individualmente
         $utilizador = Role::firstOrCreate(['name' => 'utilizador']);
         $utilizador->syncPermissions([

@@ -12,7 +12,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border rounded p-2 mb-2" style="font-size:.82rem;">
     <span><b>{{ $t->nome }}</b>@if($t->owner) · {{ $t->owner }}@endif · {{ $litros($t->stock_atual) }}
         <span class="text-muted">apagado em {{ $t->deleted_at->timezone('Africa/Maputo')->format('d/m/Y H:i') }}</span></span>
-    @hasanyrole('super-admin|gestor')
+    @hasanyrole('super-admin|admin|gestor')
     <form class="form-reactivar m-0" action="{{ route('fuel.tanks.restore', $t->id) }}" method="POST">
         @csrf
         <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-arrow-counterclockwise me-1"></i>Reactivar</button>

@@ -124,7 +124,7 @@ class MaterialPurchaseController extends Controller
     {
         $compra = MaterialPurchase::findOrFail($id);
         
-        if (in_array($compra->status, $this->lockedStatuses) && !auth()->user()->hasRole('super-admin')) {
+        if (in_array($compra->status, $this->lockedStatuses) && !auth()->user()->temPoderesTotais()) {
             return back()->with('error', 'Não é possível eliminar um registro finalizado.');
         }
 
@@ -139,7 +139,7 @@ class MaterialPurchaseController extends Controller
         $compra = MaterialPurchase::with(['items', 'attachments'])->findOrFail($id);
         
         // Bloqueio de edição para status finalizados (exceto super-admin)
-        if (in_array($compra->status, $this->lockedStatuses) && !auth()->user()->hasRole('super-admin')) {
+        if (in_array($compra->status, $this->lockedStatuses) && !auth()->user()->temPoderesTotais()) {
             return redirect()->route('compras.index')->with('error', 'Este pedido está fechado e não pode ser editado.');
         }
 

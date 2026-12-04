@@ -247,7 +247,7 @@
 <script>
     const OP_STORE_URL  = @json(route('operations.store'));
     const OP_UPDATE_URL = @json(url('operations')) + '/';
-    const OP_IS_SUPER   = @json(auth()->user()->hasRole('super-admin'));
+    const OP_IS_SUPER   = @json(auth()->user()->temPoderesTotais());
     let itemIdx = 0;
 
     /* ── Metadata ── */
@@ -441,7 +441,7 @@
                     m.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i><span>A descarga já foi iniciada. Alterar o plano exige um motivo e fica registado.</span>';
                     m.style.setProperty('display', 'flex', 'important');
                 } else {
-                    bloquearPlano('A descarga já foi iniciada: o plano está bloqueado. Só o super-admin o pode alterar.');
+                    bloquearPlano('A descarga já foi iniciada: o plano está bloqueado. Só o super-admin ou o administrador o pode alterar.');
                 }
             }
         } else {

@@ -61,10 +61,10 @@ class Paginas
         return array_merge(...array_values(self::GRUPOS));
     }
 
-    /** Aprovar exige o cargo de gestor e a página atribuída; o super-admin pode sempre. */
+    /** Aprovar exige o cargo de gestor ou administrador e a página atribuída; o super-admin pode sempre. */
     public static function podeAprovar(?User $u): bool
     {
-        return $u !== null && ($u->hasRole('super-admin') || ($u->hasRole('gestor') && $u->can(self::APROVAR)));
+        return $u !== null && ($u->hasRole('super-admin') || ($u->hasAnyRole(['gestor', 'admin']) && $u->can(self::APROVAR)));
     }
 
     /** Tem alguma página do módulo de combustível. */

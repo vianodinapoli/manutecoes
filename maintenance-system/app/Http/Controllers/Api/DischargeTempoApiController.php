@@ -53,7 +53,7 @@ class DischargeTempoApiController extends Controller
     {
         $user = auth()->user();
         abort_unless(
-            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super-admin', 'gestor']),
+            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super-admin', 'admin', 'gestor']),
             403,
             'Sem permissão para desfazer.'
         );

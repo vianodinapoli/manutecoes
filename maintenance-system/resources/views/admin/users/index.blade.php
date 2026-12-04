@@ -19,6 +19,7 @@
     .avatar-lg { width:38px; height:38px; border-radius:50%; background:#e2e8f0; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700; color:#475569; flex-shrink:0; }
     .role-badge { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:.68rem; font-weight:700; border:1px solid; }
     .role-badge.admin { background:#fef2f2; color:#991b1b; border-color:#fecaca; }
+    .role-badge.administrador { background:#f5f3ff; color:#5b21b6; border-color:#ddd6fe; }
     .role-badge.gestor { background:#fffbeb; color:#92400e; border-color:#fde68a; }
     .role-badge.visita { background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
     .role-badge.user  { background:#f1f5f9; color:#475569; border-color:#e2e8f0; }
@@ -173,6 +174,8 @@
                         <td>
                             @if($isSuperAdmin)
                                 <span class="role-badge admin"><i class="bi bi-shield-check"></i> Super Admin</span>
+                            @elseif($user->hasRole('admin'))
+                                <span class="role-badge administrador"><i class="bi bi-shield-lock"></i> Administrador</span>
                             @elseif($isGestor)
                                 <span class="role-badge gestor"><i class="bi bi-briefcase"></i> Gestor</span>
                             @elseif($user->hasRole('visita'))
@@ -194,6 +197,7 @@
                                     @endforeach
                                 @else
                                     @if($user->hasRole('visita'))<span class="perm-chip inherited"><i class="bi bi-eye me-1"></i> Só ver</span>@endif
+                                    @if($user->hasRole('admin'))<span class="perm-chip inherited"><i class="bi bi-shield-lock me-1"></i> Poderes totais nestas páginas</span>@endif
                                     @forelse($permsDirectas as $p)
                                         <span class="perm-chip">{{ $modulos[$p]['label'] ?? $p }}</span>
                                     @empty
@@ -536,6 +540,7 @@
 
     var INFO_CARGOS = {
         'super-admin': 'Acesso a tudo, incluindo utilizadores e cópias de segurança.',
+        'admin': 'Pode fazer tudo o que o super-admin faz (alterar planos já iniciados, apagar, mudar estados, aprovar), mas só nas páginas marcadas abaixo. Não gere utilizadores nem cópias de segurança.',
         'gestor': 'Vê e usa todas as páginas e aprova pedidos de combustível. Escolha abaixo os avisos que recebe sempre, mesmo sem ser escolhido.',
         'visita': 'Só vê as páginas marcadas abaixo. Não cria, não edita e não apaga nada. No tablet é informado disso ao entrar.',
         'utilizador': 'Vê e usa só as páginas marcadas abaixo.'

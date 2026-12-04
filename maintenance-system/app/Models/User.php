@@ -57,6 +57,18 @@ class User extends Authenticatable
         return $this->hasRole('gestor');
     }
 
+    /** Administrador: os poderes do super-admin (alterar planos bloqueados, apagar, mudar estados…), mas só nas páginas atribuídas. */
+    public function eAdministrador(): bool
+    {
+        return $this->hasRole('admin');
+    }
+
+    /** Super-admin ou administrador: pode fazer o que só o super-admin fazia. O acesso às páginas continua a contar à parte. */
+    public function temPoderesTotais(): bool
+    {
+        return $this->hasAnyRole(['super-admin', 'admin']);
+    }
+
     /** Visita: só vê as páginas atribuídas; não cria, não edita, não apaga. */
     public function eVisita(): bool
     {

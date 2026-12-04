@@ -221,7 +221,7 @@ class FuelTankController extends Controller
 
     private function autorizar(Request $request): void
     {
-        abort_unless($request->user()->hasAnyRole(['super-admin', 'gestor']), 403, 'Só gestores e super admins podem apagar ou reactivar tanques.');
+        abort_unless($request->user()->hasAnyRole(['super-admin', 'admin', 'gestor']), 403, 'Só gestores e super admins podem apagar ou reactivar tanques.');
     }
 
     private function resposta(Request $request, string $mensagem)

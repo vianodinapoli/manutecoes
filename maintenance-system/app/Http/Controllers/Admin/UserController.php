@@ -33,7 +33,7 @@ class UserController extends Controller
             'modulos' => Paginas::todas(),
             'grupos'  => Paginas::GRUPOS,
             'tiposAvisos' => NotificacoesPush::TIPOS,
-            'nomesCargos' => ['super-admin' => 'Super Admin', 'gestor' => 'Gestor (vê tudo)', 'visita' => 'Visita (só ver)', 'utilizador' => 'Utilizador'],
+            'nomesCargos' => ['super-admin' => 'Super Admin', 'admin' => 'Administrador (poderes totais nas páginas marcadas)', 'gestor' => 'Gestor (vê tudo)', 'visita' => 'Visita (só ver)', 'utilizador' => 'Utilizador'],
         ]);
     }
 

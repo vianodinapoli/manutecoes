@@ -41,7 +41,7 @@
                 <i class="bi bi-pencil me-1"></i>Editar plano
             </button>
 
-            @if(auth()->user()->hasRole('super-admin'))
+            @if(auth()->user()->temPoderesTotais())
             <form action="{{ route('operations.destroy', $operation) }}" method="POST" class="m-0">
                 @csrf @method('DELETE')
                 <button class="btn btn-outline-danger btn-sm fw-bold" style="border-radius:7px;font-size:.75rem;"
@@ -134,7 +134,7 @@
         </div>
 
         <div class="mt-3" style="font-size:.7rem;color:#94a3b8;">
-            <i class="bi bi-lock me-1"></i>Depois de iniciar a descarga, o plano fica bloqueado e só o super-admin o pode alterar (com motivo registado).
+            <i class="bi bi-lock me-1"></i>Depois de iniciar a descarga, o plano fica bloqueado e só o super-admin ou o administrador o pode alterar (com motivo registado).
         </div>
     </div>
 </div>

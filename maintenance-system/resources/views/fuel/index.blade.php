@@ -149,7 +149,7 @@
                     <i class="bi bi-{{ $tanque->owner ? 'building' : 'exclamation-triangle-fill' }}"></i>
                     {{ $tanque->owner ?: 'Definir proprietário' }} <i class="bi bi-pencil"></i>
                 </button>
-                @hasanyrole('super-admin|gestor')
+                @hasanyrole('super-admin|admin|gestor')
                 <button type="button" class="kpi-owner apagar" data-apagar-tank="{{ $tanque->id }}" title="Apagar tanque" aria-label="Apagar o tanque {{ $tanque->nome }}">
                     <i class="bi bi-trash3"></i>
                 </button>
