@@ -904,6 +904,16 @@
         ajustarEcra();
         gaveta.addEventListener('change', ajustarEcra);
 
+        // Telemóvel/tablet: ao entrar, o menu abre sozinho e fecha ao fim de 1,5 s
+        // (só uma vez por sessão, para mostrar onde está; se a pessoa lhe tocar, fica aberto).
+        if (gaveta.matches && !sessionStorage.getItem('sb-mostrado')) {
+            sessionStorage.setItem('sb-mostrado', '1');
+            var mexeu = false;
+            sidebar.addEventListener('touchstart', function () { mexeu = true; }, { once: true, passive: true });
+            setTimeout(function () { mostrarGaveta(true); }, 250);
+            setTimeout(function () { if (!mexeu) mostrarGaveta(false); }, 1750);
+        }
+
         abrir.addEventListener('click', function () { mostrarGaveta(true); btn.focus(); });
         document.getElementById('sbBackdrop').addEventListener('click', function () { mostrarGaveta(false); });
         document.addEventListener('keydown', function (e) {

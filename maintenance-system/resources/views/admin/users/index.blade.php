@@ -1,268 +1,371 @@
 <x-app-layout>
 <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 
+@php
+    // Cargo de cada pessoa: chave, nome, ícone (usado nos filtros e nos selos)
+    $cargoDe = function ($u) {
+        if ($u->hasRole('super-admin')) return ['super-admin', 'Super Admin', 'bi-shield-fill-check'];
+        if ($u->hasRole('admin'))       return ['admin', 'Administrador', 'bi-shield-lock-fill'];
+        if ($u->hasRole('gestor'))      return ['gestor', 'Gestor', 'bi-briefcase-fill'];
+        if ($u->hasRole('visita'))      return ['visita', 'Visita', 'bi-eye-fill'];
+        return ['utilizador', 'Utilizador', 'bi-person-fill'];
+    };
+    $contagem = $users->groupBy(fn ($u) => $cargoDe($u)[0])->map->count();
+    $filtros = [
+        'super-admin' => 'Super Admin', 'admin' => 'Administradores', 'gestor' => 'Gestores',
+        'utilizador' => 'Utilizadores', 'visita' => 'Visitas',
+    ];
+    $coresAvatar = ['#1a56db', '#0e9f6e', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#475569', '#dc2626'];
+    $iniciais = function ($nome) {
+        $p = preg_split('/\s+/', trim($nome));
+        return mb_strtoupper(mb_substr($p[0] ?? '?', 0, 1) . (count($p) > 1 ? mb_substr(end($p), 0, 1) : ''));
+    };
+@endphp
+
 <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    .page-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; gap:12px; flex-wrap:wrap; }
-    .kpi-card { background:#fff; border-radius:12px; border:1px solid #e2e8f0; padding:14px 20px; display:flex; align-items:center; gap:12px; box-shadow:0 1px 4px rgba(0,0,0,.04); border-left:4px solid #6366f1; }
-    .kpi-icon { width:36px; height:36px; border-radius:10px; background:#eef2ff; color:#6366f1; display:flex; align-items:center; justify-content:center; font-size:.95rem; flex-shrink:0; }
-    .kpi-label { font-size:.58rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; }
-    .kpi-value { font-size:1.4rem; font-weight:800; color:#1e293b; line-height:1; }
-    .table-card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.04); overflow:hidden; }
-    .table-card-head { padding:16px 20px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; gap:10px; }
-    .table-card-icon { width:32px; height:32px; background:#1e293b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:.85rem; flex-shrink:0; }
-    .usr-table { width:100%; border-collapse:collapse; table-layout:fixed; }
-    .usr-table thead th { font-size:.6rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:10px 16px; white-space:nowrap; }
-    .usr-table tbody td { font-size:.82rem; color:#334155; padding:12px 16px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
-    .usr-table tbody tr:last-child td { border-bottom:none; }
-    .usr-table tbody tr:hover { background:#f8fafc; }
-    .avatar-lg { width:38px; height:38px; border-radius:50%; background:#e2e8f0; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700; color:#475569; flex-shrink:0; }
-    .role-badge { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:.68rem; font-weight:700; border:1px solid; }
-    .role-badge.admin { background:#fef2f2; color:#991b1b; border-color:#fecaca; }
-    .role-badge.administrador { background:#f5f3ff; color:#5b21b6; border-color:#ddd6fe; }
-    .role-badge.gestor { background:#fffbeb; color:#92400e; border-color:#fde68a; }
-    .role-badge.visita { background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
-    .role-badge.user  { background:#f1f5f9; color:#475569; border-color:#e2e8f0; }
-    .perm-chips { display:flex; flex-wrap:wrap; gap:4px; }
-    .perm-chip { display:inline-flex; align-items:center; padding:2px 7px; border-radius:5px; font-size:.62rem; font-weight:600; background:#eff6ff; color:#1a56db; border:1px solid #bfdbfe; }
-    .perm-chip.inherited { background:#f0fdf4; color:#166534; border-color:#bbf7d0; }
-    .btn-primary-dark { background:#1e293b; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-size:.8rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:background .15s; white-space:nowrap; }
-    .btn-primary-dark:hover { background:#334155; }
-    .btn-edit { background:#6366f1; color:#fff; border:none; border-radius:7px; padding:6px 12px; font-size:.75rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:background .15s; }
-    .btn-edit:hover { background:#4f46e5; }
-    .btn-del { background:transparent; border:1px solid #fecaca; border-radius:7px; padding:6px 10px; font-size:.75rem; color:#dc2626; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; }
-    .btn-del:hover { background:#fef2f2; }
-    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.5); z-index:1050; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; }
+    .us-wrap { max-width: 1280px; margin: 0 auto; }
+    .us-topo { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+    .us-eyebrow { font-size:.66rem; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; color:#94a3b8; margin-bottom:4px; }
+    .us-titulo { font-size:1.45rem; font-weight:800; color:#0f172a; letter-spacing:-.4px; margin:0; }
+    .us-sub { font-size:.82rem; color:#64748b; margin:3px 0 0; }
+    .us-btn-novo { background:#1a56db; color:#fff; border:0; border-radius:10px; padding:10px 18px; font-size:.85rem; font-weight:700;
+        display:inline-flex; align-items:center; gap:8px; box-shadow:0 6px 16px rgba(26,86,219,.25); transition:background .15s, transform .15s; }
+    .us-btn-novo:hover { background:#1648b8; transform:translateY(-1px); }
+
+    .us-resumo { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:18px; }
+    .us-num { background:#fff; border:1px solid #e6e9f0; border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+    .us-num-ic { width:38px; height:38px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+    .us-num b { display:block; font-size:1.35rem; font-weight:800; color:#0f172a; line-height:1.1; }
+    .us-num span { font-size:.74rem; color:#64748b; font-weight:600; }
+
+    .us-card { background:#fff; border:1px solid #e6e9f0; border-radius:16px; box-shadow:0 1px 3px rgba(15,23,42,.04); overflow:hidden; }
+    .us-barra { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:14px 18px; border-bottom:1px solid #eef1f5; }
+    .us-busca { position:relative; flex:1 1 240px; max-width:360px; }
+    .us-busca i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.85rem; }
+    .us-busca input { width:100%; border:1px solid #dfe3ea; border-radius:10px; padding:9px 12px 9px 34px; font-size:.84rem; color:#0f172a; background:#f8fafc; }
+    .us-busca input:focus { outline:none; border-color:#93b4f5; background:#fff; box-shadow:0 0 0 .2rem rgba(26,86,219,.12); }
+    .us-pills { display:flex; gap:6px; flex-wrap:wrap; }
+    .us-pill { border:1px solid #e2e8f0; background:#fff; color:#475569; border-radius:999px; padding:6px 12px; font-size:.76rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; transition:all .15s; white-space:nowrap; flex-shrink:0; }
+    .us-pill:hover { border-color:#cbd5e1; background:#f8fafc; }
+    .us-pill.on { background:#0f172a; border-color:#0f172a; color:#fff; }
+    .us-pill small { font-size:.7rem; opacity:.7; font-weight:700; }
+
+    .us-cab, .us-linha { display:grid; grid-template-columns: minmax(240px,1.6fr) minmax(140px,1fr) 150px minmax(200px,1.4fr) 124px; gap:6px 16px; align-items:center; padding:0 18px; }
+    .us-cab { font-size:.64rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; background:#f8fafc; border-bottom:1px solid #eef1f5; padding-top:10px; padding-bottom:10px; }
+    .us-linha { padding-top:8px; padding-bottom:8px; border-bottom:1px solid #f1f4f8; transition:background .12s; }
+    .us-linha:last-child { border-bottom:0; }
+    .us-linha:hover { background:#fafbfd; }
+
+    .us-pessoa { display:flex; align-items:center; gap:12px; min-width:0; }
+    .us-av { width:32px; height:32px; border-radius:9px; font-size:.72rem !important; color:#fff; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; letter-spacing:.3px; }
+    .us-nome { font-weight:700; font-size:.84rem; line-height:1.25; color:#0f172a; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .us-voce { font-size:.62rem; font-weight:700; background:#ecfdf5; color:#047857; border-radius:6px; padding:1px 7px; }
+    .us-email { font-size:.76rem; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .us-desde { display:none; }
+    .us-dep b { display:block; font-size:.8rem; line-height:1.25; color:#334155; font-weight:600; }
+    .us-dep span { font-size:.74rem; color:#94a3b8; }
+
+    .us-cargo { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; padding:3px 10px; border-radius:999px; font-size:.72rem; font-weight:700; }
+    .us-cargo.super-admin { background:#fef2f2; color:#b91c1c; }
+    .us-cargo.admin       { background:#f5f3ff; color:#6d28d9; }
+    .us-cargo.gestor      { background:#fffbeb; color:#b45309; }
+    .us-cargo.visita      { background:#ecfeff; color:#0e7490; }
+    .us-cargo.utilizador  { background:#eff6ff; color:#1d4ed8; }
+
+    .us-chips { display:flex; flex-wrap:wrap; gap:5px; }
+    .us-chip { font-size:.7rem; font-weight:600; color:#334155; background:#f1f5f9; border-radius:7px; padding:3px 8px; white-space:nowrap; }
+    .us-chip.tudo { background:#ecfdf5; color:#047857; }
+    .us-chip.mais { background:#fff; border:1px dashed #cbd5e1; color:#64748b; cursor:help; }
+    .us-chip.nada { background:none; color:#a0aec0; font-style:italic; padding-left:0; }
+
+    .us-ver { border:1px solid #e2e8f0; background:#fff; color:#334155; border-radius:8px; padding:3px 10px; font-size:.72rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; transition:all .15s; }
+    .us-ver:hover { border-color:#bfdbfe; background:#eff6ff; color:#1a56db; }
+    .us-ver[aria-expanded="true"] { background:#eff6ff; border-color:#bfdbfe; color:#1a56db; }
+    .us-seta { font-size:.62rem; transition:transform .2s; }
+    .us-ver[aria-expanded="true"] .us-seta { transform:rotate(180deg); }
+    .us-det { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:5px; align-items:center; background:#f8fafc; border:1px solid #eef1f5; border-radius:10px; padding:8px 10px; margin:2px 0 4px 44px; }
+    .us-det[hidden] { display:none; }
+    .us-det-tit { font-size:.66rem; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:#94a3b8; margin-right:4px; }
+    .us-accoes { display:flex; justify-content:flex-end; gap:6px; }
+    .us-ic { width:30px; height:30px; font-size:.8rem !important; border-radius:10px; border:1px solid #e2e8f0; background:#fff; color:#475569; display:inline-flex; align-items:center; justify-content:center; font-size:.88rem; transition:all .15s; padding:0; }
+    .us-ic:hover { background:#eff6ff; border-color:#bfdbfe; color:#1a56db; }
+    .us-ic.perigo:hover { background:#fef2f2; border-color:#fecaca; color:#dc2626; }
+    .us-ic.principal { background:#1a56db; border-color:#1a56db; color:#fff; }
+    .us-ic.principal:hover { background:#1648b8; color:#fff; }
+
+    .us-vazio { padding:40px 20px; text-align:center; color:#94a3b8; font-size:.85rem; display:none; }
+    .us-nota { margin-top:14px; text-align:center; font-size:.74rem; color:#94a3b8; }
+    .us-aviso { border-radius:12px; padding:11px 16px; font-size:.82rem; display:flex; align-items:center; gap:9px; margin-bottom:16px; }
+
+    @media (max-width: 1100px) {
+        .us-cab { display:none; }
+        .us-linha { grid-template-columns: 1fr auto; grid-template-areas: "pessoa accoes" "dep cargo" "chips chips"; row-gap:10px; }
+        .us-linha > .c-pessoa { grid-area:pessoa; } .us-linha > .c-dep { grid-area:dep; }
+        .us-linha > .c-cargo { grid-area:cargo; justify-self:end; } .us-linha > .c-chips { grid-area:chips; }
+        .us-linha > .c-accoes { grid-area:accoes; }
+        .us-linha { grid-template-areas: "pessoa accoes" "dep cargo" "chips chips" "det det"; }
+        .us-det { grid-area:det; margin-left:0; }
+    }
+    @media (max-width: 560px) {
+        .us-titulo { font-size:1.2rem; }
+        .us-btn-novo { width:100%; justify-content:center; }
+        .us-resumo { grid-template-columns:1fr 1fr; }
+        .us-busca { max-width:none; }
+        .us-pills { flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; }
+        .us-linha { padding-left:14px; padding-right:14px; }
+    }
+
+    /* ── Janelas de criar / editar (mesmo acabamento do resto do sistema) ── */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:1050; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; }
     .modal-overlay.show { display:flex; }
-    .modal-box { background:#fff; border-radius:16px; width:100%; max-width:600px; box-shadow:0 20px 60px rgba(0,0,0,.2); animation:modalIn .2s ease; margin:auto; }
+    .modal-box { background:#fff; border-radius:18px; width:100%; max-width:640px; box-shadow:0 24px 60px rgba(15,23,42,.18); animation:modalIn .2s ease; margin:auto; overflow:hidden; }
     @keyframes modalIn { from{opacity:0;transform:translateY(12px) scale(.98)} to{opacity:1;transform:none} }
-    .modal-header { padding:20px 24px 0; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-    .modal-title { font-size:.95rem; font-weight:800; color:#1e293b; }
-    .modal-subtitle { font-size:.72rem; color:#94a3b8; margin-top:2px; }
-    .modal-close { background:none; border:none; cursor:pointer; color:#94a3b8; font-size:1.1rem; padding:0; line-height:1; }
-    .modal-close:hover { color:#334155; }
-    .modal-body { padding:20px 24px; }
-    .modal-footer { padding:0 24px 20px; display:flex; justify-content:flex-end; gap:8px; }
-    .form-label-sm { font-size:.65rem; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:#64748b; margin-bottom:4px; display:block; }
-    .form-input { width:100%; padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:.82rem; color:#334155; transition:border-color .15s, box-shadow .15s; background:#fff; }
-    .form-input:focus { outline:none; border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.1); }
+    .modal-box .modal-header { padding:18px 24px; border-bottom:1px solid #e6e9f0; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .modal-box .modal-title { font-size:1.05rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:10px; }
+    .modal-box .modal-title .mt-ic { width:34px; height:34px; border-radius:10px; background:#eff6ff; color:#1a56db; display:inline-flex; align-items:center; justify-content:center; font-size:.95rem; }
+    .modal-subtitle { font-size:.76rem; color:#64748b; margin-top:2px; font-weight:500; }
+    .modal-close { background:#f1f5f9; border:none; cursor:pointer; color:#64748b; width:34px; height:34px; border-radius:10px; font-size:.9rem; }
+    .modal-close:hover { background:#e2e8f0; color:#0f172a; }
+    .modal-box .modal-body { padding:20px 24px; }
+    .modal-box .modal-footer { padding:14px 24px; border-top:1px solid #e6e9f0; display:flex; justify-content:flex-end; gap:8px; background:#fafbfd; }
+    .form-label-sm { font-size:.78rem; font-weight:600; color:#334155; margin-bottom:5px; display:block; }
+    .form-input { width:100%; padding:9px 12px; border:1px solid #dfe3ea; border-radius:9px; font-size:.85rem; color:#0f172a; transition:border-color .15s, box-shadow .15s; background:#fff; }
+    .form-input:focus { outline:none; border-color:#93b4f5; box-shadow:0 0 0 .2rem rgba(26,86,219,.12); }
     .form-row-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
     .mb-14 { margin-bottom:14px; }
     .modulos-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-    .modulo-check { border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:9px; }
-    .modulo-check:hover { border-color:#a5b4fc; background:#f5f3ff; }
-    .modulo-check input[type=checkbox] { accent-color:#6366f1; width:15px; height:15px; flex-shrink:0; cursor:pointer; }
-    .modulo-check.checked { border-color:#6366f1; background:#eef2ff; }
-    .modulo-label { font-size:.72rem; font-weight:600; color:#334155; display:flex; align-items:center; gap:6px; line-height:1.3; }
-    .modulo-label i { color:#6366f1; font-size:.75rem; width:14px; flex-shrink:0; }
+    .modulo-check { border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:9px; background:#fff; }
+    .modulo-check:hover { border-color:#bfdbfe; background:#f8fbff; }
+    .modulo-check input[type=checkbox] { accent-color:#1a56db; width:15px; height:15px; flex-shrink:0; cursor:pointer; }
+    .modulo-check.checked { border-color:#1a56db; background:#eff6ff; }
+    .modulo-label { font-size:.74rem; font-weight:600; color:#334155; display:flex; align-items:center; gap:6px; line-height:1.3; }
+    .modulo-label i { color:#1a56db; font-size:.75rem; width:14px; flex-shrink:0; }
     .modulo-grupo { margin-bottom:12px; }
-    .modulo-todos { background:none; border:0; padding:4px 0; margin-bottom:4px; font-size:.72rem; font-weight:700; color:#334155; text-decoration:underline; text-underline-offset:3px; text-decoration-color:#cbd5e1; cursor:pointer; }
-    .modulos-note { font-size:.68rem; color:#94a3b8; margin-top:6px; font-style:italic; }
-    .section-title { font-size:.65rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
-    .section-title::after { content:''; flex:1; height:1px; background:#f1f5f9; }
-    .btn-cancel { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 18px; font-size:.82rem; font-weight:600; color:#64748b; cursor:pointer; }
+    .modulo-todos { background:none; border:0; padding:4px 0; margin-bottom:4px; font-size:.74rem; font-weight:700; color:#334155; text-decoration:underline; text-underline-offset:3px; text-decoration-color:#cbd5e1; cursor:pointer; }
+    .modulo-todos:hover { color:#1a56db; }
+    .modulos-note { font-size:.74rem; color:#64748b; margin-top:6px; }
+    .section-title { font-size:.68rem; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#94a3b8; margin:4px 0 12px; display:flex; align-items:center; gap:7px; }
+    .section-title::after { content:''; flex:1; height:1px; background:#eef1f5; }
+    .btn-cancel { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:9px 18px; font-size:.84rem; font-weight:600; color:#475569; cursor:pointer; }
     .btn-cancel:hover { background:#f1f5f9; }
-    .btn-save { background:#6366f1; color:#fff; border:none; border-radius:8px; padding:8px 20px; font-size:.82rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
-    .btn-save:hover { background:#4f46e5; }
-    .btn-save-dark { background:#1e293b; color:#fff; border:none; border-radius:8px; padding:8px 20px; font-size:.82rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
-    .btn-save-dark:hover { background:#334155; }
+    .btn-save, .btn-save-dark { background:#1a56db; color:#fff; border:none; border-radius:10px; padding:9px 20px; font-size:.84rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
+    .btn-save:hover, .btn-save-dark:hover { background:#1648b8; }
     .required-star { color:#dc2626; margin-left:2px; }
     @media (max-width:768px) {
         .form-row-2 { grid-template-columns:1fr; }
         .modulos-grid { grid-template-columns:repeat(2,1fr); }
-        .usr-table th:nth-child(4), .usr-table td:nth-child(4) { display:none; }
-    }
-    @media (max-width:480px) {
-        .modulos-grid { grid-template-columns:1fr 1fr; }
-        .usr-table th:nth-child(3), .usr-table td:nth-child(3) { display:none; }
     }
 </style>
 
 <div class="container-fluid py-3 px-3 px-md-4">
+<div class="us-wrap">
 
-    {{-- HEADER --}}
-    <div class="page-header">
+    {{-- TOPO --}}
+    <div class="us-topo">
         <div>
-            <div style="font-size:.58rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:3px;">Administração</div>
-            <h4 class="fw-bold mb-1" style="color:#1e293b;font-size:1.25rem;">Gestão de Utilizadores</h4>
-            <p style="font-size:.75rem;color:#94a3b8;margin:0;">Controlo de acessos, página a página</p>
+            <div class="us-eyebrow">Administração</div>
+            <h1 class="us-titulo">Utilizadores</h1>
+            <p class="us-sub">Quem entra no sistema e que páginas pode ver e usar.</p>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div class="kpi-card">
-                <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
-                <div>
-                    <div class="kpi-label">Total</div>
-                    <div class="kpi-value">{{ $users->count() }}</div>
-                </div>
-            </div>
-            <button class="btn-primary-dark" onclick="abrirCriar()">
-                <i class="bi bi-person-plus-fill"></i> Novo Utilizador
-            </button>
-        </div>
+        <button class="us-btn-novo" onclick="abrirCriar()">
+            <i class="bi bi-person-plus-fill"></i> Novo utilizador
+        </button>
     </div>
 
-    {{-- Flash --}}
     @if(session('success'))
-    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 16px;font-size:.8rem;color:#166534;display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+    <div class="us-aviso" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">
         <i class="bi bi-check-circle-fill"></i> {{ session('success') }}
     </div>
     @endif
     @if(session('error'))
-    <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 16px;font-size:.8rem;color:#991b1b;display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+    <div class="us-aviso" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">
         <i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}
     </div>
     @endif
 
-    {{-- TABELA --}}
-    <div class="table-card">
-        <div class="table-card-head">
-            <div class="table-card-icon"><i class="bi bi-people-fill"></i></div>
-            <div>
-                <div style="font-size:.82rem;font-weight:700;color:#334155;">Utilizadores do Sistema</div>
-                <div style="font-size:.7rem;color:#94a3b8;">Clique em Editar para gerir dados e permissões</div>
+    {{-- RESUMO --}}
+    <div class="us-resumo">
+        <div class="us-num">
+            <div class="us-num-ic" style="background:#eff6ff;color:#1a56db;"><i class="bi bi-people-fill"></i></div>
+            <div><b>{{ $users->count() }}</b><span>Utilizadores</span></div>
+        </div>
+        <div class="us-num">
+            <div class="us-num-ic" style="background:#fef2f2;color:#b91c1c;"><i class="bi bi-shield-fill-check"></i></div>
+            <div><b>{{ ($contagem['super-admin'] ?? 0) + ($contagem['admin'] ?? 0) }}</b><span>Administração</span></div>
+        </div>
+        <div class="us-num">
+            <div class="us-num-ic" style="background:#fffbeb;color:#b45309;"><i class="bi bi-briefcase-fill"></i></div>
+            <div><b>{{ $contagem['gestor'] ?? 0 }}</b><span>Gestores</span></div>
+        </div>
+        <div class="us-num">
+            <div class="us-num-ic" style="background:#f1f5f9;color:#475569;"><i class="bi bi-person-fill"></i></div>
+            <div><b>{{ ($contagem['utilizador'] ?? 0) + ($contagem['visita'] ?? 0) }}</b><span>Utilizadores e visitas</span></div>
+        </div>
+    </div>
+
+    {{-- LISTA --}}
+    <div class="us-card">
+        <div class="us-barra">
+            <label class="us-busca">
+                <i class="bi bi-search"></i>
+                <input type="search" id="us-busca" placeholder="Procurar por nome, email ou departamento" oninput="usFiltrar()">
+            </label>
+            <div class="us-pills" id="us-pills">
+                <button type="button" class="us-pill on" data-cargo="" onclick="usCargo(this)">Todos <small>{{ $users->count() }}</small></button>
+                @foreach($filtros as $chave => $nome)
+                    @if(($contagem[$chave] ?? 0) > 0)
+                    <button type="button" class="us-pill" data-cargo="{{ $chave }}" onclick="usCargo(this)">{{ $nome }} <small>{{ $contagem[$chave] }}</small></button>
+                    @endif
+                @endforeach
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="usr-table">
-                <thead>
-                    <tr>
-                        <th style="width:220px;">Utilizador</th>
-                        <th style="width:160px;">Departamento / Função</th>
-                        <th style="width:120px;">Cargo</th>
-                        <th>Permissões Activas</th>
-                        <th style="width:110px;" class="text-end pe-4">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($users as $user)
-                    @php
-                        $isSelf        = $user->id === auth()->id();
-                        $isSuperAdmin  = $user->hasRole('super-admin');
-                        $isGestor      = $user->hasRole('gestor');
-                        $permsDirectas = $user->getDirectPermissions()->pluck('name');
-                    @endphp
-                    <tr>
-                        {{-- Utilizador --}}
-                        <td>
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <div class="avatar-lg">{{ strtoupper(substr($user->name, 0, 1)) }}</div>
-                                <div>
-                                    <div style="font-weight:700;font-size:.85rem;">
-                                        {{ $user->name }}
-                                        @if($isSelf)<span style="font-size:.62rem;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:4px;padding:1px 6px;margin-left:4px;">Você</span>@endif
-                                    </div>
-                                    <div style="font-size:.72rem;color:#94a3b8;">{{ $user->email }}</div>
-                                    <div style="font-size:.68rem;color:#cbd5e1;margin-top:1px;">
-                                        <i class="bi bi-calendar3 me-1"></i>{{ $user->created_at->format('d/m/Y') }}
-                                    </div>
-                                </div>
-                            </div>
-                        </td>
-
-                        {{-- Departamento / Função --}}
-                        <td>
-                            <div style="font-size:.8rem;font-weight:600;color:#334155;">
-                                {{ $user->departamento ?? '—' }}
-                            </div>
-                            <div style="font-size:.7rem;color:#94a3b8;">
-                                {{ $user->funcao ?? '—' }}
-                            </div>
-                        </td>
-
-                        {{-- Cargo --}}
-                        <td>
-                            @if($isSuperAdmin)
-                                <span class="role-badge admin"><i class="bi bi-shield-check"></i> Super Admin</span>
-                            @elseif($user->hasRole('admin'))
-                                <span class="role-badge administrador"><i class="bi bi-shield-lock"></i> Administrador</span>
-                            @elseif($isGestor)
-                                <span class="role-badge gestor"><i class="bi bi-briefcase"></i> Gestor</span>
-                            @elseif($user->hasRole('visita'))
-                                <span class="role-badge visita"><i class="bi bi-eye"></i> Visita</span>
-                            @else
-                                <span class="role-badge user"><i class="bi bi-person"></i> Utilizador</span>
-                            @endif
-                        </td>
-
-                        {{-- Permissões --}}
-                        <td>
-                            <div class="perm-chips">
-                                @if($isSuperAdmin)
-                                    <span class="perm-chip inherited"><i class="bi bi-infinity me-1"></i> Todas as permissões</span>
-                                @elseif($isGestor)
-                                    <span class="perm-chip inherited"><i class="bi bi-infinity me-1"></i> Vê todas as páginas</span>
-                                    @foreach($user->avisos_sempre ?? [] as $a)
-                                        <span class="perm-chip"><i class="bi bi-bell-fill me-1"></i>{{ \Illuminate\Support\Str::before($tiposAvisos[$a] ?? $a, ' (') }}</span>
-                                    @endforeach
-                                @else
-                                    @if($user->hasRole('visita'))<span class="perm-chip inherited"><i class="bi bi-eye me-1"></i> Só ver</span>@endif
-                                    @if($user->hasRole('admin'))<span class="perm-chip inherited"><i class="bi bi-shield-lock me-1"></i> Poderes totais nestas páginas</span>@endif
-                                    @forelse($permsDirectas as $p)
-                                        <span class="perm-chip">{{ $modulos[$p]['label'] ?? $p }}</span>
-                                    @empty
-                                        <span style="font-size:.72rem;color:#cbd5e1;font-style:italic;">Sem permissões directas</span>
-                                    @endforelse
-                                @endif
-                            </div>
-                        </td>
-
-                        {{-- Ações --}}
-                        <td class="text-end pe-4">
-                            <div style="display:flex;justify-content:flex-end;gap:5px;">
-                                <button class="btn-edit" onclick="abrirEditar({{ $user->id }})">
-                                    <i class="bi bi-pencil-fill"></i> Editar
-                                </button>
-                                @if($emailActivo)
-                                <form action="{{ route('admin.users.boas-vindas', $user) }}" method="POST">
-                                    @csrf
-                                    <button type="submit" class="btn-edit" title="Enviar email de boas-vindas"
-                                            data-premir="Enviar email a {{ $user->name }}?" data-premir-tipo="info" data-premir-botao="Enviar"
-                                            data-premir-texto="Vai para {{ $user->email }}, com um link novo (48 h) para criar a palavra-passe e o QR code da app.">
-                                        <i class="bi bi-envelope"></i>
-                                    </button>
-                                </form>
-                                @endif
-                                @if(!$isSelf)
-                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="btn-del" title="Eliminar"
-                                            data-premir="Apagar {{ $user->name }}?"
-                                            data-premir-texto="O utilizador é apagado permanentemente.">
-                                        <i class="bi bi-trash3"></i>
-                                    </button>
-                                </form>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-
-                    <script>
-                        window._userData = window._userData || {};
-                        window._userData[{{ $user->id }}] = {
-                            id:           {{ $user->id }},
-                            name:         "{{ addslashes($user->name) }}",
-                            email:        "{{ addslashes($user->email) }}",
-                            departamento: "{{ addslashes($user->departamento ?? '') }}",
-                            funcao:       "{{ addslashes($user->funcao ?? '') }}",
-                            role:         "{{ $user->roles->first()?->name ?? 'utilizador' }}",
-                            isSelf:       {{ $isSelf ? 'true' : 'false' }},
-                            isSuperAdmin: {{ $isSuperAdmin ? 'true' : 'false' }},
-                            perms:        {!! json_encode($permsDirectas->values()) !!},
-                            avisos:       {!! json_encode(array_values($user->avisos_sempre ?? [])) !!},
-                        };
-                    </script>
-                    @endforeach
-                </tbody>
-            </table>
+        <div class="us-cab">
+            <div>Utilizador</div>
+            <div>Departamento</div>
+            <div>Cargo</div>
+            <div>Páginas</div>
+            <div class="text-end">Ações</div>
         </div>
+
+        <div id="us-lista">
+        @foreach($users as $user)
+            @php
+                $isSelf        = $user->id === auth()->id();
+                $isSuperAdmin  = $user->hasRole('super-admin');
+                $isGestor      = $user->hasRole('gestor');
+                $permsDirectas = $user->getDirectPermissions()->pluck('name');
+                [$cargoChave, $cargoNome, $cargoIcone] = $cargoDe($user);
+                $nomesPaginas  = $permsDirectas->map(fn ($p) => $modulos[$p]['label'] ?? $p)->values();
+                $cor           = $coresAvatar[crc32($user->email) % count($coresAvatar)];
+                $busca         = mb_strtolower($user->name.' '.$user->email.' '.$user->departamento.' '.$user->funcao);
+            @endphp
+            <div class="us-linha" data-cargo="{{ $cargoChave }}" data-busca="{{ $busca }}">
+                <div class="c-pessoa us-pessoa">
+                    <div class="us-av" style="background:{{ $cor }};">{{ $iniciais($user->name) }}</div>
+                    <div style="min-width:0;">
+                        <div class="us-nome">{{ $user->name }} @if($isSelf)<span class="us-voce">Você</span>@endif</div>
+                        <div class="us-email" title="{{ $user->email }}">{{ $user->email }}</div>
+                        <div class="us-desde">Desde {{ $user->created_at->format('d/m/Y') }}</div>
+                    </div>
+                </div>
+
+                <div class="c-dep us-dep">
+                    <b>{{ $user->departamento ?: '—' }}</b>
+                    <span>{{ $user->funcao ?: '' }}</span>
+                </div>
+
+                <div class="c-cargo">
+                    <span class="us-cargo {{ $cargoChave }}"><i class="bi {{ $cargoIcone }}"></i> {{ $cargoNome }}</span>
+                </div>
+
+                @php
+                    // O que se mostra ao abrir: páginas (ou avisos, no gestor)
+                    $detalhe = $isGestor
+                        ? collect($user->avisos_sempre ?? [])->map(fn ($a) => \Illuminate\Support\Str::before($tiposAvisos[$a] ?? $a, ' ('))
+                        : ($isSuperAdmin ? collect() : $nomesPaginas);
+                    $rotulo = $isGestor
+                        ? ($detalhe->count() === 1 ? '1 aviso' : $detalhe->count().' avisos')
+                        : ($detalhe->count() === 1 ? '1 página' : $detalhe->count().' páginas');
+                @endphp
+                <div class="c-chips us-chips">
+                    @if($isSuperAdmin)
+                        <span class="us-chip tudo"><i class="bi bi-infinity me-1"></i>Acesso total</span>
+                    @else
+                        @if($isGestor)<span class="us-chip tudo"><i class="bi bi-infinity me-1"></i>Todas as páginas</span>@endif
+                        @if($user->hasRole('visita'))<span class="us-chip tudo"><i class="bi bi-eye me-1"></i>Só ver</span>@endif
+                        @if($detalhe->isNotEmpty())
+                            <button type="button" class="us-ver" aria-expanded="false" aria-controls="us-det-{{ $user->id }}" onclick="usVer(this)">
+                                <i class="bi {{ $isGestor ? 'bi-bell' : 'bi-grid' }}"></i> {{ $rotulo }} <i class="bi bi-chevron-down us-seta"></i>
+                            </button>
+                        @elseif(! $isGestor)
+                            <span class="us-chip nada">Nenhuma página</span>
+                        @endif
+                    @endif
+                </div>
+
+                <div class="c-accoes us-accoes">
+                    <button class="us-ic principal" title="Editar dados e permissões" aria-label="Editar {{ $user->name }}" onclick="abrirEditar({{ $user->id }})">
+                        <i class="bi bi-pencil-fill"></i>
+                    </button>
+                    @if($emailActivo)
+                    <form action="{{ route('admin.users.boas-vindas', $user) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="us-ic" title="Enviar email de boas-vindas" aria-label="Enviar email de boas-vindas a {{ $user->name }}"
+                                data-premir="Enviar email a {{ $user->name }}?" data-premir-tipo="info" data-premir-botao="Enviar"
+                                data-premir-texto="Vai para {{ $user->email }}, com um link novo (48 h) para criar a palavra-passe e o QR code da app.">
+                            <i class="bi bi-envelope"></i>
+                        </button>
+                    </form>
+                    @endif
+                    @if(!$isSelf)
+                    <form action="{{ route('admin.users.destroy', $user) }}" method="POST">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="us-ic perigo" title="Apagar utilizador" aria-label="Apagar {{ $user->name }}"
+                                data-premir="Apagar {{ $user->name }}?"
+                                data-premir-texto="O utilizador é apagado permanentemente.">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </form>
+                    @endif
+                </div>
+                @if($detalhe->isNotEmpty())
+                <div class="us-det" id="us-det-{{ $user->id }}" hidden>
+                    <span class="us-det-tit">{{ $isGestor ? 'Avisos que recebe sempre' : 'Páginas que pode ver e usar' }}</span>
+                    @foreach($detalhe as $d)<span class="us-chip">{{ $d }}</span>@endforeach
+                </div>
+                @endif
+            </div>
+
+            <script>
+                window._userData = window._userData || {};
+                window._userData[{{ $user->id }}] = {
+                    id:           {{ $user->id }},
+                    name:         "{{ addslashes($user->name) }}",
+                    email:        "{{ addslashes($user->email) }}",
+                    departamento: "{{ addslashes($user->departamento ?? '') }}",
+                    funcao:       "{{ addslashes($user->funcao ?? '') }}",
+                    role:         "{{ $user->roles->first()?->name ?? 'utilizador' }}",
+                    isSelf:       {{ $isSelf ? 'true' : 'false' }},
+                    isSuperAdmin: {{ $isSuperAdmin ? 'true' : 'false' }},
+                    perms:        {!! json_encode($permsDirectas->values()) !!},
+                    avisos:       {!! json_encode(array_values($user->avisos_sempre ?? [])) !!},
+                };
+            </script>
+        @endforeach
+        </div>
+        <div class="us-vazio" id="us-vazio"><i class="bi bi-search d-block mb-2" style="font-size:1.4rem;"></i>Ninguém encontrado com esse filtro.</div>
     </div>
 
-    <div style="margin-top:12px;text-align:center;font-size:.72rem;color:#94a3b8;">
-        <i class="bi bi-info-circle"></i> Super Admin herda automaticamente todas as permissões.
-        Cada pessoa só vê e só usa as páginas que lhe foram atribuídas.
-    </div>
+    <p class="us-nota">
+        <i class="bi bi-info-circle"></i> O Super Admin tem acesso a tudo. Os restantes só veem e só usam as páginas que lhes foram atribuídas.
+    </p>
 </div>
+</div>
+
+<script>
+    var _usCargo = '';
+    function usCargo(b) {
+        document.querySelectorAll('#us-pills .us-pill').forEach(function (p) { p.classList.toggle('on', p === b); });
+        _usCargo = b.dataset.cargo;
+        usFiltrar();
+    }
+    function usVer(b) {
+        var abrir = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        document.getElementById(b.getAttribute('aria-controls')).hidden = !abrir;
+    }
+    function usFiltrar() {
+        var q = document.getElementById('us-busca').value.trim().toLowerCase(), vistos = 0;
+        document.querySelectorAll('#us-lista .us-linha').forEach(function (l) {
+            var ok = (!_usCargo || l.dataset.cargo === _usCargo) && (!q || l.dataset.busca.indexOf(q) !== -1);
+            l.style.display = ok ? '' : 'none';
+            if (ok) vistos++;
+        });
+        document.getElementById('us-vazio').style.display = vistos ? 'none' : 'block';
+    }
+</script>
+
 
 {{-- ═══════════════════════════════════
      MODAL — CRIAR UTILIZADOR
@@ -271,8 +374,7 @@
     <div class="modal-box">
         <div class="modal-header">
             <div>
-                <div class="modal-title"><i class="bi bi-person-plus-fill me-2" style="color:#1e293b;"></i>Novo Utilizador</div>
-                <div class="modal-subtitle">Preencha os dados e defina as permissões</div>
+                <div class="modal-title"><span class="mt-ic"><i class="bi bi-person-plus-fill"></i></span><span>Novo utilizador<div class="modal-subtitle">Dados, cargo e páginas que pode usar</div></span></div>
             </div>
             <button class="modal-close" onclick="fecharModal('modalCriar')"><i class="bi bi-x-lg"></i></button>
         </div>
@@ -280,7 +382,7 @@
             @csrf
             <div class="modal-body">
 
-                <div class="section-title"><i class="bi bi-person-fill"></i> Dados Pessoais</div>
+                <div class="section-title"><i class="bi bi-person-fill"></i> Dados pessoais</div>
 
                 <div class="form-row-2 mb-14">
                     <div>
@@ -336,7 +438,7 @@
                     </span>
                 </label>
 
-                <div class="section-title"><i class="bi bi-shield-fill"></i> Cargo / Role</div>
+                <div class="section-title"><i class="bi bi-shield-fill"></i> Cargo</div>
 
                 <div class="mb-14">
                     <label class="form-label-sm">Cargo <span class="required-star">*</span></label>
@@ -390,7 +492,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-cancel" onclick="fecharModal('modalCriar')">Cancelar</button>
-                <button type="submit" class="btn-save-dark"><i class="bi bi-person-plus-fill"></i> Criar Utilizador</button>
+                <button type="submit" class="btn-save-dark"><i class="bi bi-person-plus-fill"></i> Criar utilizador</button>
             </div>
         </form>
     </div>
@@ -403,8 +505,7 @@
     <div class="modal-box">
         <div class="modal-header">
             <div>
-                <div class="modal-title"><i class="bi bi-person-gear me-2" style="color:#6366f1;"></i>Editar Utilizador</div>
-                <div class="modal-subtitle" id="modal-subtitle">Dados e permissões de acesso</div>
+                <div class="modal-title"><span class="mt-ic"><i class="bi bi-person-gear"></i></span><span>Editar utilizador<div class="modal-subtitle" id="modal-subtitle">Dados e permissões de acesso</div></span></div>
             </div>
             <button class="modal-close" onclick="fecharModal('modalEditar')"><i class="bi bi-x-lg"></i></button>
         </div>
@@ -413,7 +514,7 @@
             @method('PUT')
             <div class="modal-body">
 
-                <div class="section-title"><i class="bi bi-person-fill"></i> Dados Pessoais</div>
+                <div class="section-title"><i class="bi bi-person-fill"></i> Dados pessoais</div>
 
                 <div class="form-row-2 mb-14">
                     <div>
@@ -439,16 +540,16 @@
 
                 <div class="form-row-2 mb-14">
                     <div>
-                        <label class="form-label-sm">Nova Password <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#94a3b8;">(vazio = não altera)</span></label>
+                        <label class="form-label-sm">Nova palavra-passe <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#94a3b8;">(vazio = não altera)</span></label>
                         <input type="password" name="password" id="edit-password" class="form-input" autocomplete="new-password">
                     </div>
                     <div>
-                        <label class="form-label-sm">Confirmar Password</label>
+                        <label class="form-label-sm">Confirmar palavra-passe</label>
                         <input type="password" name="password_confirmation" class="form-input" autocomplete="new-password">
                     </div>
                 </div>
 
-                <div class="section-title"><i class="bi bi-shield-fill"></i> Cargo / Role</div>
+                <div class="section-title"><i class="bi bi-shield-fill"></i> Cargo</div>
 
                 <div class="mb-14">
                     <label class="form-label-sm">Cargo</label>
@@ -502,7 +603,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-cancel" onclick="fecharModal('modalEditar')">Cancelar</button>
-                <button type="submit" class="btn-save"><i class="bi bi-check-lg"></i> Guardar Alterações</button>
+                <button type="submit" class="btn-save"><i class="bi bi-check-lg"></i> Guardar alterações</button>
             </div>
         </form>
     </div>
