@@ -97,6 +97,13 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+        // Link do email de boas-vindas (criar a primeira palavra-passe): dura 48 h
+        'boas_vindas' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60 * 48,
+            'throttle' => 0,
+        ],
     ],
 
     /*

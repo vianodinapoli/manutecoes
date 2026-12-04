@@ -293,6 +293,7 @@ Route::delete('operations/{operation}/carta-nova/{cartaNova}', [CartaNovaApiCont
         Route::post('/users',               [UserController::class, 'store'])       ->name('users.store');
         Route::put('/users/{user}',         [UserController::class, 'update'])      ->name('users.update');
         Route::post('/users/{user}/toggle', [UserController::class, 'toggleAdmin']) ->name('users.toggle');
+        Route::post('/users/{user}/boas-vindas', [UserController::class, 'reenviarEmail'])->name('users.boas-vindas');
         Route::delete('/users/{user}',      [UserController::class, 'destroy'])     ->name('users.destroy');
         Route::get('/backup',               [BackupController::class, 'index'])     ->name('backup.index');
         Route::get('/backup/download',      [BackupController::class, 'download'])  ->name('backup.download');

@@ -213,6 +213,16 @@
                                 <button class="btn-edit" onclick="abrirEditar({{ $user->id }})">
                                     <i class="bi bi-pencil-fill"></i> Editar
                                 </button>
+                                @if($emailActivo)
+                                <form action="{{ route('admin.users.boas-vindas', $user) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="btn-edit" title="Enviar email de boas-vindas"
+                                            data-premir="Enviar email a {{ $user->name }}?" data-premir-tipo="info" data-premir-botao="Enviar"
+                                            data-premir-texto="Vai para {{ $user->email }}, com um link novo (48 h) para criar a palavra-passe e o QR code da app.">
+                                        <i class="bi bi-envelope"></i>
+                                    </button>
+                                </form>
+                                @endif
                                 @if(!$isSelf)
                                 <form action="{{ route('admin.users.destroy', $user) }}" method="POST">
                                     @csrf @method('DELETE')
@@ -300,14 +310,31 @@
 
                 <div class="form-row-2 mb-14">
                     <div>
-                        <label class="form-label-sm">Password <span class="required-star">*</span></label>
-                        <input type="password" name="password" class="form-input" required autocomplete="new-password">
+                        <label class="form-label-sm">Palavra-passe <span class="required-star senha-obrig" style="display:none;">*</span></label>
+                        <input type="password" name="password" id="criar-senha" class="form-input" autocomplete="new-password" placeholder="Opcional com o email">
                     </div>
                     <div>
-                        <label class="form-label-sm">Confirmar Password <span class="required-star">*</span></label>
-                        <input type="password" name="password_confirmation" class="form-input" required autocomplete="new-password">
+                        <label class="form-label-sm">Confirmar palavra-passe <span class="required-star senha-obrig" style="display:none;">*</span></label>
+                        <input type="password" name="password_confirmation" id="criar-senha2" class="form-input" autocomplete="new-password" placeholder="Opcional com o email">
                     </div>
                 </div>
+
+                <label class="modulo-check {{ $emailActivo ? 'checked' : '' }}" style="display:flex;align-items:flex-start;gap:10px;margin:-2px 0 16px;padding:12px 14px;">
+                    <input type="checkbox" name="enviar_email" value="1" @checked($emailActivo) @disabled(! $emailActivo) id="criar-enviar-email"
+                           onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked); _senhaObrigatoria(!this.checked)">
+                    <span>
+                        <b style="font-size:.82rem;"><i class="bi bi-envelope me-1"></i>Enviar email de boas-vindas</b>
+                        <span style="display:block;font-size:.74rem;color:#64748b;margin-top:2px;">
+                            Com os dados de entrada, um botão para a pessoa criar a sua palavra-passe (48 h) e o QR code para instalar a app.
+                            Pode deixar a palavra-passe em branco.
+                        </span>
+                        @unless($emailActivo)
+                        <span style="display:block;font-size:.74rem;color:#92400e;margin-top:4px;">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>O servidor ainda não está configurado para enviar emails. Escreva uma palavra-passe.
+                        </span>
+                        @endunless
+                    </span>
+                </label>
 
                 <div class="section-title"><i class="bi bi-shield-fill"></i> Cargo / Role</div>
 
@@ -488,6 +515,9 @@
             el.classList.remove('checked');
         });
         togglePermissoesCriar(document.getElementById('criar-role').value);
+        var cbEmail = document.getElementById('criar-enviar-email');
+        cbEmail.closest('.modulo-check').classList.toggle('checked', cbEmail.checked);
+        _senhaObrigatoria(!cbEmail.checked);
         document.getElementById('modalCriar').classList.add('show');
         document.body.style.overflow = 'hidden';
     }
@@ -534,6 +564,14 @@
         var cbs = Array.from(b.parentNode.querySelectorAll('input[type=checkbox]')).filter(function(c){ return !c.disabled; });
         var todas = cbs.every(function(c){ return c.checked; });
         cbs.forEach(function(c){ c.checked = !todas; c.closest('.modulo-check').classList.toggle('checked', c.checked); });
+    }
+    function _senhaObrigatoria(sim) {
+        ['criar-senha', 'criar-senha2'].forEach(function (id) {
+            var i = document.getElementById(id);
+            i.required = sim;
+            i.placeholder = sim ? '' : 'Opcional com o email';
+        });
+        document.querySelectorAll('.senha-obrig').forEach(function (s) { s.style.display = sim ? '' : 'none'; });
     }
     function togglePermissoesCriar(role) { _togglePerms('#permissoes-section-criar', role); _cargo('criar', role); }
     function togglePermissoesEditar(role) { _togglePerms('#permissoes-section-editar', role); _cargo('editar', role); }
