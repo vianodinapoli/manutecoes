@@ -17,7 +17,7 @@
                         <div class="op-head-sub">Planeie a descarga do navio: dados, produtos, locais e transportadoras.</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
 
             <form id="formOperacao" method="POST" action="{{ route('operations.store') }}">
@@ -178,11 +178,11 @@
 
 <style>
     .op-modal .modal-content{border-radius:18px;overflow:hidden}
-    .op-head{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#1a56db 100%);color:#fff;padding:18px 24px}
+    .op-head{background:#fff;color:#0f172a;padding:18px 24px;border-bottom:1px solid #e6e9f0 !important}
     .op-head .modal-title{font-size:1.15rem;font-weight:700;letter-spacing:-.2px}
-    .op-head-sub{font-size:.8rem;color:rgba(255,255,255,.72);margin-top:2px}
-    .op-head-ico{width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.14);display:flex;
-                 align-items:center;justify-content:center;font-size:1.35rem;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+    .op-head-sub{font-size:.8rem;color:#64748b;margin-top:2px}
+    .op-head-ico{width:46px;height:46px;border-radius:13px;background:#f1f5f9;color:#334155;display:flex;
+                 align-items:center;justify-content:center;font-size:1.25rem;border:1px solid #e2e8f0}
     /* O <form> fica entre o cartão e o corpo: só o corpo rola, cabeçalho e botões ficam fixos */
     .op-modal #formOperacao{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
     .op-body{background:#f4f6fb;padding:20px 24px;overflow-y:auto;min-height:0}
@@ -192,7 +192,7 @@
     .op-sec-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
     .op-sec-head h6{margin:0;font-size:.95rem;font-weight:700;color:#0f172a}
     .op-sec-head p{margin:2px 0 0;font-size:.78rem;color:#64748b}
-    .op-num{flex:0 0 28px;height:28px;border-radius:50%;background:#e8efff;color:#1a56db;font-weight:700;font-size:.82rem;
+    .op-num{flex:0 0 28px;height:28px;border-radius:50%;background:#f1f5f9;color:#334155;font-weight:700;font-size:.82rem;
             display:flex;align-items:center;justify-content:center}
     .op-lbl{font-size:.78rem;font-weight:600;color:#334155;margin-bottom:5px}
     .op-modal .input-group-text{background:#f8fafc;color:#64748b;border-color:#dfe3ea}
@@ -200,12 +200,12 @@
     .op-modal .form-control:focus,.op-modal .form-select:focus{border-color:#93b4f5;box-shadow:0 0 0 .2rem rgba(26,86,219,.12)}
     .op-ajuda{font-size:.76rem;color:#64748b;margin-top:6px}
 
-    .op-total{text-align:right;background:linear-gradient(135deg,#1a56db,#0ea5e9);color:#fff;border-radius:12px;padding:8px 16px;min-width:150px}
-    .op-total span{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.6px;opacity:.85}
+    .op-total{text-align:right;background:#f8fafc;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;padding:8px 16px;min-width:150px}
+    .op-total span{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.6px;color:#64748b}
     .op-total b{font-size:1.25rem;line-height:1.2}
 
-    .op-add{border:1.5px dashed #c7d2fe;color:#1a56db;background:#f8faff;border-radius:10px;font-size:.84rem;font-weight:600;padding:8px 14px}
-    .op-add:hover{background:#eef2ff;border-color:#1a56db;color:#1a56db}
+    .op-add{border:1.5px dashed #cbd5e1;color:#334155;background:#fff;border-radius:10px;font-size:.84rem;font-weight:600;padding:8px 14px}
+    .op-add:hover{background:#f8fafc;border-color:#94a3b8;color:#0f172a}
 
     .item-head,.item-row{display:grid;grid-template-columns:2fr 1fr 1.2fr 1.2fr 40px;gap:10px;align-items:center}
     .item-head{font-size:.68rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:2px;padding:0 2px}

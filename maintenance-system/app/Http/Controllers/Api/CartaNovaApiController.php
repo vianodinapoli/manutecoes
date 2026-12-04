@@ -135,7 +135,7 @@ public function pesquisar(Request $request, DischargeOperation $operation): Json
         ->whereHas('carta', fn ($qr) => $qr->where('operation_id', $operation->id))
         ->with('carta:id,do_numero')
         ->orderBy('matricula')
-        ->limit(8)
+        ->limit(30)   // a lista no tablet rola
         ->get()
         ->map(fn (CartaNovaCamiao $c) => [
             'matricula'      => $c->matricula,
