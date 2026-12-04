@@ -27,4 +27,17 @@ class ProfileUpdateRequest extends FormRequest
             ],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'name.required'  => 'Escreva o seu nome.',
+            'name.max'       => 'O nome é demasiado longo.',
+            'email.required' => 'Escreva o seu email.',
+            'email.email'    => 'Escreva um email válido.',
+            'email.lowercase'=> 'Escreva o email em letras minúsculas.',
+            'email.max'      => 'O email é demasiado longo.',
+            'email.unique'   => 'Este email já está a ser usado por outra conta.',
+        ];
+    }
 }
