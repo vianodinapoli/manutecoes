@@ -442,7 +442,13 @@ class DischargeOperationController extends Controller
 {
     abort_unless(auth()->user()->temPoderesTotais(), 403);
 
-    $navio = $operation->navio;
+    // Em curso não se apaga: primeiro termina-se (arquiva-se) a descarga
+    if ($operation->isActive()) {
+        return back()->with('error', 'A operação está em curso. Termine (arquive) a descarga antes de a apagar.');
+    }
+
+    $navio     = $operation->navio;
+    $arquivada = $operation->isArchived();
 
     DB::transaction(function () use ($operation) {
         $operation->discharges()->get()->each->delete();
@@ -451,7 +457,7 @@ class DischargeOperationController extends Controller
         $operation->delete();
     });
 
-    return redirect()->route('operations.index')
+    return redirect()->route($arquivada ? 'operations.archive' : 'operations.index')
         ->with('success', "Operação do navio {$navio} eliminada.");
 }
 

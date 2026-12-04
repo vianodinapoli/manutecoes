@@ -103,4 +103,27 @@ class AdministradorTest extends TestCase
         $this->assertEqualsCanonicalizing(['acesso combustivel', 'acesso discharges'], $u->getDirectPermissions()->pluck('name')->all());
         $this->actingAs($sa)->get('/admin/users')->assertOk()->assertSee('Administrador');
     }
+
+    public function test_operacao_em_curso_nao_se_apaga_so_depois_de_arquivada(): void
+    {
+        $op = $this->operacao();
+        $op->update(['status' => 'active']);
+
+        $this->actingAs($this->adm)->get('/operations')->assertOk()->assertDontSee('Apagar a operação N');
+        $this->actingAs($this->adm)->from('/operations')->delete("/operations/{$op->id}")
+            ->assertRedirect('/operations')->assertSessionHas('error');
+        $this->assertDatabaseHas('discharge_operations', ['id' => $op->id]);
+
+        $op->update(['status' => 'archived', 'archived_at' => now()]);
+        $this->adm->givePermissionTo('acesso arquivo');
+        $this->actingAs($this->adm)->get('/operations/archive')->assertOk()->assertSee('Apagar a operação N');
+        $this->actingAs($this->adm)->delete("/operations/{$op->id}")->assertRedirect(route('operations.archive'));
+        $this->assertDatabaseMissing('discharge_operations', ['id' => $op->id]);
+    }
+
+    public function test_operacao_planeada_mostra_o_botao_apagar(): void
+    {
+        $this->operacao();
+        $this->actingAs($this->adm)->get('/operations')->assertOk()->assertSee('Apagar a operação N');
+    }
 }

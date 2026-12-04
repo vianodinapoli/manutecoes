@@ -28,6 +28,9 @@
     @if(session('success'))
         <div class="alert alert-success py-2" style="font-size:.78rem;border-radius:8px;">{{ session('success') }}</div>
     @endif
+    @if(session('error'))
+        <div class="alert alert-danger py-2" style="font-size:.78rem;border-radius:8px;">{{ session('error') }}</div>
+    @endif
 
     <div class="table-card">
         <div class="p-2 pt-3 table-responsive">
@@ -83,6 +86,18 @@
                                         <i class="bi bi-arrow-counterclockwise"></i>
                                     </button>
                                 </form>
+                                @if(auth()->user()->temPoderesTotais() && auth()->user()->can('acesso discharges'))
+                                <form action="{{ route('operations.destroy', $op) }}" method="POST" class="m-0">
+                                    @csrf @method('DELETE')
+                                    <button class="btn btn-outline-danger btn-sm py-0 px-2" title="Apagar" aria-label="Apagar a operação {{ $op->navio }}"
+                                            data-premir="Apagar esta operação?"
+                                            data-premir-texto="{{ $op->discharges_count > 0
+                                                ? 'A operação do navio '.$op->navio.' tem '.$op->discharges_count.' '.($op->discharges_count == 1 ? 'camião registado' : 'camiões registados').'. Todos os camiões, pesagens e a lista de camiões (DO) serão apagados. Não dá para desfazer.'
+                                                : 'A operação do navio '.$op->navio.' será apagada. Não dá para desfazer.' }}">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

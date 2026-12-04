@@ -119,7 +119,8 @@
                 $nivel = $desde ? ($min >= config('operacoes.atraso_vermelho_min', 80) ? 'danger' : ($min >= config('operacoes.atraso_laranja_min', 60) ? 'warn' : '')) : '';
 
                 $chegada = $op->data_chegada ? \Carbon\Carbon::parse($op->data_chegada)->format('d/m/Y') : null;
-                $podeApagar = auth()->user()->temPoderesTotais();
+                // Em curso não se apaga: só depois de terminada (no arquivo) ou enquanto ainda está planeada
+                $podeApagar = auth()->user()->temPoderesTotais() && ! $op->isActive();
                 $nCamioes = (int) $op->discharges_count;
             @endphp
             <div class="col-12 col-md-6 col-xl-4">
