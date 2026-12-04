@@ -22,6 +22,7 @@ class DischargeShowApiController extends Controller
 
             return [
                 'id'                => $l->id,
+                'operation_item_id' => $l->operation_item_id,
                 'nome'              => $it->nome,
                 'unidade'           => $it->unidade,
                 'unidade_label'     => $it->unidade_label,
@@ -59,6 +60,8 @@ class DischargeShowApiController extends Controller
             'navio'               => $op?->navio,
             'status'              => $discharge->status,
             'data'                => $discharge->data->format('d/m/Y'),
+            'data_iso'            => $discharge->data->format('Y-m-d'),
+            'observacoes'         => $discharge->observacoes,
             'numero_guia'         => $discharge->numero_guia,
             'hora_saida_porto'    => $discharge->hora_saida_porto ? substr((string) $discharge->hora_saida_porto, 0, 5) : null,
             'registado_por'       => $discharge->registeredBy?->name,
