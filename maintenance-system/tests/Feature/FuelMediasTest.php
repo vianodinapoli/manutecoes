@@ -326,6 +326,42 @@ class FuelMediasTest extends TestCase
         $this->get('/combustivel/medias/camioes')->assertOk()->assertDontSee(route('motoristas.show', $m), false);
     }
 
+    public function test_motoristas_na_frota_com_foto_ou_iniciais(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        // O separador "Motoristas" está dentro de Frota e proprietários
+        $this->get('/combustivel/equipamentos')->assertOk()->assertSee(route('motoristas.index'), false)->assertSee('Motoristas');
+
+        // Registar com foto
+        $this->post('/combustivel/motoristas', ['nome' => 'Ana Maria Cossa', 'telefone' => '+258 84 000 0000',
+            'carta_validade' => now()->addDays(10)->toDateString(),
+            'foto' => \Illuminate\Http\UploadedFile::fake()->image('f.jpg', 300, 300)])->assertSessionHasNoErrors();
+        $ana = \App\Models\Motorista::where('nome', 'Ana Maria Cossa')->sole();
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($ana->foto_path);
+
+        // Sem foto: iniciais (primeiro e último nome)
+        $this->post('/combustivel/motoristas', ['nome' => 'Zé Luís Bila'])->assertSessionHasNoErrors();
+        $ze = \App\Models\Motorista::where('nome', 'Zé Luís Bila')->sole();
+        $this->assertSame('ZB', $ze->iniciais());
+        $this->assertSame($ze->cor(), \App\Models\Motorista::corDe('zé luís bila'));
+
+        $this->get('/combustivel/motoristas')->assertOk()
+            ->assertSee(route('motoristas.foto', $ana), false)          // a foto dela
+            ->assertSee('>ZB<', false)                                   // as iniciais dele
+            ->assertSee('Expira')                                        // carta a expirar em 10 dias
+            ->assertSee('Documentos a tratar');
+
+        // Tirar a foto volta às iniciais e apaga o ficheiro
+        $ficheiro = $ana->foto_path;
+        $this->put("/combustivel/motoristas/{$ana->id}", ['nome' => 'Ana Maria Cossa', 'remover_foto' => '1'])->assertSessionHasNoErrors();
+        $this->assertNull($ana->fresh()->foto_path);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing($ficheiro);
+
+        // "Editar" na lista abre a ficha com a janela aberta
+        $this->get("/combustivel/motoristas/{$ze->id}?editar=1")->assertOk()->assertSee('Editar motorista');
+    }
+
     public function test_pdf_dos_selecionados_tem_um_cartao_por_camiao_com_o_motorista(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');

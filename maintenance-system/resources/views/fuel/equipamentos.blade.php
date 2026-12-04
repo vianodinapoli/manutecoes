@@ -17,8 +17,7 @@
 <x-modais-rolar />
 
 <div class="container-fluid py-3 px-3 px-md-4 md-page">
-    <h1 class="h5 fw-bold mb-0"><i class="bi bi-people me-2 text-success"></i>Frota e proprietários</h1>
-    <div class="text-muted mb-3" style="font-size:.78rem;">De quem é cada camião, viatura e máquina que abastece</div>
+    @include('fuel._abas_frota', ['aba' => 'frota'])
 
     @if(session('success'))<div class="alert alert-success py-2" style="font-size:.84rem;">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger py-2" style="font-size:.84rem;">{{ $errors->first() }}</div>@endif

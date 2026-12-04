@@ -18,7 +18,7 @@
     .md-tab td{font-size:.84rem;vertical-align:middle}
     .mt-dados dt{font-size:.68rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#6c757d}
     .mt-dados dd{font-size:.9rem;margin-bottom:.6rem}
-    .mt-foto{width:76px;height:76px;border-radius:12px;object-fit:cover;flex-shrink:0}
+    .mt-foto{width:76px;height:76px;border-radius:50%;object-fit:cover;flex-shrink:0}
     .mt-foto-vazia{background:#e8f5ee;color:#198754;font-weight:800;font-size:1.4rem;display:flex;align-items:center;justify-content:center}
     .mt-pass{display:block;border:1px solid #e9ecef;border-radius:10px;overflow:hidden;background:#f8fafc}
     .mt-pass img{display:block;width:100%;max-height:340px;object-fit:contain}
@@ -48,7 +48,7 @@
                     @if($m->foto_path)
                         <img src="{{ route('motoristas.foto', $m) }}" alt="Foto de {{ $m->nome }}" class="mt-foto">
                     @else
-                        <button type="button" class="mt-foto mt-foto-vazia border-0" data-bs-toggle="modal" data-bs-target="#modalMotorista" aria-label="Juntar foto">{{ $m->iniciais() }}</button>
+                        <button type="button" class="mt-foto mt-foto-vazia border-0" style="background:{{ $m->cor() }};color:#fff;border-radius:50% !important;" data-bs-toggle="modal" data-bs-target="#modalMotorista" aria-label="Juntar foto">{{ $m->iniciais() }}</button>
                     @endif
                     <div><div class="fw-bold">{{ $m->nome }}</div><div class="text-muted" style="font-size:.78rem;">{{ $m->empresa ?? 'Sem empresa' }}</div></div>
                 </div>

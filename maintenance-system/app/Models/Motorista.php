@@ -77,6 +77,24 @@ class Motorista extends Model
         return mb_strtoupper(mb_substr($p[0], 0, 1) . (count($p) > 1 ? mb_substr(end($p), 0, 1) : ''));
     }
 
+    /** Cor do círculo das iniciais: sempre a mesma para o mesmo nome (igual à da janela de registo). */
+    public const CORES = ['#1a56db', '#0e9f6e', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#475569', '#dc2626'];
+
+    public static function corDe(?string $nome): string
+    {
+        $h = 0;
+        foreach (mb_str_split(mb_strtolower((string) $nome)) as $c) {
+            $h = ($h * 31 + mb_ord($c)) % 4294967296;
+        }
+
+        return self::CORES[$h % count(self::CORES)];
+    }
+
+    public function cor(): string
+    {
+        return self::corDe($this->nome);
+    }
+
     public function cartaExpirada(): bool
     {
         return $this->carta_validade !== null && $this->carta_validade->isPast();
