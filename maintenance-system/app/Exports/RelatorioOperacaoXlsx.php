@@ -26,7 +26,9 @@ final class RelatorioOperacaoXlsx
         }
         self::atrasos($x, $d['discharges']);
         self::historico($x, $d['historico']);
-        self::legenda($x);
+        if (! empty($d['comLegenda'])) {
+            self::legenda($x);
+        }
 
         return XlsxHelper::descarregar($x, XlsxHelper::nome('Relatorio', $op->navio));
     }
@@ -196,7 +198,7 @@ final class RelatorioOperacaoXlsx
         $n = count($cab);
         $col = fn (string $nome) => array_search($nome, $cab, true) + 1;
 
-        XlsxHelper::titulo($s, 'Detalhe dos camiões (' . $discharges->count() . ')', 'Um camião por linha, com tudo o que foi registado. Significado de cada coluna na folha «Legenda».', $n);
+        XlsxHelper::titulo($s, 'Detalhe dos camiões (' . $discharges->count() . ')', 'Um camião por linha, com tudo o que foi registado.', $n);
         XlsxHelper::cabecalho($s, 4, $cab);
 
         $nivelTxt = ['danger' => 'Vermelho', 'warn' => 'Laranja'];

@@ -272,13 +272,13 @@ class DischargeOperationController extends Controller
         if (request('formato') === 'xlsx') {
             return \App\Exports\RelatorioOperacaoXlsx::gerar(
                 compact('operation', 'discharges', 'resumo', 'porProduto', 'porTransp', 'semCamioes', 'historico', 'nomesEtapas')
-                + ['utilizador' => auth()->user()->name, 'comTempos' => request()->boolean('tempos')]
+                + ['utilizador' => auth()->user()->name, 'comTempos' => request()->boolean('tempos'), 'comLegenda' => request()->boolean('legenda')]
             );
         }
 
         return view('operations.report', compact(
             'operation', 'discharges', 'resumo', 'porProduto', 'porTransp', 'semCamioes', 'historico', 'nomesEtapas'
-        ) + ['comTempos' => request()->boolean('tempos')]);
+        ) + ['comTempos' => request()->boolean('tempos'), 'comLegenda' => request()->boolean('legenda')]);
     }
 
     /**

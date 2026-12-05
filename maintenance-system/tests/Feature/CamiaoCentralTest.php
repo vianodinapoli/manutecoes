@@ -74,8 +74,9 @@ class CamiaoCentralTest extends TestCase
         // os 4 tempos só entram quando se pede
         $this->get(route('operations.report', $op))->assertOk()
             ->assertDontSee('Os 4 tempos de cada camião</h2>', false)
-            ->assertSee('Incluir os 4 tempos de cada camião?');
-        $this->get(route('operations.report', ['operation' => $op, 'tempos' => 1]))->assertOk()
+            ->assertDontSee('<h2><span>8</span>Legenda', false)
+            ->assertSee('O que quer incluir no relatório?');
+        $this->get(route('operations.report', ['operation' => $op, 'tempos' => 1, 'legenda' => 1]))->assertOk()
             ->assertSee('Os 4 tempos de cada camião')
             ->assertSee('Lançado directamente da central: não passou pelos 4 tempos.')
             ->assertSee('Lançados da central:')
@@ -85,10 +86,12 @@ class CamiaoCentralTest extends TestCase
         $semTempos = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx']))->assertOk();
         $f0 = tempnam(sys_get_temp_dir(), 'rel') . '.xlsx';
         file_put_contents($f0, $semTempos->streamedContent());
-        $this->assertNotContains('Tempos', \PhpOffice\PhpSpreadsheet\IOFactory::load($f0)->getSheetNames());
+        $folhas0 = \PhpOffice\PhpSpreadsheet\IOFactory::load($f0)->getSheetNames();
+        $this->assertNotContains('Tempos', $folhas0);
+        $this->assertNotContains('Legenda', $folhas0);
         @unlink($f0);
 
-        $r = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx', 'tempos' => 1]))->assertOk();
+        $r = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx', 'tempos' => 1, 'legenda' => 1]))->assertOk();
         $f = tempnam(sys_get_temp_dir(), 'rel') . '.xlsx';
         file_put_contents($f, $r->streamedContent());
         $x = \PhpOffice\PhpSpreadsheet\IOFactory::load($f);

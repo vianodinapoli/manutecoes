@@ -112,6 +112,11 @@
         .rel-perg[hidden] { display: none; }
         .rel-perg-caixa { position: relative; background: #fff; border-radius: 14px; padding: 22px 22px 18px; max-width: 430px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
         .rel-perg-tit { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 6px; padding-right: 20px; }
+        .rel-op { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; font-size: 12px; color: #64748b; line-height: 1.4; }
+        .rel-op:hover { background: #f8fafc; }
+        .rel-op input { width: 17px; height: 17px; margin-top: 1px; accent-color: #1a56db; flex-shrink: 0; }
+        .rel-op b { display: block; font-size: 13px; color: #0f172a; margin-bottom: 1px; }
+        .rel-perg-bts { margin-top: 14px; }
         .rel-perg-caixa p { font-size: 12.5px; color: #475569; margin: 0 0 16px; line-height: 1.45; }
         .rel-perg-bts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
         .rel-perg-bts button { font: inherit; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155; }
@@ -160,34 +165,44 @@
     </div>
 </div>
 
-{{-- Pergunta antes de gerar: incluir os 4 tempos de cada camião? --}}
+{{-- Pergunta antes de gerar: o que incluir no relatório --}}
 <div id="relPergunta" class="rel-perg" hidden>
     <div class="rel-perg-caixa" role="dialog" aria-modal="true" aria-labelledby="relPergTit">
-        <div id="relPergTit" class="rel-perg-tit">Incluir os 4 tempos de cada camião?</div>
-        <p>Acrescenta uma tabela com a hora de cada tempo (carregado, saiu do porto, chegou à balança, saiu da descarga), quem marcou e os minutos entre eles.</p>
+        <div id="relPergTit" class="rel-perg-tit">O que quer incluir no relatório?</div>
+        <label class="rel-op"><input type="checkbox" id="relOpTempos" @checked($comTempos)>
+            <span><b>Os 4 tempos de cada camião</b>A hora de cada tempo (carregado, saiu do porto, chegou à balança, saiu da descarga), quem marcou e os minutos entre eles.</span></label>
+        <label class="rel-op"><input type="checkbox" id="relOpLegenda" @checked($comLegenda)>
+            <span><b>A legenda</b>O que quer dizer cada termo do relatório (estimado, líquido, divergência, cores dos atrasos, estados…).</span></label>
         <div class="rel-perg-bts">
-            <button type="button" class="nao" onclick="relGerar(false)">Não, sem os tempos</button>
-            <button type="button" class="sim" onclick="relGerar(true)">Sim, incluir</button>
+            <button type="button" class="nao" onclick="relFechar()">Cancelar</button>
+            <button type="button" class="sim" id="relGerarBt" onclick="relGerar()">Gerar</button>
         </div>
         <button type="button" class="rel-perg-x" aria-label="Fechar" onclick="relFechar()">×</button>
     </div>
 </div>
 <script>
     var relFormato = 'pdf';
-    var relComTempos = {{ $comTempos ? 'true' : 'false' }};
-    function relPerguntar(f) { relFormato = f; document.getElementById('relPergunta').hidden = false; }
+    var relActual = { tempos: {{ $comTempos ? 'true' : 'false' }}, legenda: {{ $comLegenda ? 'true' : 'false' }} };
+    function relPerguntar(f) {
+        relFormato = f;
+        document.getElementById('relGerarBt').textContent = f === 'xlsx' ? 'Exportar Excel' : 'Imprimir / Guardar PDF';
+        document.getElementById('relPergunta').hidden = false;
+    }
     function relFechar() { document.getElementById('relPergunta').hidden = true; }
-    function relGerar(tempos) {
+    function relGerar() {
+        var tempos = document.getElementById('relOpTempos').checked;
+        var legenda = document.getElementById('relOpLegenda').checked;
         relFechar();
         var u = new URL(location.href);
         u.searchParams.set('tempos', tempos ? '1' : '0');
+        u.searchParams.set('legenda', legenda ? '1' : '0');
         if (relFormato === 'xlsx') { u.searchParams.set('formato', 'xlsx'); u.searchParams.delete('imprimir'); location.href = u; return; }
-        if (tempos === relComTempos) { window.print(); return; }
+        if (tempos === relActual.tempos && legenda === relActual.legenda) { window.print(); return; }
         u.searchParams.set('imprimir', '1');
         location.href = u;
     }
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') relFechar(); });
-    // Depois de mudar a escolha dos tempos, imprime logo
+    // Depois de mudar a escolha, imprime logo
     window.addEventListener('load', function () {
         var u = new URL(location.href);
         if (u.searchParams.get('imprimir') === '1') {
@@ -556,7 +571,8 @@
         </ul>
     </div>
 
-    {{-- 9. LEGENDA --}}
+    {{-- 9. LEGENDA (só se pedida ao gerar o relatório) --}}
+    @if($comLegenda)
     <div class="sec">
         <h2><span>{{ 8 + $o }}</span>Legenda</h2>
         <div class="leg">
@@ -565,6 +581,7 @@
             @endforeach
         </div>
     </div>
+    @endif
 
     {{-- 10. ASSINATURAS --}}
     <div class="assin">
