@@ -108,6 +108,16 @@
         .leg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; font-size: 9.5px; color: #475569; }
         .leg b { color: #0f172a; }
         td.cen-sem { color: #1a56db; font-style: italic; text-align: center; }
+        .rel-perg { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .rel-perg[hidden] { display: none; }
+        .rel-perg-caixa { position: relative; background: #fff; border-radius: 14px; padding: 22px 22px 18px; max-width: 430px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+        .rel-perg-tit { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 6px; padding-right: 20px; }
+        .rel-perg-caixa p { font-size: 12.5px; color: #475569; margin: 0 0 16px; line-height: 1.45; }
+        .rel-perg-bts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+        .rel-perg-bts button { font: inherit; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+        .rel-perg-bts .sim { background: #1a56db; border-color: #1a56db; color: #fff; }
+        .rel-perg-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; line-height: 1; color: #94a3b8; cursor: pointer; }
+        @media print { .rel-perg { display: none !important; } }
         .meta { display: inline-block; background: #f1f5f9; border-radius: 3px; padding: 1px 7px; margin: 2px 4px 0 0; font-size: 9.5px; }
         .prod { display: block; white-space: nowrap; }
 
@@ -145,10 +155,47 @@
     <a href="{{ route('operations.show', $operation) }}">← Voltar à operação</a>
     <div>
         <span style="font-size:11px;opacity:.7;margin-right:12px;">Para guardar em PDF, escolha “Guardar como PDF” no destino da impressão</span>
-        <a href="{{ request()->fullUrlWithQuery(['formato' => 'xlsx']) }}" style="background:#198754;border-color:#198754;font-weight:600;margin-right:8px;">Exportar Excel</a>
-        <button class="primary" onclick="window.print()">Imprimir / Guardar PDF</button>
+        <button type="button" onclick="relPerguntar('xlsx')" style="background:#198754;border-color:#198754;font-weight:600;margin-right:8px;">Exportar Excel</button>
+        <button type="button" class="primary" onclick="relPerguntar('pdf')">Imprimir / Guardar PDF</button>
     </div>
 </div>
+
+{{-- Pergunta antes de gerar: incluir os 4 tempos de cada camião? --}}
+<div id="relPergunta" class="rel-perg" hidden>
+    <div class="rel-perg-caixa" role="dialog" aria-modal="true" aria-labelledby="relPergTit">
+        <div id="relPergTit" class="rel-perg-tit">Incluir os 4 tempos de cada camião?</div>
+        <p>Acrescenta uma tabela com a hora de cada tempo (carregado, saiu do porto, chegou à balança, saiu da descarga), quem marcou e os minutos entre eles.</p>
+        <div class="rel-perg-bts">
+            <button type="button" class="nao" onclick="relGerar(false)">Não, sem os tempos</button>
+            <button type="button" class="sim" onclick="relGerar(true)">Sim, incluir</button>
+        </div>
+        <button type="button" class="rel-perg-x" aria-label="Fechar" onclick="relFechar()">×</button>
+    </div>
+</div>
+<script>
+    var relFormato = 'pdf';
+    var relComTempos = {{ $comTempos ? 'true' : 'false' }};
+    function relPerguntar(f) { relFormato = f; document.getElementById('relPergunta').hidden = false; }
+    function relFechar() { document.getElementById('relPergunta').hidden = true; }
+    function relGerar(tempos) {
+        relFechar();
+        var u = new URL(location.href);
+        u.searchParams.set('tempos', tempos ? '1' : '0');
+        if (relFormato === 'xlsx') { u.searchParams.set('formato', 'xlsx'); u.searchParams.delete('imprimir'); location.href = u; return; }
+        if (tempos === relComTempos) { window.print(); return; }
+        u.searchParams.set('imprimir', '1');
+        location.href = u;
+    }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') relFechar(); });
+    // Depois de mudar a escolha dos tempos, imprime logo
+    window.addEventListener('load', function () {
+        var u = new URL(location.href);
+        if (u.searchParams.get('imprimir') === '1') {
+            u.searchParams.delete('imprimir'); history.replaceState(null, '', u);
+            setTimeout(function () { window.print(); }, 300);
+        }
+    });
+</script>
 
 <div class="page">
 
@@ -354,7 +401,7 @@
                 <tr class="{{ $dv ? 'div' : '' }}">
                     <td class="nw"><b>#{{ $d->id }}</b><br>{{ $d->data->format('d/m/Y') }}</td>
                     <td class="nw"><b>{{ $d->numero_guia }}</b></td>
-                    <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif · {{ $d->assinado ? 'assinado ✓' : 'sem assinatura' }}</span>
+                    <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif</span>
                         @if($d->localTexto())<br><span class="mut">Local: {{ $d->localTexto() }}</span>@endif</td>
                     <td>{{ $d->transportadora }}@if($tpExtra)<br><span class="tag extra">⚠ fora da lista</span>@endif</td>
                     <td class="nw">{{ $d->hora_saida_porto ? substr((string) $d->hora_saida_porto, 0, 5) : '—' }} → {{ $d->hora_chegada_balanca ? substr((string) $d->hora_chegada_balanca, 0, 5) : '—' }}
@@ -406,7 +453,9 @@
         <div class="nota">“Dif. (kg)” = peso líquido da balança − peso estimado no porto, só nos camiões confirmados. Linhas a amarelo têm divergência entre o registado no porto e a balança.</div>
     </div>
 
-    {{-- 6. OS 4 TEMPOS --}}
+    {{-- 6. OS 4 TEMPOS (só se pedido ao gerar o relatório) --}}
+    @php $o = $comTempos ? 1 : 0; @endphp
+    @if($comTempos)
     @php $mins = fn ($a, $b) => $a && $b ? (int) $a->diffInMinutes($b) : null; $hm = fn ($t) => $t ? $t->copy()->timezone('Africa/Maputo')->format('d/m H:i') : '—'; @endphp
     <div>
         <h2><span>6</span>Os 4 tempos de cada camião</h2>
@@ -442,6 +491,7 @@
         </table>
         <div class="nota">Hora do servidor (Maputo) e, por baixo, quem marcou. “—” = ainda não aconteceu.</div>
     </div>
+    @endif
 
     {{-- 7. DIVERGÊNCIAS E OBSERVAÇÕES --}}
     @php
@@ -450,7 +500,7 @@
         $comAtraso = $discharges->filter(fn ($d) => $d->atrasoJustificado() || $d->atrasoSemJustificacao());
     @endphp
     <div class="sec">
-        <h2><span>7</span>Divergências, atrasos e observações</h2>
+        <h2><span>{{ 6 + $o }}</span>Divergências, atrasos e observações</h2>
         @if($motivosAtraso->isNotEmpty() || $semJustificar->isNotEmpty())
             <div style="margin-bottom:6px;font-size:10.5px;">
                 <b>Atrasos (sinal vermelho):</b> {{ $motivosAtraso->count() }} justificado(s)
@@ -498,7 +548,7 @@
 
     {{-- 8. HISTÓRICO --}}
     <div class="sec">
-        <h2><span>8</span>Histórico da operação</h2>
+        <h2><span>{{ 7 + $o }}</span>Histórico da operação</h2>
         <ul class="tl">
             @foreach($historico as $h)
                 <li><span class="w">{{ $mz($h['quando']) }}</span>{{ $h['texto'] }}</li>
@@ -508,7 +558,7 @@
 
     {{-- 9. LEGENDA --}}
     <div class="sec">
-        <h2><span>9</span>Legenda</h2>
+        <h2><span>{{ 8 + $o }}</span>Legenda</h2>
         <div class="leg">
             @foreach(\App\Exports\RelatorioOperacaoXlsx::legendaItens() as [$termo, $sig])
                 <div><b>{{ $termo }}:</b> {{ $sig }}</div>

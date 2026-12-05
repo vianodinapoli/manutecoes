@@ -71,14 +71,24 @@ class CamiaoCentralTest extends TestCase
             ])->assertSessionHasNoErrors();
         }
 
+        // os 4 tempos só entram quando se pede
         $this->get(route('operations.report', $op))->assertOk()
+            ->assertDontSee('Os 4 tempos de cada camião</h2>', false)
+            ->assertSee('Incluir os 4 tempos de cada camião?');
+        $this->get(route('operations.report', ['operation' => $op, 'tempos' => 1]))->assertOk()
             ->assertSee('Os 4 tempos de cada camião')
             ->assertSee('Lançado directamente da central: não passou pelos 4 tempos.')
             ->assertSee('Lançados da central:')
             ->assertSee('Legenda')
             ->assertSee('Reg.: Ana Central');
 
-        $r = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx']))->assertOk();
+        $semTempos = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx']))->assertOk();
+        $f0 = tempnam(sys_get_temp_dir(), 'rel') . '.xlsx';
+        file_put_contents($f0, $semTempos->streamedContent());
+        $this->assertNotContains('Tempos', \PhpOffice\PhpSpreadsheet\IOFactory::load($f0)->getSheetNames());
+        @unlink($f0);
+
+        $r = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx', 'tempos' => 1]))->assertOk();
         $f = tempnam(sys_get_temp_dir(), 'rel') . '.xlsx';
         file_put_contents($f, $r->streamedContent());
         $x = \PhpOffice\PhpSpreadsheet\IOFactory::load($f);
@@ -86,7 +96,8 @@ class CamiaoCentralTest extends TestCase
 
         $this->assertSame(['Resumo', 'Produtos', 'Transportadoras', 'Camiões', 'Tempos', 'Atrasos e divergências', 'Histórico', 'Legenda'], $x->getSheetNames());
         $cab = $x->getSheetByName('Camiões')->rangeToArray('A4:AH4')[0];
-        foreach (['Origem', 'Registado por', 'Assinado', 'Alta · porto (sacos)', 'Alta · balança (sacos)', 'Confirmado por', 'Local de descarga'] as $c) {
+        $this->assertNotContains('Assinado', $cab);
+        foreach (['Origem', 'Registado por', 'Alta · porto (sacos)', 'Alta · balança (sacos)', 'Confirmado por', 'Local de descarga'] as $c) {
             $this->assertContains($c, $cab);
         }
         $this->assertSame('Lançado da central', $x->getSheetByName('Camiões')->getCell('J5')->getValue());

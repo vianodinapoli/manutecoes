@@ -21,7 +21,9 @@ final class RelatorioOperacaoXlsx
         self::produtos($x, $d['porProduto']);
         self::transportadoras($x, $d['porTransp'], $d['semCamioes']);
         self::camioes($x, $d['discharges'], $op);
-        self::tempos($x, $d['discharges'], $nomes);
+        if (! empty($d['comTempos'])) {
+            self::tempos($x, $d['discharges'], $nomes);
+        }
         self::atrasos($x, $d['discharges']);
         self::historico($x, $d['historico']);
         self::legenda($x);
@@ -181,7 +183,7 @@ final class RelatorioOperacaoXlsx
         $produtos = $op->items;
 
         $cab = ['Nº', 'Data', 'Guia', 'Motorista', 'Matrícula', 'Atrelado', 'Transportadora', 'Fora da lista', 'Local de descarga',
-                'Origem', 'Estado', 'Registado por', 'Registado em', 'Assinado'];
+                'Origem', 'Estado', 'Registado por', 'Registado em'];
         foreach ($produtos as $p) {
             $cab[] = $p->nome . ' · porto (' . $p->unidade_label . ')';
             $cab[] = $p->nome . ' · balança (' . $p->unidade_label . ')';
@@ -194,7 +196,7 @@ final class RelatorioOperacaoXlsx
         $n = count($cab);
         $col = fn (string $nome) => array_search($nome, $cab, true) + 1;
 
-        XlsxHelper::titulo($s, 'Detalhe dos camiões (' . $discharges->count() . ')', 'Um camião por linha, com tudo o que foi registado. Os 4 tempos, hora a hora, estão na folha «Tempos». Significado de cada coluna na folha «Legenda».', $n);
+        XlsxHelper::titulo($s, 'Detalhe dos camiões (' . $discharges->count() . ')', 'Um camião por linha, com tudo o que foi registado. Significado de cada coluna na folha «Legenda».', $n);
         XlsxHelper::cabecalho($s, 4, $cab);
 
         $nivelTxt = ['danger' => 'Vermelho', 'warn' => 'Laranja'];
@@ -223,7 +225,6 @@ final class RelatorioOperacaoXlsx
                 Discharge::$statusLabels[$d->status] ?? $d->status,
                 $d->registeredBy?->name,
                 XlsxHelper::dataHora($d->created_at),
-                $d->assinado ? 'Sim' : 'Não',
             ];
             foreach ($produtos as $p) {
                 $l = $linhas->get($p->id);
@@ -263,7 +264,7 @@ final class RelatorioOperacaoXlsx
             $fmt[$col($c)] = XlsxHelper::INT;
         }
         foreach ($produtos as $i => $p) {
-            $fmt[15 + $i * 2] = $fmt[16 + $i * 2] = $p->unidade === 'saco' ? XlsxHelper::INT : XlsxHelper::T3;
+            $fmt[14 + $i * 2] = $fmt[15 + $i * 2] = $p->unidade === 'saco' ? XlsxHelper::INT : XlsxHelper::T3;
         }
         XlsxHelper::formato($s, 5, $fim, $fmt);
         XlsxHelper::grelha($s, 5, $fim, $n);
@@ -281,7 +282,7 @@ final class RelatorioOperacaoXlsx
 
         XlsxHelper::celula($s, 1, $r, 'TOTAL');
         $somar = [];
-        foreach ($produtos as $i => $p) { $somar[] = 15 + $i * 2; $somar[] = 16 + $i * 2; }
+        foreach ($produtos as $i => $p) { $somar[] = 14 + $i * 2; $somar[] = 15 + $i * 2; }
         foreach (['Sacos', 'Estimado (kg)', 'Peso cheio (kg)', 'Peso vazio (kg)', 'Líquido (kg)', 'Dif. (kg)'] as $c) { $somar[] = $col($c); }
         foreach ($somar as $c) {
             XlsxHelper::soma($s, $r, $c, 5, $fim, $fmt[$c] ?? XlsxHelper::INT);
@@ -289,7 +290,7 @@ final class RelatorioOperacaoXlsx
         XlsxHelper::totais($s, $r, $n);
         XlsxHelper::tabela($s, 4, $fim, $n);
 
-        $larg = [7, 12, 14, 22, 13, 9, 22, 9, 20, 17, 12, 18, 16, 9];
+        $larg = [7, 12, 14, 22, 13, 9, 22, 9, 20, 17, 12, 18, 16];
         foreach ($produtos as $p) { $larg[] = 13; $larg[] = 13; }
         XlsxHelper::larguras($s, array_merge($larg, [8, 12, 12, 16, 12, 16, 12, 10, 9, 10, 11, 9, 11, 26, 10, 18, 28, 30]));
         $s->freezePane('E5');
