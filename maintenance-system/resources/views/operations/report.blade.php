@@ -10,6 +10,7 @@
         $q    = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
         $ton  = fn ($kg) => number_format(((float) $kg) / 1000, 3, ',', '.');
         $sinal = fn ($v, $d = 0) => ($v > 0 ? '+' : '') . number_format((float) $v, $d, ',', '.');
+        $mz   = fn ($t, $f = 'd/m/Y H:i') => $t ? \Illuminate\Support\Carbon::parse($t)->timezone('Africa/Maputo')->format($f) : '—';
         $refDoc = 'REL-' . str_pad($operation->id, 4, '0', STR_PAD_LEFT) . '/' . now()->format('Y');
 
         $estado = match ($operation->status) {
@@ -101,6 +102,12 @@
         .tag.extra{ background: #fd7e14; color: #fff; }
         .tag.atr { background: #fdecea; color: #b3261e; white-space: normal; display: inline-block; max-width: 170px; border-radius: 6px; margin-top: 2px; }
         .tag.atr-sem { background: #b3261e; color: #fff; margin-top: 2px; }
+        .tag.cen  { background: #e8f0fe; color: #1a56db; }
+        .facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 10px; color: #475569; }
+        .facts b { color: #0f172a; }
+        .leg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; font-size: 9.5px; color: #475569; }
+        .leg b { color: #0f172a; }
+        td.cen-sem { color: #1a56db; font-style: italic; text-align: center; }
         .meta { display: inline-block; background: #f1f5f9; border-radius: 3px; padding: 1px 7px; margin: 2px 4px 0 0; font-size: 9.5px; }
         .prod { display: block; white-space: nowrap; }
 
@@ -156,7 +163,7 @@
         </div>
         <div class="doc-meta">
             <div>Ref.: <b>{{ $refDoc }}</b></div>
-            <div>Emitido em: <b>{{ now()->format('d/m/Y H:i') }}</b></div>
+            <div>Emitido em: <b>{{ $mz(now()) }}</b></div>
             <div>Emitido por: <b>{{ auth()->user()->name }}</b></div>
         </div>
     </div>
@@ -170,10 +177,18 @@
             <div><div class="l">BL</div><div class="v">{{ $operation->bl ?: '—' }}</div></div>
             <div><div class="l">Factura</div><div class="v">{{ $operation->factura ?: '—' }}</div></div>
             <div><div class="l">Data de chegada</div><div class="v">{{ $operation->data_chegada?->format('d/m/Y') ?? '—' }}</div></div>
-            <div><div class="l">Início da descarga</div><div class="v">{{ $operation->started_at?->format('d/m/Y H:i') ?? '—' }}</div></div>
+            <div><div class="l">Início da descarga</div><div class="v">{{ $mz($operation->started_at) }}</div></div>
             <div><div class="l">Primeiro / último camião</div>
                 <div class="v">{{ $discharges->first()?->data?->format('d/m') ?? '—' }} → {{ $discharges->last()?->data?->format('d/m/Y') ?? '—' }}</div></div>
-            <div><div class="l">Arquivada em</div><div class="v">{{ $operation->archived_at?->format('d/m/Y H:i') ?? '—' }}</div></div>
+            <div><div class="l">Arquivada em</div><div class="v">{{ $mz($operation->archived_at) }}</div></div>
+            <div><div class="l">Operação criada em</div><div class="v">{{ $mz($operation->created_at) }}</div></div>
+            <div><div class="l">Iniciada por</div><div class="v">{{ $operation->startedBy?->name ?? '—' }}</div></div>
+            <div><div class="l">Arquivada por</div><div class="v">{{ $operation->archivedBy?->name ?? '—' }}</div></div>
+            <div><div class="l">Total de sacos lançados</div><div class="v">{{ $n($resumo['sacos']) }}</div></div>
+            <div style="grid-column: span 2;"><div class="l">Locais previstos</div>
+                <div class="v">{{ $operation->locations->map(fn ($l) => $l->nome . ($l->pivot->principal ? ' (principal)' : ''))->implode(', ') ?: '—' }}</div></div>
+            <div style="grid-column: span 2;"><div class="l">Transportadoras previstas</div>
+                <div class="v">{{ collect($operation->transportadoras ?? [])->reject(fn ($t) => !empty($t['extra']))->pluck('nome')->implode(', ') ?: '—' }}</div></div>
         </div>
 
         @if(!empty($operation->metadata))
@@ -211,6 +226,16 @@
                 &nbsp; <i class="dot" style="background:#cbd5e1;"></i>Lançado no porto {{ $resumo['lancado_pct'] }}%</span>
             <span>Diferença pesado vs. estimado (camiões confirmados):
                 <b class="{{ $resumo['dif_peso_kg'] < 0 ? 'neg' : 'pos' }}">{{ $sinal($resumo['dif_peso_kg']) }} kg</b></span>
+        </div>
+        <div class="facts">
+            <span>Por estado: @foreach($resumo['por_estado'] as $e)<b>{{ $e['n'] }}</b> {{ mb_strtolower($e['rotulo']) }}@if(!$loop->last) · @endif @endforeach</span>
+            <span>Tablet (4 tempos): <b>{{ $resumo['camioes'] - $resumo['central'] }}</b></span>
+            <span>Lançados da central: <b>{{ $resumo['central'] }}</b></span>
+            <span>Assinados pelo motorista: <b>{{ $resumo['assinados'] }}</b> de {{ $resumo['camioes'] }}</span>
+            <span>Atrasos: <b>{{ $resumo['atraso_just'] }}</b> justificados · <b class="{{ $resumo['atraso_sem'] ? 'neg' : '' }}">{{ $resumo['atraso_sem'] }}</b> sem justificação</span>
+            <span>Ciclo médio ①→④: <b>{{ $resumo['ciclo_medio'] !== null ? $resumo['ciclo_medio'] . ' min' : '—' }}</b></span>
+            <span>Líquido médio por camião: <b>{{ $resumo['liquido_medio'] !== null ? $n($resumo['liquido_medio']) . ' kg' : '—' }}</b></span>
+            <span>Editados depois do registo: <b>{{ $resumo['editados'] }}</b></span>
         </div>
     </div>
 
@@ -329,9 +354,10 @@
                 <tr class="{{ $dv ? 'div' : '' }}">
                     <td class="nw"><b>#{{ $d->id }}</b><br>{{ $d->data->format('d/m/Y') }}</td>
                     <td class="nw"><b>{{ $d->numero_guia }}</b></td>
-                    <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif</span></td>
+                    <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif · {{ $d->assinado ? 'assinado ✓' : 'sem assinatura' }}</span>
+                        @if($d->localTexto())<br><span class="mut">Local: {{ $d->localTexto() }}</span>@endif</td>
                     <td>{{ $d->transportadora }}@if($tpExtra)<br><span class="tag extra">⚠ fora da lista</span>@endif</td>
-                    <td class="nw">{{ $d->hora_saida_porto ?: '—' }} → {{ $d->hora_chegada_balanca ?: '—' }}
+                    <td class="nw">{{ $d->hora_saida_porto ? substr((string) $d->hora_saida_porto, 0, 5) : '—' }} → {{ $d->hora_chegada_balanca ? substr((string) $d->hora_chegada_balanca, 0, 5) : '—' }}
                         @if($d->tempo_transporte)<br><span class="mut">{{ $d->tempo_transporte }} min</span>@endif
                         @if($d->atrasoJustificado())<br><span class="tag atr">Atraso: {{ $d->atrasoMotivoTexto() }}</span>
                         @elseif($d->atrasoSemJustificacao())<br><span class="tag atr-sem">Atraso sem justificação</span>@endif</td>
@@ -355,6 +381,8 @@
                     <td class="c">
                         <span class="tag {{ ['confirmed' => 'ok', 'in_transit' => 'tr'][$d->status] ?? 'pe' }}">{{ $kgStatus($d->status) }}</span>
                         @if($dv)<br><span class="tag dv">Divergência</span>@endif
+                        @if($d->lancado_central)<br><span class="tag cen">Lançado da central</span>@endif
+                        <div class="mut" style="font-size:8.5px;margin-top:2px;">Reg.: {{ $d->registeredBy?->name ?? '—' }}@if($d->confirmedBy)<br>Conf.: {{ $d->confirmedBy->name }}@endif @if($d->edicoes->isNotEmpty())<br>Editado {{ $d->edicoes->count() }}×@endif</div>
                     </td>
                 </tr>
                 @empty
@@ -378,14 +406,51 @@
         <div class="nota">“Dif. (kg)” = peso líquido da balança − peso estimado no porto, só nos camiões confirmados. Linhas a amarelo têm divergência entre o registado no porto e a balança.</div>
     </div>
 
-    {{-- 6. DIVERGÊNCIAS E OBSERVAÇÕES --}}
+    {{-- 6. OS 4 TEMPOS --}}
+    @php $mins = fn ($a, $b) => $a && $b ? (int) $a->diffInMinutes($b) : null; $hm = fn ($t) => $t ? $t->copy()->timezone('Africa/Maputo')->format('d/m H:i') : '—'; @endphp
+    <div>
+        <h2><span>6</span>Os 4 tempos de cada camião</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Camião</th><th>Guia</th>
+                    <th>① Carregado</th><th>② Saiu do porto</th><th>③ Chegou à balança</th><th>④ Saiu da descarga</th>
+                    <th class="c">①→② min</th><th class="c">②→③ min</th><th class="c">③→④ min</th><th class="c">Ciclo ①→④</th>
+                </tr>
+            </thead>
+            <tbody>
+            @forelse($discharges as $d)
+                <tr>
+                    <td class="nw"><b>#{{ $d->id }}</b> · {{ $d->matricula }}</td>
+                    <td class="nw">{{ $d->numero_guia }}</td>
+                    @if($d->lancado_central)
+                        <td colspan="8" class="cen-sem">Lançado directamente da central: não passou pelos 4 tempos.</td>
+                    @else
+                        @foreach(\App\Models\Discharge::ETAPAS as $e)
+                            <td class="nw">{{ $hm($d->{$e . '_em'}) }}@if($d->{$e . '_por'})<br><span class="mut">{{ $nomesEtapas[$d->{$e . '_por'}] ?? '—' }}</span>@endif</td>
+                        @endforeach
+                        <td class="c">{{ $mins($d->carregado_em, $d->saiu_porto_em) ?? '—' }}</td>
+                        <td class="c">{{ $mins($d->saiu_porto_em, $d->chegou_balanca_em) ?? '—' }}</td>
+                        <td class="c">{{ $mins($d->chegou_balanca_em, $d->saiu_descarga_em) ?? '—' }}</td>
+                        <td class="c"><b>{{ $d->cicloMinutos() ?? '—' }}</b></td>
+                    @endif
+                </tr>
+            @empty
+                <tr><td colspan="10" class="c mut">Sem camiões registados.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        <div class="nota">Hora do servidor (Maputo) e, por baixo, quem marcou. “—” = ainda não aconteceu.</div>
+    </div>
+
+    {{-- 7. DIVERGÊNCIAS E OBSERVAÇÕES --}}
     @php
         $comDiv  = $discharges->filter(fn ($d) => $d->hasDivergence());
         $comObs  = $discharges->filter(fn ($d) => filled($d->observacoes));
         $comAtraso = $discharges->filter(fn ($d) => $d->atrasoJustificado() || $d->atrasoSemJustificacao());
     @endphp
     <div class="sec">
-        <h2><span>6</span>Divergências, atrasos e observações</h2>
+        <h2><span>7</span>Divergências, atrasos e observações</h2>
         @if($motivosAtraso->isNotEmpty() || $semJustificar->isNotEmpty())
             <div style="margin-bottom:6px;font-size:10.5px;">
                 <b>Atrasos (sinal vermelho):</b> {{ $motivosAtraso->count() }} justificado(s)
@@ -416,7 +481,7 @@
                         <td>
                             @if($d->atrasoJustificado())
                                 <b class="neg">{{ $d->atrasoMinutos() }} min</b> · {{ $d->atrasoMotivoTexto() }}
-                                <br><span class="mut">{{ $d->atrasoJustificadoPor?->name ?? '—' }}@if($d->atraso_justificado_em) · {{ $d->atraso_justificado_em->format('d/m H:i') }}@endif</span>
+                                <br><span class="mut">{{ $d->atrasoJustificadoPor?->name ?? '—' }}@if($d->atraso_justificado_em) · {{ $mz($d->atraso_justificado_em, 'd/m H:i') }}@endif</span>
                             @elseif($d->atrasoSemJustificacao())
                                 <b class="neg">{{ $d->atrasoMinutos() }} min</b> · <span class="neg">sem justificação</span>
                             @else
@@ -431,23 +496,33 @@
         @endif
     </div>
 
-    {{-- 7. HISTÓRICO --}}
+    {{-- 8. HISTÓRICO --}}
     <div class="sec">
-        <h2><span>7</span>Histórico da operação</h2>
+        <h2><span>8</span>Histórico da operação</h2>
         <ul class="tl">
             @foreach($historico as $h)
-                <li><span class="w">{{ $h['quando']->format('d/m/Y H:i') }}</span>{{ $h['texto'] }}</li>
+                <li><span class="w">{{ $mz($h['quando']) }}</span>{{ $h['texto'] }}</li>
             @endforeach
         </ul>
     </div>
 
-    {{-- 8. ASSINATURAS --}}
+    {{-- 9. LEGENDA --}}
+    <div class="sec">
+        <h2><span>9</span>Legenda</h2>
+        <div class="leg">
+            @foreach(\App\Exports\RelatorioOperacaoXlsx::legendaItens() as [$termo, $sig])
+                <div><b>{{ $termo }}:</b> {{ $sig }}</div>
+            @endforeach
+        </div>
+    </div>
+
+    {{-- 10. ASSINATURAS --}}
     <div class="assin">
         <div>Elaborado por<br><b>{{ auth()->user()->name }}</b></div>
         <div>Verificado por</div>
         <div>Aprovado por</div>
     </div>
-    <div class="nota" style="text-align:center;">SGO - GRUPO FEM · {{ $refDoc }} · {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="nota" style="text-align:center;">SGO - GRUPO FEM · {{ $refDoc }} · {{ $mz(now()) }}</div>
 
 </div>
 </body>

@@ -118,12 +118,17 @@ class DischargeOperationController extends Controller
                 ->withErrors(['archive' => 'A operação ainda não foi iniciada: não há dados para o relatório.']);
         }
 
-        $operation->load(['items', 'startedBy', 'archivedBy']);
+        $operation->load(['items', 'startedBy', 'archivedBy', 'locations']);
 
         $discharges = $operation->discharges()
-            ->with(['items.operationItem', 'registeredBy', 'confirmedBy', 'atrasoJustificadoPor'])
+            ->with(['items.operationItem', 'registeredBy', 'confirmedBy', 'atrasoJustificadoPor', 'location', 'editor', 'edicoes'])
+            ->withExists('signature as assinado')
             ->orderBy('data')->orderBy('id')
             ->get();
+
+        // Quem marcou cada um dos 4 tempos (nomes de uma só vez)
+        $idsEtapas = $discharges->flatMap(fn ($d) => collect(\App\Models\Discharge::ETAPAS)->map(fn ($e) => $d->{$e . '_por'}))->filter()->unique();
+        $nomesEtapas = $idsEtapas->isNotEmpty() ? \App\Models\User::whereIn('id', $idsEtapas)->pluck('name', 'id') : collect();
 
         $kgUn        = fn ($it) => $it->unidade === 'tonelada' ? 1000 : (float) $it->peso_unitario_kg;
         $confirmadas = $discharges->where('status', 'confirmed');
@@ -149,6 +154,21 @@ class DischargeOperationController extends Controller
             'divergencias'  => $discharges->filter(fn ($d) => $d->hasDivergence())->count(),
             'tempo_medio'   => $tempo ? (int) round($tempo) : null,
             'dif_peso_kg'   => round($balancaKg - $estConfKg, 1),   // pesado vs estimado (só confirmados)
+            // contagens extra, para não ficarem dúvidas
+            'por_estado'    => collect(\App\Models\Discharge::$statusLabels)
+                ->map(fn ($rot, $st) => ['rotulo' => $rot, 'n' => $discharges->where('status', $st)->count()])
+                ->filter(fn ($e) => $e['n'] > 0)->values()->all(),
+            'central'       => $discharges->where('lancado_central', true)->count(),
+            'assinados'     => $discharges->where('assinado', true)->count(),
+            'atraso_just'   => $discharges->filter(fn ($d) => $d->atrasoJustificado())->count(),
+            'atraso_sem'    => $discharges->filter(fn ($d) => $d->atrasoSemJustificacao())->count(),
+            'editados'      => $discharges->filter(fn ($d) => $d->edicoes->isNotEmpty())->count(),
+            'ciclo_medio'   => ($c = $discharges->map(fn ($d) => $d->cicloMinutos())->filter(fn ($v) => $v !== null)->avg()) ? (int) round($c) : null,
+            'liquido_medio' => $confirmadas->whereNotNull('peso_liquido')->count()
+                ? round((float) $confirmadas->whereNotNull('peso_liquido')->avg('peso_liquido')) : null,
+            'sacos'         => (int) $discharges->sum('total_sacos'),
+            'primeiro'      => $discharges->min('data'),
+            'ultimo'        => $discharges->max('data'),
         ];
 
         // ── 2. Plano vs realizado por produto ──
@@ -186,9 +206,11 @@ class DischargeOperationController extends Controller
         // ── 3. Por transportadora ──
         $extras = $operation->transportadorasExtra();
 
+        // Junta a mesma transportadora escrita com maiúsculas/espaços diferentes ("BOBBY" = "Bobby")
         $porTransp = $discharges
-            ->groupBy(fn ($d) => trim($d->transportadora))
-            ->map(function ($g, $nome) use ($extras) {
+            ->groupBy(fn ($d) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $d->transportadora))))
+            ->map(function ($g) use ($extras) {
+                $nome = $g->countBy(fn ($d) => trim((string) $d->transportadora))->sortDesc()->keys()->first();
                 $t = $g->whereNotNull('tempo_transporte')->avg('tempo_transporte');
                 return [
                     'nome'         => $nome,
@@ -228,6 +250,17 @@ class DischargeOperationController extends Controller
                 'texto'  => 'Plano alterado por ' . ($log['user'] ?? '—') . '. Motivo: ' . ($log['motivo'] ?? '—'),
             ]);
         }
+        foreach ($discharges as $d) {
+            foreach ($d->edicoes as $e) {
+                $mud = collect($e->alteracoes ?? [])->map(fn ($v, $k) => str_replace('_', ' ', $k) . ': '
+                    . (is_array($v) ? (($v['de'] ?? '—') ?: '—') . ' → ' . (($v['para'] ?? '—') ?: '—') : (string) json_encode($v, JSON_UNESCAPED_UNICODE)))
+                    ->implode('; ');
+                $historico->push([
+                    'quando' => $e->created_at,
+                    'texto'  => 'Camião #' . $d->id . ' (guia ' . $d->numero_guia . ') editado por ' . ($e->user_nome ?: '—') . ($mud ? '. ' . $mud : '.'),
+                ]);
+            }
+        }
         if ($operation->archived_at) {
             $historico->push([
                 'quando' => $operation->archived_at,
@@ -238,13 +271,13 @@ class DischargeOperationController extends Controller
 
         if (request('formato') === 'xlsx') {
             return \App\Exports\RelatorioOperacaoXlsx::gerar(
-                compact('operation', 'discharges', 'resumo', 'porProduto', 'porTransp', 'semCamioes', 'historico')
+                compact('operation', 'discharges', 'resumo', 'porProduto', 'porTransp', 'semCamioes', 'historico', 'nomesEtapas')
                 + ['utilizador' => auth()->user()->name]
             );
         }
 
         return view('operations.report', compact(
-            'operation', 'discharges', 'resumo', 'porProduto', 'porTransp', 'semCamioes', 'historico'
+            'operation', 'discharges', 'resumo', 'porProduto', 'porTransp', 'semCamioes', 'historico', 'nomesEtapas'
         ));
     }
 

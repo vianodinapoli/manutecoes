@@ -54,4 +54,44 @@ class CamiaoCentralTest extends TestCase
         $this->get(route('operations.show', $op))->assertOk()->assertSee('Lançado da central');
         $this->getJson("/api/operations/{$op->id}/discharges")->assertOk()->assertJsonPath('data.0.lancado_central', true);
     }
+
+    public function test_relatorios_pdf_e_excel_trazem_todos_os_dados(): void
+    {
+        Permission::findOrCreate('acesso discharges', 'web');
+        $u = User::factory()->create(['name' => 'Ana Central']);
+        $u->givePermissionTo('acesso discharges');
+        $op = DischargeOperation::create(['navio' => 'NAVIO X', 'empresa' => 'E', 'status' => 'active', 'quantidade_esperada' => 100, 'started_at' => now()]);
+        $item = $op->items()->create(['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 50, 'quantidade' => 1000]);
+
+        foreach ([['G-1', 'BOBBY'], ['G-2', 'Bobby ']] as [$guia, $tp]) {
+            $this->actingAs($u)->post(route('discharges.store'), [
+                'operation_id' => $op->id, 'data' => '2026-12-05', 'motorista' => 'M', 'matricula' => 'MAT-' . $guia,
+                'transportadora' => $tp, 'numero_guia' => $guia, 'tipo_atrelado' => 'normal', 'items' => [$item->id => 10],
+                'peso_bruto' => 20000, 'tara' => 10000,
+            ])->assertSessionHasNoErrors();
+        }
+
+        $this->get(route('operations.report', $op))->assertOk()
+            ->assertSee('Os 4 tempos de cada camião')
+            ->assertSee('Lançado directamente da central: não passou pelos 4 tempos.')
+            ->assertSee('Lançados da central:')
+            ->assertSee('Legenda')
+            ->assertSee('Reg.: Ana Central');
+
+        $r = $this->get(route('operations.report', ['operation' => $op, 'formato' => 'xlsx']))->assertOk();
+        $f = tempnam(sys_get_temp_dir(), 'rel') . '.xlsx';
+        file_put_contents($f, $r->streamedContent());
+        $x = \PhpOffice\PhpSpreadsheet\IOFactory::load($f);
+        @unlink($f);
+
+        $this->assertSame(['Resumo', 'Produtos', 'Transportadoras', 'Camiões', 'Tempos', 'Atrasos e divergências', 'Histórico', 'Legenda'], $x->getSheetNames());
+        $cab = $x->getSheetByName('Camiões')->rangeToArray('A4:AH4')[0];
+        foreach (['Origem', 'Registado por', 'Assinado', 'Alta · porto (sacos)', 'Alta · balança (sacos)', 'Confirmado por', 'Local de descarga'] as $c) {
+            $this->assertContains($c, $cab);
+        }
+        $this->assertSame('Lançado da central', $x->getSheetByName('Camiões')->getCell('J5')->getValue());
+        // a mesma transportadora com maiúsculas diferentes conta como uma só
+        $this->assertSame(2, $x->getSheetByName('Transportadoras')->getCell('C5')->getValue());
+        $this->assertNull($x->getSheetByName('Transportadoras')->getCell('A6')->getValue() === 'Bobby' ? 'duplicada' : null);
+    }
 }

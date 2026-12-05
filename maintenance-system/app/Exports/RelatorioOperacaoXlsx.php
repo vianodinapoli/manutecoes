@@ -15,12 +15,16 @@ final class RelatorioOperacaoXlsx
         $op = $d['operation'];
         $x = XlsxHelper::nova();
 
+        $nomes = $d['nomesEtapas'] ?? collect();
+
         self::resumo($x, $op, $d['resumo'], $d['utilizador'] ?? '—');
         self::produtos($x, $d['porProduto']);
         self::transportadoras($x, $d['porTransp'], $d['semCamioes']);
-        self::camioes($x, $d['discharges']);
+        self::camioes($x, $d['discharges'], $op);
+        self::tempos($x, $d['discharges'], $nomes);
         self::atrasos($x, $d['discharges']);
         self::historico($x, $d['historico']);
+        self::legenda($x);
 
         return XlsxHelper::descarregar($x, XlsxHelper::nome('Relatorio', $op->navio));
     }
@@ -44,12 +48,23 @@ final class RelatorioOperacaoXlsx
             ['Navio', $op->navio], ['Empresa', $op->empresa], ['Estado', $estado],
             ['BL', $op->bl], ['Factura', $op->factura],
             ['Data de chegada', $op->data_chegada ? Carbon::parse($op->data_chegada)->format('d/m/Y') : null],
+            ['Operação criada em', $hora($op->created_at)],
             ['Início da descarga', $hora($op->started_at)],
+            ['Iniciada por', $op->startedBy?->name],
             ['Arquivada em', $hora($op->archived_at)],
+            ['Arquivada por', $op->archivedBy?->name],
+            ['Primeiro camião', $r['primeiro'] ? Carbon::parse($r['primeiro'])->format('d/m/Y') : null],
+            ['Último camião', $r['ultimo'] ? Carbon::parse($r['ultimo'])->format('d/m/Y') : null],
+            ['Locais previstos', $op->locations->map(fn ($l) => $l->nome . ($l->pivot->principal ? ' (principal)' : ''))->implode(', ') ?: null],
+            ['Transportadoras previstas', collect($op->transportadoras ?? [])->reject(fn ($t) => ! empty($t['extra']))->pluck('nome')->implode(', ') ?: null],
+            ['Observações da operação', $op->observacoes],
             ['Emitido em', now(XlsxHelper::TZ)->format('d/m/Y H:i')],
             ['Emitido por', $utilizador],
         ] as [$rot, $val]) {
             $l = XlsxHelper::par($s, $l, $rot, $val);
+        }
+        foreach (($op->metadata ?? []) as $k => $v) {
+            $l = XlsxHelper::par($s, $l, (string) $k, is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE));
         }
 
         $l++;
@@ -66,9 +81,25 @@ final class RelatorioOperacaoXlsx
         $l = XlsxHelper::par($s, $l, 'Por confirmar', (int) $r['por_confirmar'], XlsxHelper::INT);
         $l = XlsxHelper::par($s, $l, 'Divergências', (int) $r['divergencias'], XlsxHelper::INT, $r['divergencias'] > 0 ? 'C2410C' : '198754');
         $l = XlsxHelper::par($s, $l, 'Tempo médio porto → balança (min)', $r['tempo_medio'] !== null ? (int) $r['tempo_medio'] : null, XlsxHelper::INT);
-        XlsxHelper::par($s, $l, 'Diferença pesado vs. estimado (kg)', (float) $r['dif_peso_kg'], XlsxHelper::DIF);
+        $l = XlsxHelper::par($s, $l, 'Ciclo médio carregado → saída da descarga (min)', $r['ciclo_medio'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Diferença pesado vs. estimado (kg)', (float) $r['dif_peso_kg'], XlsxHelper::DIF);
+        $l = XlsxHelper::par($s, $l, 'Peso líquido médio por camião (kg)', $r['liquido_medio'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Total de sacos lançados', $r['sacos'], XlsxHelper::INT);
 
-        XlsxHelper::larguras($s, [38, 30]);
+        $l++;
+        $l = XlsxHelper::secao($s, $l, 'Camiões por estado e origem');
+        foreach ($r['por_estado'] as $e) {
+            $l = XlsxHelper::par($s, $l, $e['rotulo'], (int) $e['n'], XlsxHelper::INT);
+        }
+        $l = XlsxHelper::par($s, $l, 'Registados no tablet (com os 4 tempos)', (int) $r['camioes'] - (int) $r['central'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Lançados directamente da central (sem os 4 tempos)', (int) $r['central'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Assinados pelo motorista', (int) $r['assinados'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Sem assinatura', (int) $r['camioes'] - (int) $r['assinados'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Atrasos justificados (vermelho)', (int) $r['atraso_just'], XlsxHelper::INT);
+        $l = XlsxHelper::par($s, $l, 'Atrasos sem justificação', (int) $r['atraso_sem'], XlsxHelper::INT, $r['atraso_sem'] > 0 ? 'B3261E' : null);
+        XlsxHelper::par($s, $l, 'Camiões editados depois do registo', (int) $r['editados'], XlsxHelper::INT);
+
+        XlsxHelper::larguras($s, [46, 50]);
     }
 
     private static function produtos(Spreadsheet $x, $porProduto): void
@@ -144,34 +175,41 @@ final class RelatorioOperacaoXlsx
         XlsxHelper::larguras($s, [28, 14, 10, 12, 12, 12, 10, 16, 16, 12, 12]);
     }
 
-    private static function camioes(Spreadsheet $x, $discharges): void
+    private static function camioes(Spreadsheet $x, $discharges, $op): void
     {
         $s = XlsxHelper::folha($x, 'Camiões');
-        $cab = ['Nº', 'Data', 'Guia', 'Motorista', 'Matrícula', 'Atrelado', 'Transportadora',
-                'Saída do porto', 'Chegada à balança', 'Tempo (min)', 'Atraso (min)', 'Nível de atraso', 'Motivo do atraso',
-                'Carga (porto → balança)', 'Sacos', 'Estimado (kg)', 'Bruto (kg)', 'Tara (kg)', 'Líquido (kg)', 'Dif. (kg)',
-                'Estado', 'Divergência', 'Observações'];
-        XlsxHelper::titulo($s, 'Detalhe dos camiões (' . $discharges->count() . ')', 'Dif. = líquido da balança − estimado no porto (só confirmados). Atraso: laranja a partir de 60 min, vermelho a partir de 80 min.', count($cab));
+        $produtos = $op->items;
+
+        $cab = ['Nº', 'Data', 'Guia', 'Motorista', 'Matrícula', 'Atrelado', 'Transportadora', 'Fora da lista', 'Local de descarga',
+                'Origem', 'Estado', 'Registado por', 'Registado em', 'Assinado'];
+        foreach ($produtos as $p) {
+            $cab[] = $p->nome . ' · porto (' . $p->unidade_label . ')';
+            $cab[] = $p->nome . ' · balança (' . $p->unidade_label . ')';
+        }
+        $cab = array_merge($cab, [
+            'Sacos', 'Estimado (kg)', 'Peso cheio (kg)', 'Pesado cheio em', 'Peso vazio (kg)', 'Pesado vazio em', 'Líquido (kg)', 'Dif. (kg)',
+            'Saída do porto', 'Chegada à balança', 'Porto → balança (min)', 'Atraso (min)', 'Nível de atraso', 'Motivo do atraso',
+            'Divergência', 'Confirmado por', 'Última edição', 'Observações',
+        ]);
+        $n = count($cab);
+        $col = fn (string $nome) => array_search($nome, $cab, true) + 1;
+
+        XlsxHelper::titulo($s, 'Detalhe dos camiões (' . $discharges->count() . ')', 'Um camião por linha, com tudo o que foi registado. Os 4 tempos, hora a hora, estão na folha «Tempos». Significado de cada coluna na folha «Legenda».', $n);
         XlsxHelper::cabecalho($s, 4, $cab);
 
-        $qtd = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
         $nivelTxt = ['danger' => 'Vermelho', 'warn' => 'Laranja'];
+        $extras = $op->transportadorasExtra();
         $r = 5;
 
         foreach ($discharges as $d) {
             $apos = in_array($d->status, ['in_transit', 'pending', 'weighing', 'confirmed'], true);
-            $min = $apos ? $d->atrasoMinutos() : null;
+            $min = $apos && ! $d->lancado_central ? $d->atrasoMinutos() : null;
             $nivel = $min === null ? '' : $d->nivelAtraso($min);
             $dif = $d->status === 'confirmed' && $d->peso_liquido !== null
                 ? (float) $d->peso_liquido - (float) $d->peso_total_estimado : null;
-            $dv = $d->hasDivergence();
+            $linhas = $d->items->keyBy('operation_item_id');
 
-            $carga = $d->items->map(function ($l) use ($qtd) {
-                $t = ($l->operationItem->nome ?? '—') . ': ' . $qtd($l->quantidade);
-                return $l->quantidade_confirmada !== null ? $t . ' → ' . $qtd($l->quantidade_confirmada) : $t;
-            })->implode(' | ');
-
-            XlsxHelper::escrever($s, $r, [
+            $v = [
                 (int) $d->id,
                 XlsxHelper::dia($d->data),
                 $d->numero_guia,
@@ -179,48 +217,122 @@ final class RelatorioOperacaoXlsx
                 $d->matricula,
                 ['normal' => 'Normal', 'link' => 'Link'][$d->tipo_atrelado] ?? null,
                 $d->transportadora,
+                in_array(mb_strtolower((string) $d->transportadora), $extras, true) ? 'Sim' : 'Não',
+                $d->localTexto(),
+                $d->origemTexto(),
+                Discharge::$statusLabels[$d->status] ?? $d->status,
+                $d->registeredBy?->name,
+                XlsxHelper::dataHora($d->created_at),
+                $d->assinado ? 'Sim' : 'Não',
+            ];
+            foreach ($produtos as $p) {
+                $l = $linhas->get($p->id);
+                $v[] = $l ? (float) $l->quantidade : null;
+                $v[] = $l && $l->quantidade_confirmada !== null ? (float) $l->quantidade_confirmada : null;
+            }
+            $ultima = $d->edicoes->first();
+            $v = array_merge($v, [
+                (int) $d->total_sacos,
+                (float) $d->peso_total_estimado,
+                $d->peso_bruto !== null ? (float) $d->peso_bruto : null,
+                XlsxHelper::dataHora($d->peso_bruto_em),
+                $d->tara !== null ? (float) $d->tara : null,
+                XlsxHelper::dataHora($d->tara_em),
+                $d->peso_liquido !== null ? (float) $d->peso_liquido : null,
+                $dif,
                 $d->hora_saida_porto ? substr((string) $d->hora_saida_porto, 0, 5) : null,
                 $d->hora_chegada_balanca ? substr((string) $d->hora_chegada_balanca, 0, 5) : null,
                 $d->tempo_transporte !== null ? (int) $d->tempo_transporte : null,
                 $min,
                 $min === null ? null : ($nivelTxt[$nivel] ?? 'Normal'),
                 $d->atrasoMotivoTexto() ?? ($d->atrasoSemJustificacao() ? 'Sem justificação' : null),
-                $carga,
-                (int) $d->total_sacos,
-                (float) $d->peso_total_estimado,
-                $d->peso_bruto !== null ? (float) $d->peso_bruto : null,
-                $d->tara !== null ? (float) $d->tara : null,
-                $d->peso_liquido !== null ? (float) $d->peso_liquido : null,
-                $dif,
-                Discharge::$statusLabels[$d->status] ?? $d->status,
-                $dv ? 'Sim' : null,
+                $d->hasDivergence() ? 'Sim' : 'Não',
+                $d->confirmedBy?->name,
+                $ultima ? trim(($ultima->user_nome ?: '—') . ' · ' . $ultima->created_at->timezone(XlsxHelper::TZ)->format('d/m/Y H:i')) . ($d->edicoes->count() > 1 ? ' (' . $d->edicoes->count() . ' edições)' : '') : null,
                 $d->observacoes,
             ]);
+            XlsxHelper::escrever($s, $r, $v);
             $r++;
         }
         $fim = $r - 1;
 
-        XlsxHelper::formato($s, 5, $fim, [
-            1 => '0', 2 => XlsxHelper::DATA, 10 => XlsxHelper::INT, 11 => XlsxHelper::INT, 15 => XlsxHelper::INT,
-            16 => XlsxHelper::INT, 17 => XlsxHelper::INT, 18 => XlsxHelper::INT, 19 => XlsxHelper::INT, 20 => XlsxHelper::DIF,
-        ]);
-        XlsxHelper::grelha($s, 5, $fim, count($cab));
+        $fmt = [1 => '0', 2 => XlsxHelper::DATA, $col('Registado em') => XlsxHelper::DATA_HORA,
+                $col('Pesado cheio em') => XlsxHelper::DATA_HORA, $col('Pesado vazio em') => XlsxHelper::DATA_HORA,
+                $col('Dif. (kg)') => XlsxHelper::DIF];
+        foreach (['Sacos', 'Estimado (kg)', 'Peso cheio (kg)', 'Peso vazio (kg)', 'Líquido (kg)', 'Porto → balança (min)', 'Atraso (min)'] as $c) {
+            $fmt[$col($c)] = XlsxHelper::INT;
+        }
+        foreach ($produtos as $i => $p) {
+            $fmt[15 + $i * 2] = $fmt[16 + $i * 2] = $p->unidade === 'saco' ? XlsxHelper::INT : XlsxHelper::T3;
+        }
+        XlsxHelper::formato($s, 5, $fim, $fmt);
+        XlsxHelper::grelha($s, 5, $fim, $n);
 
-        // a grelha pinta linhas alternadas: as cores de atraso e divergência vão por cima
+        // a grelha pinta linhas alternadas: as cores vão por cima
+        $L = fn ($c) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col($c));
         for ($i = 5; $i <= $fim; $i++) {
-            $v = (string) $s->getCell("L{$i}")->getValue();
-            if ($v === 'Vermelho') self::pintar($s, "L{$i}", 'FDECEA', 'B3261E');
-            if ($v === 'Laranja') self::pintar($s, "L{$i}", 'FFEDD5', 'C2410C');
-            if ($s->getCell("V{$i}")->getValue() === 'Sim') self::pintar($s, "V{$i}", 'FFF3CD', '856404');
+            $v = (string) $s->getCell($L('Nível de atraso') . $i)->getValue();
+            if ($v === 'Vermelho') self::pintar($s, $L('Nível de atraso') . $i, 'FDECEA', 'B3261E');
+            if ($v === 'Laranja') self::pintar($s, $L('Nível de atraso') . $i, 'FFEDD5', 'C2410C');
+            if ($s->getCell($L('Divergência') . $i)->getValue() === 'Sim') self::pintar($s, $L('Divergência') . $i, 'FFF3CD', '856404');
+            if ($s->getCell($L('Origem') . $i)->getValue() === 'Lançado da central') self::pintar($s, $L('Origem') . $i, 'E8F0FE', '1A56DB');
+            if ($s->getCell($L('Fora da lista') . $i)->getValue() === 'Sim') self::pintar($s, $L('Fora da lista') . $i, 'FFEDD5', 'C2410C');
         }
 
         XlsxHelper::celula($s, 1, $r, 'TOTAL');
-        foreach ([15, 16, 17, 18, 19, 20] as $c) {
-            XlsxHelper::soma($s, $r, $c, 5, $fim, $c === 20 ? XlsxHelper::DIF : XlsxHelper::INT);
+        $somar = [];
+        foreach ($produtos as $i => $p) { $somar[] = 15 + $i * 2; $somar[] = 16 + $i * 2; }
+        foreach (['Sacos', 'Estimado (kg)', 'Peso cheio (kg)', 'Peso vazio (kg)', 'Líquido (kg)', 'Dif. (kg)'] as $c) { $somar[] = $col($c); }
+        foreach ($somar as $c) {
+            XlsxHelper::soma($s, $r, $c, 5, $fim, $fmt[$c] ?? XlsxHelper::INT);
         }
-        XlsxHelper::totais($s, $r, count($cab));
+        XlsxHelper::totais($s, $r, $n);
+        XlsxHelper::tabela($s, 4, $fim, $n);
+
+        $larg = [7, 12, 14, 22, 13, 9, 22, 9, 20, 17, 12, 18, 16, 9];
+        foreach ($produtos as $p) { $larg[] = 13; $larg[] = 13; }
+        XlsxHelper::larguras($s, array_merge($larg, [8, 12, 12, 16, 12, 16, 12, 10, 9, 10, 11, 9, 11, 26, 10, 18, 28, 30]));
+        $s->freezePane('E5');
+    }
+
+    /** Os 4 tempos de cada camião, com a hora e quem marcou. */
+    private static function tempos(Spreadsheet $x, $discharges, $nomes): void
+    {
+        $s = XlsxHelper::folha($x, 'Tempos');
+        $cab = ['Nº', 'Guia', 'Matrícula', 'Origem',
+                '① Carregado', 'Marcado por', '② Saiu do porto', 'Marcado por',
+                '③ Chegou à balança', 'Marcado por', '④ Saiu da descarga', 'Marcado por',
+                'Carregado → porto (min)', 'Porto → balança (min)', 'Balança → saída (min)', 'Ciclo total (min)'];
+        XlsxHelper::titulo($s, 'Os 4 tempos de cada camião', 'Hora do servidor (Maputo). Vazio = ainda não aconteceu. Os camiões lançados da central não passam pelos 4 tempos.', count($cab));
+        XlsxHelper::cabecalho($s, 4, $cab);
+
+        $mins = fn ($a, $b) => $a && $b ? (int) $a->diffInMinutes($b) : null;
+        $r = 5;
+        foreach ($discharges as $d) {
+            $v = [(int) $d->id, $d->numero_guia, $d->matricula, $d->origemTexto()];
+            foreach (Discharge::ETAPAS as $e) {
+                $v[] = XlsxHelper::dataHora($d->{$e . '_em'});
+                $v[] = $d->{$e . '_por'} ? ($nomes[$d->{$e . '_por'}] ?? null) : null;
+            }
+            $v[] = $mins($d->carregado_em, $d->saiu_porto_em);
+            $v[] = $mins($d->saiu_porto_em, $d->chegou_balanca_em);
+            $v[] = $mins($d->chegou_balanca_em, $d->saiu_descarga_em);
+            $v[] = $d->cicloMinutos();
+            XlsxHelper::escrever($s, $r, $v);
+            if ($d->lancado_central) {
+                XlsxHelper::celula($s, 5, $r, 'Lançado da central: sem os 4 tempos');
+                $s->mergeCells("E{$r}:L{$r}");
+                $s->getStyle("E{$r}")->getFont()->setItalic(true)->getColor()->setRGB('1A56DB');
+            }
+            $r++;
+        }
+        $fim = $r - 1;
+        XlsxHelper::formato($s, 5, $fim, [1 => '0', 5 => XlsxHelper::DATA_HORA, 7 => XlsxHelper::DATA_HORA, 9 => XlsxHelper::DATA_HORA,
+            11 => XlsxHelper::DATA_HORA, 13 => XlsxHelper::INT, 14 => XlsxHelper::INT, 15 => XlsxHelper::INT, 16 => XlsxHelper::INT]);
+        XlsxHelper::grelha($s, 5, $fim, count($cab));
         XlsxHelper::tabela($s, 4, $fim, count($cab));
-        XlsxHelper::larguras($s, [7, 12, 14, 22, 14, 10, 24, 10, 11, 9, 10, 11, 26, 36, 8, 12, 11, 11, 12, 11, 13, 11, 30]);
+        XlsxHelper::larguras($s, [7, 14, 13, 18, 16, 18, 16, 18, 16, 18, 16, 18, 12, 12, 12, 11]);
+        $s->freezePane('D5');
     }
 
     private static function atrasos(Spreadsheet $x, $discharges): void
@@ -290,6 +402,51 @@ final class RelatorioOperacaoXlsx
         XlsxHelper::grelha($s, 5, $r - 1, 2);
         XlsxHelper::tabela($s, 4, $r - 1, 2);
         XlsxHelper::larguras($s, [18, 90]);
+    }
+
+    /** O que quer dizer cada termo do relatório. */
+    private static function legenda(Spreadsheet $x): void
+    {
+        $s = XlsxHelper::folha($x, 'Legenda');
+        XlsxHelper::titulo($s, 'Legenda', 'O que quer dizer cada termo deste relatório.', 2);
+        XlsxHelper::cabecalho($s, 4, ['Termo', 'Significado']);
+        $r = 5;
+        foreach (self::legendaItens() as [$t, $sig]) {
+            XlsxHelper::escrever($s, $r++, [$t, $sig]);
+        }
+        XlsxHelper::grelha($s, 5, $r - 1, 2);
+        $s->getStyle('B5:B' . ($r - 1))->getAlignment()->setWrapText(true);
+        XlsxHelper::larguras($s, [30, 110]);
+    }
+
+    public static function legendaItens(): array
+    {
+        $la = (int) config('operacoes.atraso_laranja_min', 60);
+        $ve = (int) config('operacoes.atraso_vermelho_min', 80);
+
+        return [
+        ['Plano', 'Quantidade prevista de cada produto na operação (sacos ou toneladas).'],
+        ['No porto / Estimado', 'O que foi lançado no porto ao carregar o camião. Peso estimado = sacos × kg por saco do BL (ou toneladas × 1000).'],
+        ['Balança / Confirmado', 'Quantidade confirmada na pesagem, por produto.'],
+        ['Peso cheio (bruto)', 'Peso do camião carregado, na balança.'],
+        ['Peso vazio (tara)', 'Peso do camião depois de descarregar.'],
+        ['Líquido', 'Peso cheio − peso vazio: o que o camião trouxe de facto.'],
+        ['Dif. (kg)', 'Líquido da balança − estimado no porto. Só nos camiões confirmados. Negativo = chegou menos do que o estimado.'],
+        ['Divergência', 'A quantidade confirmada na balança é diferente da lançada no porto (em pelo menos um produto).'],
+        ['Em falta / Excesso', 'Plano − pesado na balança. Excesso quando a balança passa o plano.'],
+        ['① Carregado', 'Hora em que o camião foi registado no porto (1.º agente, no tablet).'],
+        ['② Saiu do porto', 'Hora em que o 2.º agente confirmou a saída do porto.'],
+        ['③ Chegou à balança', 'Hora do 1.º peso registado na balança.'],
+        ['④ Saiu da descarga', 'Hora em que ficaram registados os dois pesos (cheio e vazio): o camião fica Confirmado.'],
+        ['Porto → balança', 'Minutos entre ② e ③. É o tempo de transporte usado nas médias.'],
+        ['Ciclo total', 'Minutos entre ① e ④.'],
+        ['Nível de atraso', "Normal até " . ($la - 1) . " min entre a saída do porto e a balança; Laranja a partir de {$la} min; Vermelho a partir de {$ve} min (exige justificação)."],
+        ['Lançado da central', 'Camião lançado directamente na Central: entra já Confirmado, sem os 4 tempos. Assinatura e pesos são opcionais nestes registos.'],
+        ['Tablet (4 tempos)', 'Camião registado no tablet e que passou (ou está a passar) pelos 4 tempos.'],
+        ['Fora da lista', 'Transportadora que não estava na lista prevista da operação.'],
+        ['Estados', 'Carregado (①) → Em trânsito (②) → A pesar (③) → Confirmado (④).'],
+        ['Horas', 'Todas as horas são do servidor, no fuso de Maputo.'],
+        ];
     }
 
     private static function pintar(Worksheet $s, string $celula, string $fundo, string $letra): void

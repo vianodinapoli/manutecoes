@@ -261,6 +261,28 @@ class Discharge extends Model
      * Visível já a partir da primeira pesagem ("A pesar"), porque as quantidades
      * são confirmadas nessa altura.
      */
+    /** Ciclo completo do camião: carregado (①) → saída da descarga (④), em minutos. */
+    public function cicloMinutos(): ?int
+    {
+        return $this->carregado_em && $this->saiu_descarga_em
+            ? (int) $this->carregado_em->diffInMinutes($this->saiu_descarga_em)
+            : null;
+    }
+
+    /** De onde veio o registo: tablet (com os 4 tempos) ou lançado directamente na Central. */
+    public function origemTexto(): string
+    {
+        return $this->lancado_central ? 'Lançado da central' : 'Tablet (4 tempos)';
+    }
+
+    /** Nome do local de descarga, ou "fora dos previstos". */
+    public function localTexto(): ?string
+    {
+        $nome = $this->location?->nome;
+        if (! $nome) return null;
+        return $this->location_extra ? $nome . ' (fora dos previstos)' : $nome;
+    }
+
     public function hasDivergence(): bool
     {
         if (! in_array($this->status, ['weighing', 'confirmed'], true)) {
