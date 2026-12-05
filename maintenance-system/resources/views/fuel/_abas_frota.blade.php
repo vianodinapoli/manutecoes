@@ -14,7 +14,9 @@
     .fr-aba.on small { background:#eff6ff; color:#1a56db; }
     .fr-btn { background:#1a56db; color:#fff; border:0; border-radius:10px; padding:10px 18px; font-size:.85rem; font-weight:700;
         display:inline-flex; align-items:center; gap:8px; box-shadow:0 6px 16px rgba(26,86,219,.25); transition:background .15s, transform .15s; }
-    .fr-btn:hover { background:#1648b8; transform:translateY(-1px); }
+    .fr-btn:hover { background:#1648b8; transform:translateY(-1px); color:#fff; }
+    .fr-btn-claro { background:#fff; color:#334155; border:1px solid #e2e8f0; box-shadow:none; text-decoration:none; }
+    .fr-btn-claro:hover { background:#f8fafc; color:#0f172a; }
     @media (max-width:560px) { .fr-titulo { font-size:1.2rem; } .fr-btn { width:100%; justify-content:center; } }
 </style>
 <div class="fr-topo">
@@ -23,6 +25,14 @@
         <h1 class="fr-titulo">Frota e proprietários</h1>
         <p class="fr-sub">{{ $aba === 'motoristas' ? 'Quem conduz: dados, foto, carta e passaporte de cada motorista.' : 'De quem é cada camião, viatura e máquina que abastece.' }}</p>
     </div>
+    @if($aba === 'frota')
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('fuel.equipamentos.modelo') }}" class="fr-btn fr-btn-claro"><i class="bi bi-file-earmark-excel"></i> Descarregar a lista</a>
+        <button type="button" class="fr-btn" onclick="var p=document.getElementById('fr-subir'); p.hidden=!p.hidden; if(!p.hidden) p.querySelector('input[type=file]').focus();">
+            <i class="bi bi-cloud-arrow-up-fill"></i> Subir lista em Excel
+        </button>
+    </div>
+    @endif
     @if($aba === 'motoristas')
     <button type="button" class="fr-btn" data-bs-toggle="modal" data-bs-target="#modalMotorista" data-novo>
         <i class="bi bi-person-plus-fill"></i> Registar motorista
