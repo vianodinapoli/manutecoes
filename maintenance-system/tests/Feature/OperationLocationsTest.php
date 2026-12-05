@@ -111,4 +111,37 @@ class OperationLocationsTest extends TestCase
         $this->assertSame('Alheio', $alheio->fresh()->nome);
         $this->assertSame(['Meu'], $this->nomes($op));
     }
+    public function test_operacao_nova_grava_sem_plano_e_so_inicia_com_produtos(): void
+    {
+        // Sem produtos no plano: grava na mesma, como planeada
+        $this->from('/dashboard')->post('/operations', ['navio' => 'SEM PLANO', 'empresa' => 'E', 'locais' => [['nome' => 'A1', 'tipo' => 'armazem']]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $op = DischargeOperation::where('navio', 'SEM PLANO')->sole();
+        $this->assertTrue($op->isPlanned());
+        $this->assertSame(0, $op->items()->count());
+        $this->get("/operations/{$op->id}")->assertOk();
+        $this->get('/operations')->assertOk()->assertSee('SEM PLANO');
+
+        // Iniciar sem plano é recusado, com a explicação
+        $this->patch("/operations/{$op->id}/iniciar")->assertSessionHasErrors('archive');
+        $this->assertTrue($op->fresh()->isPlanned());
+
+        // As linhas que vêm por defeito sem quantidade ("Alta", "Baixa") não impedem de gravar
+        $this->post('/operations', ['navio' => 'SO NOMES', 'empresa' => 'E', 'locais' => [['nome' => 'A1', 'tipo' => 'armazem']],
+            'items' => [['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 1200, 'quantidade' => ''], ['nome' => 'Baixa', 'unidade' => 'saco', 'peso_unitario_kg' => 1000, 'quantidade' => '50']]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['Baixa'], DischargeOperation::where('navio', 'SO NOMES')->sole()->items()->pluck('nome')->all());
+
+        // Com um erro, volta sempre às Operações (nunca a outra página) e a mensagem vem em português
+        $this->from('/dashboard')->post('/operations', ['navio' => '', 'empresa' => 'E', 'locais' => [['nome' => 'A1', 'tipo' => 'armazem']]])
+            ->assertRedirect(route('operations.index'))
+            ->assertSessionHasErrors(['navio' => 'Indique o nome do navio.']);
+
+        // Planeada: tirar todas as linhas deixa o plano vazio
+        $op2 = $this->criar([['nome' => 'A1', 'tipo' => 'armazem']], 0, 'COM PLANO');
+        $this->assertSame(1, $op2->items()->count());
+        $this->put("/operations/{$op2->id}", ['navio' => 'COM PLANO', 'empresa' => 'E'])->assertSessionHasNoErrors();
+        $this->assertSame(0, $op2->items()->count());
+        $this->assertEquals(0, $op2->fresh()->quantidade_esperada);
+    }
 }

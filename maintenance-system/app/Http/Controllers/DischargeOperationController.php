@@ -59,11 +59,16 @@ class DischargeOperationController extends Controller
 
     public function store(Request $request)
     {
-        $data  = $this->validated($request, editPlan: true, needMotivo: false);
-        $items = $data['items'];
+        // Se faltar alguma coisa, volta sempre às Operações (com a mensagem), nunca a outra página
+        try {
+            $data   = $this->validated($request, editPlan: true, needMotivo: false);
+            $locais = $this->validatedLocais($request, true);
+        } catch (ValidationException $e) {
+            throw $e->redirectTo(route('operations.index'));
+        }
+        // O plano pode ficar para depois: só é obrigatório para iniciar a descarga
+        $items = $data['items'] ?? [];
         unset($data['items']);
-
-        $locais = $this->validatedLocais($request, true);
 
         $op = DB::transaction(function () use ($data, $items, $locais) {
             $op = DischargeOperation::create($data + ['status' => 'planned', 'quantidade_esperada' => 0]);
@@ -355,7 +360,8 @@ class DischargeOperationController extends Controller
         $motivo   = $operation->isActive();
 
         $data   = $this->validated($request, editPlan: $editPlan, needMotivo: $motivo);
-        $items  = $data['items'] ?? null;
+        // Planeada: tirar todas as linhas do plano deixa-o vazio
+        $items  = $data['items'] ?? ($operation->isPlanned() ? [] : null);
         $razao  = $data['motivo_alteracao'] ?? null;
         unset($data['items'], $data['motivo_alteracao']);
 
@@ -482,9 +488,16 @@ class DischargeOperationController extends Controller
             'transportadoras_extra.*' => 'nullable|string|max:100',
         ];
 
+        // Planeada: as linhas do plano sem quantidade (ex.: "Alta" e "Baixa" que vêm por defeito) ficam de fora
+        if ($editPlan && ! $needMotivo && is_array($request->input('items'))) {
+            $request->merge(['items' => array_values(array_filter($request->input('items'),
+                fn ($r) => is_array($r) && trim((string) ($r['quantidade'] ?? '')) !== ''))]);
+        }
+
         if ($editPlan) {
             $rules += [
-                'items'                      => 'required|array|min:1',
+                // Planeada: o plano pode ficar vazio (preenche-se antes de iniciar). Em curso: tem de ter produtos.
+                'items'                      => ($needMotivo ? 'required|array|min:1' : 'nullable|array'),
                 'items.*.id'                 => 'nullable|integer',
                 'items.*.nome'               => 'required|string|max:100|distinct:ignore_case',
                 'items.*.unidade'            => 'required|in:saco,tonelada',
@@ -496,7 +509,18 @@ class DischargeOperationController extends Controller
             }
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'items.required'                     => 'O plano tem de ter pelo menos um produto.',
+            'items.min'                          => 'O plano tem de ter pelo menos um produto.',
+            'items.*.nome.required'              => 'Indique o nome de cada produto do plano.',
+            'items.*.nome.distinct'              => 'Há produtos repetidos no plano.',
+            'items.*.quantidade.required'        => 'Indique a quantidade de cada produto do plano (ou remova a linha).',
+            'items.*.quantidade.gt'              => 'A quantidade de cada produto tem de ser maior que zero.',
+            'items.*.peso_unitario_kg.required_if' => 'Indique o peso por saco (kg) de cada produto em sacos.',
+            'navio.required'                     => 'Indique o nome do navio.',
+            'empresa.required'                   => 'Indique a empresa.',
+            'motivo_alteracao.required'          => 'Indique o motivo da alteração ao plano.',
+        ]);
 
         // metadata (pares chave/valor)
         $meta = [];

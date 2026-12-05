@@ -359,7 +359,7 @@
                 <option value="tonelada">Tonelada</option>
             </select>
             <input type="number" name="items[${i}][peso_unitario_kg]" class="form-control it-peso" placeholder="kg" step="0.001" min="0.001" oninput="calcPlano()">
-            <input type="number" name="items[${i}][quantidade]" class="form-control it-qtd" placeholder="Quantidade" step="0.001" min="0.001" required oninput="calcPlano()">
+            <input type="number" name="items[${i}][quantidade]" class="form-control it-qtd" placeholder="Quantidade" step="0.001" min="0.001" oninput="calcPlano()">
             <button type="button" class="btn btn-outline-danger it-rm" title="Remover" onclick="this.closest('.item-row').remove();calcPlano()">
                 <i class="bi bi-x-lg"></i>
             </button>`;
