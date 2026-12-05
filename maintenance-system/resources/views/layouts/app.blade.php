@@ -435,6 +435,25 @@
                 border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #374151;
             }
             .sb-toggle { width: 40px; height: 40px; }
+            /* Sinal de que o menu existe: o botão pulsa e aparece um balão por baixo */
+            .sb-open-btn.sb-dica { background: #1a56db; border-color: #1a56db; color: #fff; animation: sbPulso 1.4s ease-out infinite; }
+            @keyframes sbPulso {
+                0%   { box-shadow: 0 0 0 0 rgba(26,86,219,.55); }
+                70%  { box-shadow: 0 0 0 14px rgba(26,86,219,0); }
+                100% { box-shadow: 0 0 0 0 rgba(26,86,219,0); }
+            }
+            .sb-dica-bolha {
+                position: absolute; z-index: 1039; max-width: 240px; padding: 10px 14px; border-radius: 12px;
+                background: #0f172a; color: #fff; box-shadow: 0 12px 30px rgba(15,23,42,.25); cursor: pointer;
+                opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s;
+            }
+            .sb-dica-bolha.mostrar { opacity: 1; transform: none; }
+            .sb-dica-bolha::before {
+                content: ''; position: absolute; top: -6px; left: calc(var(--seta, 22px) - 6px);
+                border: 6px solid transparent; border-top: 0; border-bottom-color: #0f172a;
+            }
+            .sb-dica-bolha b { display: block; font-size: 13px; font-weight: 700; }
+            .sb-dica-bolha span { display: block; font-size: 12px; color: #cbd5e1; margin-top: 1px; }
             .nav-item, .sb-dropdown-trigger { min-height: 44px; }
             .content-body { padding: 12px 4px; }
             .page-header { padding: 0 16px; height: auto; min-height: 56px; }
@@ -904,14 +923,31 @@
         ajustarEcra();
         gaveta.addEventListener('change', ajustarEcra);
 
-        // Telemóvel/tablet: ao entrar, o menu abre sozinho e fecha ao fim de 1,5 s
-        // (só uma vez por sessão, para mostrar onde está; se a pessoa lhe tocar, fica aberto).
-        if (gaveta.matches && !sessionStorage.getItem('sb-mostrado')) {
-            sessionStorage.setItem('sb-mostrado', '1');
-            var mexeu = false;
-            sidebar.addEventListener('touchstart', function () { mexeu = true; }, { once: true, passive: true });
-            setTimeout(function () { mostrarGaveta(true); }, 250);
-            setTimeout(function () { if (!mexeu) mostrarGaveta(false); }, 1750);
+        // Telemóvel/tablet: ao entrar, o menu não abre; o botão ☰ pulsa e um balão diz que o menu está ali
+        // (uma vez por sessão; some ao fim de 6 s ou ao tocar).
+        if (gaveta.matches && !sessionStorage.getItem('sb-dica')) {
+            sessionStorage.setItem('sb-dica', '1');
+            var bolha = document.createElement('div');
+            bolha.className = 'sb-dica-bolha';
+            bolha.setAttribute('role', 'status');
+            bolha.innerHTML = '<b>O menu está aqui</b><span>Toque para ver todas as páginas</span>';
+            function tirarDica() {
+                abrir.classList.remove('sb-dica');
+                bolha.classList.remove('mostrar');
+                setTimeout(function () { bolha.remove(); }, 300);
+            }
+            setTimeout(function () {
+                var r = abrir.getBoundingClientRect();
+                bolha.style.top  = (r.bottom + window.scrollY + 12) + 'px';
+                bolha.style.left = Math.max(8, r.left) + 'px';
+                bolha.style.setProperty('--seta', (r.left + r.width / 2 - Math.max(8, r.left)) + 'px');
+                document.body.appendChild(bolha);
+                abrir.classList.add('sb-dica');
+                requestAnimationFrame(function () { bolha.classList.add('mostrar'); });
+            }, 600);
+            setTimeout(tirarDica, 6600);
+            abrir.addEventListener('click', tirarDica, { once: true });
+            bolha.addEventListener('click', function () { tirarDica(); mostrarGaveta(true); });
         }
 
         abrir.addEventListener('click', function () { mostrarGaveta(true); btn.focus(); });
