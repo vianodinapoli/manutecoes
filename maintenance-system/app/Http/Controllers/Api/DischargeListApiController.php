@@ -74,6 +74,7 @@ class DischargeListApiController extends Controller
                 'atraso_minutos'      => $minAtraso,
                 'nivel_atraso'        => $minAtraso === null ? null : ($d->nivelAtraso($minAtraso) ?: 'ok'),
                 'observacoes'         => $d->observacoes,
+                'lancado_central'     => (bool) $d->lancado_central,
                 'editado_por_nome'    => $d->editor?->name,
                 'editado_em'          => ($d->editado_em ? \Illuminate\Support\Carbon::parse($d->editado_em)->toIso8601String() : null),
                 'atraso_motivo'       => $d->atrasoMotivoTexto(),

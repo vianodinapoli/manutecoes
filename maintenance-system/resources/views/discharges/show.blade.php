@@ -102,6 +102,12 @@
         </div>
     </div>
 
+    @if($discharge->lancado_central)
+        <div class="mb-3 p-2 rounded d-flex align-items-center gap-2" style="background:#f1f5f9;border:1px solid #e2e8f0;font-size:.74rem;color:#475569;">
+            <i class="bi bi-building" style="color:#1a56db;"></i><span><b style="color:#0f172a;">Lançado directamente da Central</b>, sem os 4 tempos.</span>
+        </div>
+    @endif
+
     @if($discharge->observacoes)
         <div class="mb-3 p-2 rounded" style="background:#f8fafc;font-size:.74rem;">
             <i class="bi bi-chat-left-text me-1"></i>{{ $discharge->observacoes }}

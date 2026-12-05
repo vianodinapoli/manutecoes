@@ -37,6 +37,8 @@ class Discharge extends Model
         // justificação do atraso até à balança (vermelho)
         'atraso_motivo', 'atraso_justificacao',
         'atraso_justificado_por', 'atraso_justificado_em',
+        // lançado directamente na Central (sem os 4 tempos)
+        'lancado_central',
     ];
 
     protected $casts = [
@@ -49,6 +51,7 @@ class Discharge extends Model
         'chegou_balanca_em'     => 'datetime',
         'saiu_descarga_em'      => 'datetime',
         'atraso_justificado_em' => 'datetime',
+        'lancado_central'       => 'boolean',
     ];
 
     /**

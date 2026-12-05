@@ -62,6 +62,7 @@ class DischargeShowApiController extends Controller
             'data'                => $discharge->data->format('d/m/Y'),
             'data_iso'            => $discharge->data->format('Y-m-d'),
             'observacoes'         => $discharge->observacoes,
+            'lancado_central'     => (bool) $discharge->lancado_central,
             'numero_guia'         => $discharge->numero_guia,
             'hora_saida_porto'    => $discharge->hora_saida_porto ? substr((string) $discharge->hora_saida_porto, 0, 5) : null,
             'registado_por'       => $discharge->registeredBy?->name,

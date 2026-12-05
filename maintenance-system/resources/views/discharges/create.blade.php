@@ -31,6 +31,11 @@
         @if($operation->bl) · BL {{ $operation->bl }} @endif
     </div>
 
+    <div class="d-flex gap-2 align-items-start py-2 px-3 mb-3" style="border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:.76rem;color:#475569;">
+        <i class="bi bi-building-check" style="color:#1a56db;font-size:1rem;line-height:1;"></i>
+        <div><b style="color:#0f172a;">Lançado directamente da Central.</b> O camião fica logo concluído, sem os 4 tempos, e leva essa nota. A assinatura e os pesos são opcionais.</div>
+    </div>
+
     {{-- Identificação --}}
     <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-card-list me-1"></i> Identificação</h6>
     <div class="row g-3 mb-4">
@@ -195,8 +200,31 @@
         </div>
     </div>
 
+    {{-- Pesagem (opcional) --}}
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-speedometer2 me-1"></i> Pesagem <span class="text-muted fw-normal small">(opcional)</span></h6>
+    <div class="row g-3 mb-4">
+        <div class="col-6">
+            <label class="small fw-bold text-muted">Peso cheio</label>
+            <div class="input-group">
+                <input type="number" name="peso_bruto" step="0.01" min="0" inputmode="decimal" class="form-control @error('peso_bruto') is-invalid @enderror" value="{{ old('peso_bruto') }}">
+                <span class="input-group-text">kg</span>
+            </div>
+        </div>
+        <div class="col-6">
+            <label class="small fw-bold text-muted">Peso vazio</label>
+            <div class="input-group">
+                <input type="number" name="tara" step="0.01" min="0" inputmode="decimal" class="form-control @error('tara') is-invalid @enderror" value="{{ old('tara') }}">
+                <span class="input-group-text">kg</span>
+            </div>
+        </div>
+        <div class="col-12">
+            <label class="small fw-bold text-muted">Observações</label>
+            <input type="text" name="observacoes" maxlength="500" class="form-control" value="{{ old('observacoes') }}" placeholder="Ex.: dados do talão da balança">
+        </div>
+    </div>
+
     {{-- Assinatura do motorista (caneta do tablet / dedo / rato) --}}
-    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-pen me-1"></i> Assinatura do motorista</h6>
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-pen me-1"></i> Assinatura do motorista <span class="text-muted fw-normal small">(opcional)</span></h6>
     <div class="mb-4">
         <div class="d-flex justify-content-between align-items-center mb-1">
             <span class="small text-muted">Assina: <b id="sig_nome">o motorista</b></span>
@@ -227,7 +255,7 @@
             Cancelar
         </button>
         <button type="submit" class="btn btn-primary px-5 fw-bold" id="crSubmit">
-            <i class="bi bi-check-circle me-1"></i>Registar Descarga
+            <i class="bi bi-check-circle me-1"></i>Lançar camião
         </button>
     </div>
 </form>
@@ -373,15 +401,7 @@ crTranspChange();
         ink = false; data.value = ''; dica.style.display = 'flex';
     });
 
-    // Sem assinatura não segue. Este listener corre antes do que envia o formulário.
-    form.addEventListener('submit', e => {
-        guardar();
-        if (!ink) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            aviso.style.display = 'block';
-            cv.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    });
+    // Assinatura opcional na Central: só segue se o motorista assinou.
+    form.addEventListener('submit', () => { guardar(); if (!ink) data.value = ''; });
 })();
 </script>

@@ -286,7 +286,7 @@
         </div>
 
         <div class="rodape">
-            Registado no porto por {{ $discharge->registeredBy->name ?? '—' }} · {{ $discharge->created_at->format('d/m/Y H:i') }}
+            {{ $discharge->lancado_central ? 'Lançado directamente da Central por' : 'Registado no porto por' }} {{ $discharge->registeredBy->name ?? '—' }} · {{ $discharge->created_at->format('d/m/Y H:i') }}
             @if($discharge->atrasoJustificado())
                 · Atraso de {{ $discharge->atrasoMinutos() }} min justificado por {{ $discharge->atrasoJustificadoPor?->name ?? '—' }}@if($discharge->atraso_justificado_em) ({{ $discharge->atraso_justificado_em->format('d/m H:i') }})@endif
             @endif

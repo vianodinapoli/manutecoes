@@ -30,7 +30,10 @@ class DischargeController extends Controller
         return view('discharges.create', compact('operation', 'items'));
     }
 
-    /** 1.º agente: regista o camião → estado "Carregado" (tempo ①). */
+    /**
+     * Lançar um camião directamente na Central: entra já concluído, sem os 4 tempos
+     * (esses ficam para o tablet). A assinatura e os pesos são opcionais.
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -43,53 +46,72 @@ class DischargeController extends Controller
             'tipo_atrelado'    => 'required|in:normal,link',
             'items'            => 'required|array',
             'items.*'          => 'nullable|numeric|min:0',
-            'assinatura'       => ['required', 'string', 'max:700000', function ($attr, $value, $fail) {
+            'peso_bruto'       => 'nullable|numeric|min:0',
+            'tara'             => 'nullable|numeric|min:0',
+            'observacoes'      => 'nullable|string|max:500',
+            'assinatura'       => ['nullable', 'string', 'max:700000', function ($attr, $value, $fail) {
                 $prefixo = 'data:image/png;base64,';
                 $bin = str_starts_with($value, $prefixo) ? base64_decode(substr($value, strlen($prefixo)), true) : false;
                 if ($bin === false || ! str_starts_with($bin, "\x89PNG")) {
                     $fail('A assinatura do motorista é inválida. Peça-lhe para assinar de novo.');
                 }
             }],
-        ], [
-            'assinatura.required' => 'A assinatura do motorista é obrigatória.',
         ]);
+
+        $bruto = $request->filled('peso_bruto') ? (float) $request->peso_bruto : null;
+        $tara  = $request->filled('tara') ? (float) $request->tara : null;
+        if ($bruto !== null && $tara !== null && $bruto <= $tara) {
+            throw ValidationException::withMessages(['peso_bruto' => 'O peso cheio tem de ser maior que o peso vazio.']);
+        }
 
         $operation = DischargeOperation::findOrFail($request->operation_id);
         abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
-        DB::transaction(function () use ($request) {
+        DB::transaction(function () use ($request, $bruto, $tara) {
             // Bloqueia a operação ANTES de ler o saldo: dois registos ao mesmo tempo não ultrapassam o plano
             $operation = DischargeOperation::lockForUpdate()->findOrFail($request->operation_id);
             abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
             [$items, $qtys] = $this->quantidades($request, $operation, null);
             $transp = $this->resolverTransportadora($operation, $request->transportadora);
+            $totais = $this->totais($items, $qtys);
 
+            // Sem tempos: o camião fica logo concluído, com as quantidades lançadas como confirmadas
             $discharge = Discharge::create([
-                'operation_id'   => $operation->id,
-                'data'           => $request->data,
-                'motorista'      => $request->motorista,
-                'matricula'      => $request->matricula,
-                'transportadora' => $transp,
-                'tipo_atrelado'  => $request->tipo_atrelado,
-                'numero_guia'    => $request->numero_guia,
-                'registado_por'  => auth()->id(),
-                'status'         => 'loaded',
-                'carregado_em'   => now(),
-                'carregado_por'  => auth()->id(),
-            ] + $this->totais($items, $qtys));
+                'operation_id'      => $operation->id,
+                'data'              => $request->data,
+                'motorista'         => $request->motorista,
+                'matricula'         => $request->matricula,
+                'transportadora'    => $transp,
+                'tipo_atrelado'     => $request->tipo_atrelado,
+                'numero_guia'       => $request->numero_guia,
+                'registado_por'     => auth()->id(),
+                'status'            => 'confirmed',
+                'lancado_central'   => true,
+                'confirmado_por'    => auth()->id(),
+                'peso_bruto'        => $bruto,
+                'peso_bruto_em'     => $bruto !== null ? now() : null,
+                'tara'              => $tara,
+                'tara_em'           => $tara !== null ? now() : null,
+                'peso_liquido'      => $bruto !== null && $tara !== null ? $bruto - $tara : null,
+                'sacos_confirmados' => $totais['total_sacos'],
+                'observacoes'       => $request->observacoes,
+            ] + $totais);
 
             $this->gravarItens($discharge, $qtys);
+            $discharge->items()->update(['quantidade_confirmada' => DB::raw('quantidade')]);
 
-            $discharge->signature()->create([
-                'nome'         => $request->motorista,
-                'imagem'       => $request->assinatura,
-                'assinado_por' => auth()->id(),
-            ]);
+            if ($request->filled('assinatura')) {
+                $discharge->signature()->create([
+                    'nome'         => $request->motorista,
+                    'imagem'       => $request->assinatura,
+                    'assinado_por' => auth()->id(),
+                ]);
+            }
         });
 
         return redirect()->route('operations.show', $operation)
-            ->with('success', '✅ Camião carregado e registado. Aguarda a saída do porto.');
+            ->with('success', '✅ Camião lançado e concluído (lançado directamente da Central).');
     }
 
     /**
@@ -180,6 +202,12 @@ class DischargeController extends Controller
             ] + $this->totais($items, $qtys));
 
             $this->gravarItens($discharge, $qtys);
+
+            // Lançado na Central: o que se lança é o confirmado
+            if ($discharge->lancado_central) {
+                $discharge->items()->update(['quantidade_confirmada' => DB::raw('quantidade')]);
+                $discharge->update(['sacos_confirmados' => $discharge->total_sacos]);
+            }
         });
 
         return redirect()->route('operations.show', $operation)

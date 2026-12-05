@@ -128,6 +128,7 @@
 .filter-panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 16px;margin-bottom:12px}
 .filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .fi{display:flex;flex-direction:column;gap:3px}
+.lc-nota{display:flex;width:fit-content;align-items:center;gap:3px;margin:3px auto 0;font-size:.6rem;font-weight:600;color:#475569;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:20px;padding:1px 7px;white-space:nowrap}
 .fi label{font-size:.58rem;font-weight:500;letter-spacing:.5px;text-transform:uppercase;color:#94a3b8}
 .fi select,.fi input{border:1px solid #dee2e6;border-radius:7px;padding:3px 9px;min-height:28px;
                      font-size:.7rem;font-weight:300;color:#343a40;background:#f8f9fa;min-width:116px;outline:none}
@@ -736,6 +737,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                               class="sla-tempo" data-tempo style="font-size:.7rem;color:#64748b;">{{ $minSla }}m</span>
                         @elseif($d->tempo_transporte)
                         <span style="font-size:.7rem;color:#64748b;"><i class="bi bi-clock" style="font-size:.62rem;"></i> {{ $d->tempo_transporte }}m</span>
+                        @elseif($d->lancado_central)
+                        <span style="font-size:.66rem;color:#94a3b8;" title="Lançado directamente da Central: sem os 4 tempos">sem tempos</span>
                         @else
                         <span class="text-muted">-</span>
                         @endif
@@ -747,6 +750,9 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                             <i class="bi bi-{{ $stIcon }}" style="font-size:.6rem;"></i>
                             {{ $d->status_label }}
                         </span>
+                        @if($d->lancado_central)
+                        <div class="lc-nota" title="Lançado directamente da Central, sem os 4 tempos"><i class="bi bi-building"></i>Lançado da central</div>
+                        @endif
                     </td>
 
                     {{-- Acções --}}
