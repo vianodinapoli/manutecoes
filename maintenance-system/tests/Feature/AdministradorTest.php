@@ -30,6 +30,7 @@ class AdministradorTest extends TestCase
         }
         $this->adm = User::factory()->create()->assignRole('admin');
         $this->adm->givePermissionTo('acesso discharges');
+        config(['operacoes.codigo_apagar_hash' => \Illuminate\Support\Facades\Hash::make('codigo-teste')]);
     }
 
     private function operacao(): DischargeOperation
@@ -64,8 +65,45 @@ class AdministradorTest extends TestCase
         $normal->givePermissionTo('acesso discharges');
         $this->actingAs($normal)->delete("/operations/{$op->id}")->assertForbidden();
 
-        $this->actingAs($this->adm)->delete("/operations/{$op->id}")->assertRedirect();
+        $this->actingAs($this->adm)->delete("/operations/{$op->id}", ['codigo' => 'codigo-teste'])->assertRedirect();
         $this->assertDatabaseMissing('discharge_operations', ['id' => $op->id]);
+    }
+
+    public function test_apagar_operacao_exige_o_codigo(): void
+    {
+        $op = $this->operacao();
+
+        // sem código e com o código errado: não apaga e diz porquê
+        $this->actingAs($this->adm)->from('/operations')->delete("/operations/{$op->id}")
+            ->assertRedirect('/operations')->assertSessionHas('error', 'Escreva o código para apagar a operação.');
+        $this->actingAs($this->adm)->from('/operations')->delete("/operations/{$op->id}", ['codigo' => 'errado'])
+            ->assertRedirect('/operations')->assertSessionHas('error', 'Código errado. A operação não foi apagada.');
+        $this->assertDatabaseHas('discharge_operations', ['id' => $op->id]);
+
+        // com o código certo apaga
+        $this->actingAs($this->adm)->delete("/operations/{$op->id}", ['codigo' => 'codigo-teste'])->assertRedirect();
+        $this->assertDatabaseMissing('discharge_operations', ['id' => $op->id]);
+    }
+
+    public function test_codigo_errado_muitas_vezes_bloqueia_um_minuto(): void
+    {
+        $op = $this->operacao();
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($this->adm)->delete("/operations/{$op->id}", ['codigo' => 'errado']);
+        }
+        // até o código certo é recusado durante o bloqueio
+        $this->actingAs($this->adm)->from('/operations')->delete("/operations/{$op->id}", ['codigo' => 'codigo-teste'])
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('discharge_operations', ['id' => $op->id]);
+    }
+
+    public function test_sem_codigo_configurado_nao_apaga(): void
+    {
+        config(['operacoes.codigo_apagar_hash' => null]);
+        $op = $this->operacao();
+        $this->actingAs($this->adm)->from('/operations')->delete("/operations/{$op->id}", ['codigo' => 'codigo-teste'])
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('discharge_operations', ['id' => $op->id]);
     }
 
     public function test_sem_a_pagina_nao_pode_apagar(): void
@@ -117,7 +155,7 @@ class AdministradorTest extends TestCase
         $op->update(['status' => 'archived', 'archived_at' => now()]);
         $this->adm->givePermissionTo('acesso arquivo');
         $this->actingAs($this->adm)->get('/operations/archive')->assertOk()->assertSee('Apagar a operação N');
-        $this->actingAs($this->adm)->delete("/operations/{$op->id}")->assertRedirect(route('operations.archive'));
+        $this->actingAs($this->adm)->delete("/operations/{$op->id}", ['codigo' => 'codigo-teste'])->assertRedirect(route('operations.archive'));
         $this->assertDatabaseMissing('discharge_operations', ['id' => $op->id]);
     }
 

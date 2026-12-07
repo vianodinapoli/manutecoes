@@ -90,7 +90,7 @@
                                 <form action="{{ route('operations.destroy', $op) }}" method="POST" class="m-0">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-outline-danger btn-sm py-0 px-2" title="Apagar" aria-label="Apagar a operação {{ $op->navio }}"
-                                            data-premir="Apagar esta operação?"
+                                            data-premir-codigo="Código para apagar" data-premir="Apagar esta operação?"
                                             data-premir-texto="{{ $op->discharges_count > 0
                                                 ? 'A operação do navio '.$op->navio.' tem '.$op->discharges_count.' '.($op->discharges_count == 1 ? 'camião registado' : 'camiões registados').'. Todos os camiões, pesagens e a lista de camiões (DO) serão apagados. Não dá para desfazer.'
                                                 : 'A operação do navio '.$op->navio.' será apagada. Não dá para desfazer.' }}">

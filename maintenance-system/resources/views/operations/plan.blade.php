@@ -23,6 +23,12 @@
 
 <div class="container-fluid py-3 px-3 px-md-4">
 
+    @if(session('error'))
+        <div class="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert" style="font-size:.8rem;border-radius:10px;">
+            <i class="bi bi-exclamation-triangle-fill"></i><div>{{ session('error') }}</div>
+        </div>
+    @endif
+
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <a href="{{ route('operations.index') }}" class="text-decoration-none" style="font-size:.7rem;color:#94a3b8;">
@@ -45,7 +51,7 @@
             <form action="{{ route('operations.destroy', $operation) }}" method="POST" class="m-0">
                 @csrf @method('DELETE')
                 <button class="btn btn-outline-danger btn-sm fw-bold" style="border-radius:7px;font-size:.75rem;"
-                        data-premir="Eliminar esta operação planeada?" data-premir-texto="Não dá para desfazer.">
+                        data-premir-codigo="Código para apagar" data-premir="Eliminar esta operação planeada?" data-premir-texto="Não dá para desfazer.">
                     <i class="bi bi-trash3 me-1"></i>Eliminar
                 </button>
             </form>

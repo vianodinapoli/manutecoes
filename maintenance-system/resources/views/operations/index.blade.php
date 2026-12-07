@@ -189,7 +189,7 @@
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Apagar a operação {{ $op->navio }}"
-                                    data-premir="{{ $nCamioes > 0 ? 'Apagar operação com camiões?' : 'Apagar esta operação?' }}"
+                                    data-premir-codigo="Código para apagar" data-premir="{{ $nCamioes > 0 ? 'Apagar operação com camiões?' : 'Apagar esta operação?' }}"
                                     data-premir-texto="{{ $nCamioes > 0
                                         ? 'A operação do navio '.$op->navio.' tem '.$nCamioes.' '.($nCamioes === 1 ? 'camião registado' : 'camiões registados').'. Todos os camiões, pesagens e a lista de camiões (DO) serão apagados. Não dá para desfazer.'
                                         : 'A operação do navio '.$op->navio.' será apagada. Não dá para desfazer.' }}">

@@ -7,6 +7,7 @@
     Confirmar:     <button data-premir="Apagar o contentor?" data-premir-texto="Não dá para desfazer." data-premir-tipo="perigo|aviso|info">
                    O clique abre um aviso com Cancelar / Apagar; só ao confirmar corre a acção original (submit, onclick…).
                    O botão usa o verbo do título ("Apagar", "Arquivar"…) ou data-premir-botao="…".
+                   data-premir-codigo="Código para apagar" → pede um código; vai no formulário como campo "codigo".
     Esqueleto:     esqueleto(tabelaOuContentor, true|false)
                    Aparece sozinho ao mudar de página/filtrar e enquanto uma DataTable está a processar.
 --}}
@@ -67,6 +68,11 @@
     .sigi-premir-bolha.info  { --c: #1d4ed8; }
     .sigi-premir-tit { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
     .sigi-premir-det { font-size: 14px; color: #64748b; margin: 0; line-height: 1.45; }
+    .sigi-premir-cod { margin-top: 14px; }
+    .sigi-premir-cod label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .sigi-premir-cod input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; }
+    .sigi-premir-cod input:focus { outline: none; border-color: #93b4f5; box-shadow: 0 0 0 3px rgba(26,86,219,.12); }
+    .sigi-premir-cod .erro { color: #b91c1c; font-size: 12.5px; margin-top: 5px; min-height: 1em; }
     .sigi-premir-botoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
     .sigi-premir-botoes button {
         height: 40px; padding: 0 18px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer;
@@ -178,6 +184,8 @@
         bolha.setAttribute('role', 'alertdialog');
         bolha.setAttribute('aria-modal', 'true');
         bolha.innerHTML = '<p class="sigi-premir-tit"></p><p class="sigi-premir-det"></p>' +
+            '<div class="sigi-premir-cod" hidden><label for="sigi-premir-codigo"></label>' +
+            '<input type="password" id="sigi-premir-codigo" autocomplete="off"><div class="erro"></div></div>' +
             '<div class="sigi-premir-botoes"><button type="button" class="sigi-premir-nao">Cancelar</button>' +
             '<button type="button" class="sigi-premir-sim"></button></div>';
         fundo.appendChild(bolha);
@@ -185,8 +193,21 @@
         // Clicar no fundo escuro fecha
         fundo.addEventListener('click', function (e) { if (e.target === fundo) fecharBolha(); });
         bolha.querySelector('.sigi-premir-nao').addEventListener('click', fecharBolha);
+        var campoCod = bolha.querySelector('#sigi-premir-codigo');
+        campoCod.addEventListener('input', function () { bolha.querySelector('.sigi-premir-cod .erro').textContent = ''; });
+        campoCod.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bolha.querySelector('.sigi-premir-sim').click(); } });
         bolha.querySelector('.sigi-premir-sim').addEventListener('click', function () {
             var el = alvo;
+            if (el && el.dataset.premirCodigo !== undefined) {
+                var cod = campoCod.value;
+                if (!cod) { bolha.querySelector('.sigi-premir-cod .erro').textContent = 'Escreva o código.'; campoCod.focus(); return; }
+                var form = el.form || el.closest('form');
+                if (form) {
+                    var h = form.querySelector('input[name="codigo"]');
+                    if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = 'codigo'; form.appendChild(h); }
+                    h.value = cod;
+                }
+            }
             fecharBolha();
             if (!el) return;
             el.dataset.premirOk = '1';
@@ -212,8 +233,15 @@
         det.textContent = el.dataset.premirTexto || '';
         det.style.display = el.dataset.premirTexto ? '' : 'none';
         b.querySelector('.sigi-premir-sim').textContent = rotulo(el);
+        var cod = b.querySelector('.sigi-premir-cod'), pedeCod = el.dataset.premirCodigo !== undefined;
+        cod.hidden = !pedeCod;
+        cod.querySelector('label').textContent = el.dataset.premirCodigo || 'Código';
+        cod.querySelector('input').value = '';
+        cod.querySelector('.erro').textContent = '';
         fundo.classList.add('mostrar');   // no centro do ecrã
-        b.querySelector('.sigi-premir-nao').focus({ preventScroll: true });
+        // o olho embrulha o campo logo depois de criado, o que tira o foco: focar a seguir
+        if (pedeCod) setTimeout(function () { cod.querySelector('input').focus({ preventScroll: true }); }, 60);
+        else b.querySelector('.sigi-premir-nao').focus({ preventScroll: true });
     }
 
     function fecharBolha() {

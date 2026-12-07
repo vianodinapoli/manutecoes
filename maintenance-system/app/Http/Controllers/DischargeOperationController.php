@@ -7,6 +7,8 @@ use App\Models\Location;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class DischargeOperationController extends Controller
@@ -477,7 +479,7 @@ class DischargeOperationController extends Controller
             ->with('success', 'Operação reactivada.');
     }
 
-    public function destroy(DischargeOperation $operation)
+    public function destroy(Request $request, DischargeOperation $operation)
 {
     abort_unless(auth()->user()->temPoderesTotais(), 403);
 
@@ -485,6 +487,21 @@ class DischargeOperationController extends Controller
     if ($operation->isActive()) {
         return back()->with('error', 'A operação está em curso. Termine (arquive) a descarga antes de a apagar.');
     }
+
+    // Apagar uma operação pede o código. 5 tentativas erradas por minuto, no máximo.
+    $hash  = config('operacoes.codigo_apagar_hash');
+    $chave = 'apagar-operacao:' . auth()->id();
+    if (! $hash) {
+        return back()->with('error', 'O código para apagar operações ainda não está configurado no servidor.');
+    }
+    if (RateLimiter::tooManyAttempts($chave, 5)) {
+        return back()->with('error', 'Demasiadas tentativas com o código errado. Tente de novo dentro de ' . RateLimiter::availableIn($chave) . ' s.');
+    }
+    if (! Hash::check((string) $request->input('codigo', ''), $hash)) {
+        RateLimiter::hit($chave, 60);
+        return back()->with('error', $request->filled('codigo') ? 'Código errado. A operação não foi apagada.' : 'Escreva o código para apagar a operação.');
+    }
+    RateLimiter::clear($chave);
 
     $navio     = $operation->navio;
     $arquivada = $operation->isArchived();
