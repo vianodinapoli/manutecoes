@@ -738,7 +738,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                         @elseif($d->tempo_transporte)
                         <span style="font-size:.7rem;color:#64748b;"><i class="bi bi-clock" style="font-size:.62rem;"></i> {{ $d->tempo_transporte }}m</span>
                         @elseif($d->lancado_central)
-                        <span style="font-size:.66rem;color:#94a3b8;" title="Lançado directamente da Central: sem os 4 tempos">sem tempos</span>
+                        <span style="font-size:.66rem;color:#94a3b8;" title="Lançado directamente da Central: sem saída do porto">central</span>
                         @else
                         <span class="text-muted">-</span>
                         @endif
@@ -751,7 +751,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                             {{ $d->status_label }}
                         </span>
                         @if($d->lancado_central)
-                        <div class="lc-nota" title="Lançado directamente da Central, sem os 4 tempos"><i class="bi bi-building"></i>Lançado da central</div>
+                        <div class="lc-nota" title="Lançado directamente da Central, sem saída do porto"><i class="bi bi-building"></i>Lançado da central</div>
                         @endif
                     </td>
 

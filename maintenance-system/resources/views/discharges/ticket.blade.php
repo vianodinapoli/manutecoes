@@ -237,6 +237,10 @@
                     </tfoot>
                 </table>
 
+                @if(filled($discharge->ticket_balanca))
+                    <h3>Ticket balança</h3>
+                    <div class="obs">{{ $discharge->ticket_balanca }}</div>
+                @endif
                 @if(filled($discharge->observacoes))
                     <h3>Observações</h3>
                     <div class="obs">{{ $discharge->observacoes }}</div>

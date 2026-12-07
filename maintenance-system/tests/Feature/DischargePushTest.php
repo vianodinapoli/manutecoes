@@ -94,19 +94,50 @@ class DischargePushTest extends TestCase
             'badge' => 0]], $this->enviadas[0]); // o número no ícone da app: este utilizador não tem novidades por ver
     }
 
-    public function test_ultimo_peso_avisa_uma_vez_e_o_primeiro_peso_nao(): void
+    public function test_primeiro_peso_avisa_a_pesar_e_o_ultimo_avisa_concluida_uma_vez(): void
     {
         Bus::fake();
         $d = $this->emViagem(10);
         $this->actingAs($this->agente, 'web');
         $peso = fn ($x) => $this->patch("/discharges/{$d->id}/confirm", $x + ['confirmados' => [1 => 0]]);
         $peso(['peso_bruto' => 40000])->assertSessionHasNoErrors();
-        Bus::assertNotDispatchedAfterResponse(CallQueuedClosure::class);
+        $this->assertSame('weighing', $d->fresh()->status);
+        Bus::assertDispatchedAfterResponseTimes(CallQueuedClosure::class, 1);
         $peso(['tara' => 17000])->assertSessionHasNoErrors();
         $this->assertSame('confirmed', $d->fresh()->status);
-        Bus::assertDispatchedAfterResponseTimes(CallQueuedClosure::class, 1);
+        Bus::assertDispatchedAfterResponseTimes(CallQueuedClosure::class, 2);
         $peso(['tara' => 16000])->assertSessionHasNoErrors();   // correcção: não volta a avisar
-        Bus::assertDispatchedAfterResponseTimes(CallQueuedClosure::class, 1);
+        Bus::assertDispatchedAfterResponseTimes(CallQueuedClosure::class, 2);
+    }
+
+    public function test_texto_do_a_pesar(): void
+    {
+        $d = $this->emViagem(10, ['status' => 'weighing', 'peso_bruto' => 40000]);
+        app(NotificacoesPush::class)->aPesar($d->fresh());
+        $this->assertSame('A pesar: ABC-1', $this->enviadas[0][1]['titulo']);
+        $this->assertSame('Cheio 40.000 kg · falta o vazio · Zito · Bobby · ALARA', $this->enviadas[0][1]['corpo']);
+        $this->assertSame('descargas', $this->enviadas[0][0]);
+    }
+
+    public function test_camiao_lancado_na_central_avisa_a_pesar_e_depois_concluida(): void
+    {
+        $this->actingAs($this->agente, 'web');
+        $base = ['operation_id' => $this->op->id, 'data' => now()->toDateString(), 'motorista' => 'Zito', 'matricula' => 'CEN-1',
+            'transportadora' => 'Bobby', 'tipo_atrelado' => 'normal', 'items' => [1 => 10]];
+
+        $this->post(route('discharges.store'), $base + ['numero_guia' => 'GC-1', 'peso_bruto' => 40000])->assertSessionHasNoErrors();
+        $this->assertSame(['A pesar: CEN-1'], $this->titulos());
+
+        $d = Discharge::where('numero_guia', 'GC-1')->sole();
+        $this->enviadas = [];
+        $this->patch("/discharges/{$d->id}/confirm", ['tara' => 15000])->assertSessionHasNoErrors();
+        $this->assertSame('Descarga concluída: CEN-1', end($this->enviadas)[1]['titulo']);
+
+        // sem pesos: fica concluído sem avisos
+        $this->enviadas = [];
+        $this->post(route('discharges.store'), $base + ['numero_guia' => 'GC-2', 'matricula' => 'CEN-2'])->assertSessionHasNoErrors();
+        $this->assertNotContains('A pesar: CEN-2', $this->titulos());
+        $this->assertNotContains('Descarga concluída: CEN-2', $this->titulos());
     }
 
     public function test_texto_da_descarga_concluida(): void

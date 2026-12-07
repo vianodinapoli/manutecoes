@@ -33,7 +33,7 @@
 
     <div class="d-flex gap-2 align-items-start py-2 px-3 mb-3" style="border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:.76rem;color:#475569;">
         <i class="bi bi-building-check" style="color:#1a56db;font-size:1rem;line-height:1;"></i>
-        <div><b style="color:#0f172a;">Lançado directamente da Central.</b> O camião fica logo concluído, sem os 4 tempos, e leva essa nota. A assinatura e os pesos são opcionais.</div>
+        <div><b style="color:#0f172a;">Lançado directamente da Central.</b> Não passa pela saída do porto e leva essa nota. Sem pesos ou com os dois pesos fica logo concluído; só com o peso cheio fica «A pesar» até pesar o vazio. As horas ficam registadas e os telemóveis são avisados. A assinatura e os pesos são opcionais.</div>
     </div>
 
     {{-- Identificação --}}
@@ -217,7 +217,11 @@
                 <span class="input-group-text">kg</span>
             </div>
         </div>
-        <div class="col-12">
+        <div class="col-12 col-md-5">
+            <label class="small fw-bold text-muted">Ticket balança</label>
+            <input type="text" name="ticket_balanca" maxlength="50" class="form-control @error('ticket_balanca') is-invalid @enderror" value="{{ old('ticket_balanca') }}" placeholder="N.º do talão">
+        </div>
+        <div class="col-12 col-md-7">
             <label class="small fw-bold text-muted">Observações</label>
             <input type="text" name="observacoes" maxlength="500" class="form-control" value="{{ old('observacoes') }}" placeholder="Ex.: dados do talão da balança">
         </div>

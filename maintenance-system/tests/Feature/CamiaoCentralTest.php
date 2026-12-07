@@ -30,7 +30,9 @@ class CamiaoCentralTest extends TestCase
         $d = Discharge::with('items')->sole();
         $this->assertSame('confirmed', $d->status);
         $this->assertTrue($d->lancado_central);
-        $this->assertNull($d->carregado_em);
+        $this->assertNotNull($d->carregado_em);          // ① hora do registo na Central
+        $this->assertNull($d->saiu_porto_em);
+        $this->assertNull($d->chegou_balanca_em);
         $this->assertNull($d->saiu_descarga_em);
         $this->assertEquals(20, $d->items->first()->quantidade_confirmada);
         $this->assertFalse($d->hasDivergence());
@@ -78,7 +80,7 @@ class CamiaoCentralTest extends TestCase
             ->assertSee('O que quer incluir no relatório?');
         $this->get(route('operations.report', ['operation' => $op, 'tempos' => 1, 'legenda' => 1]))->assertOk()
             ->assertSee('Os 4 tempos de cada camião')
-            ->assertSee('Lançado directamente da central: não passou pelos 4 tempos.')
+            ->assertDontSee('não passou pelos 4 tempos')
             ->assertSee('Lançados da central:')
             ->assertSee('Legenda')
             ->assertSee('Reg.: Ana Central');
@@ -107,5 +109,66 @@ class CamiaoCentralTest extends TestCase
         // a mesma transportadora com maiúsculas diferentes conta como uma só
         $this->assertSame(2, $x->getSheetByName('Transportadoras')->getCell('C5')->getValue());
         $this->assertNull($x->getSheetByName('Transportadoras')->getCell('A6')->getValue() === 'Bobby' ? 'duplicada' : null);
+    }
+
+    public function test_lancado_na_central_com_peso_cheio_fica_a_pesar_e_regista_as_horas(): void
+    {
+        Permission::findOrCreate('acesso discharges', 'web');
+        $u = User::factory()->create();
+        $u->givePermissionTo('acesso discharges');
+        $op = DischargeOperation::create(['navio' => 'N', 'empresa' => 'E', 'status' => 'active', 'quantidade_esperada' => 0]);
+        $item = $op->items()->create(['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 50, 'quantidade' => 1000]);
+
+        $this->travelTo(now()->setTime(10, 0));
+        $this->actingAs($u)->post(route('discharges.store'), [
+            'operation_id' => $op->id, 'data' => '2026-12-07', 'motorista' => 'M', 'matricula' => 'AAA-1',
+            'transportadora' => 'T', 'numero_guia' => 'G-P1', 'tipo_atrelado' => 'normal', 'items' => [$item->id => 20],
+            'peso_bruto' => 40000,
+        ])->assertSessionHasNoErrors()->assertSessionHas('success', fn ($m) => str_contains($m, 'a pesar'));
+
+        $d = Discharge::sole();
+        $this->assertSame('weighing', $d->status);
+        $this->assertNull($d->confirmado_por);
+        $this->assertNull($d->peso_liquido);
+        $this->assertEquals(now(), $d->carregado_em);
+        $this->assertNull($d->saiu_porto_em);
+        $this->assertEquals(now(), $d->chegou_balanca_em);
+        $this->assertSame($u->id, $d->chegou_balanca_por);
+        $this->assertNull($d->saiu_descarga_em);
+
+        // pesar vazio mais tarde: ④ com a hora do servidor, concluído
+        $this->travel(25)->minutes();
+        $this->patch(route('discharges.confirm', $d), ['tara' => 15000])->assertSessionHasNoErrors();
+        $d->refresh();
+        $this->assertSame('confirmed', $d->status);
+        $this->assertEquals(25000, $d->peso_liquido);
+        $this->assertEquals(now(), $d->saiu_descarga_em);
+        $this->assertNull($d->saiu_porto_em);
+        $this->assertSame(25, $d->cicloMinutos());
+    }
+
+    public function test_lancado_na_central_com_os_dois_pesos_regista_as_tres_horas(): void
+    {
+        Permission::findOrCreate('acesso discharges', 'web');
+        $u = User::factory()->create();
+        $u->givePermissionTo('acesso discharges');
+        $op = DischargeOperation::create(['navio' => 'N', 'empresa' => 'E', 'status' => 'active', 'quantidade_esperada' => 0]);
+        $item = $op->items()->create(['nome' => 'Alta', 'unidade' => 'saco', 'peso_unitario_kg' => 50, 'quantidade' => 1000]);
+
+        $this->actingAs($u)->post(route('discharges.store'), [
+            'operation_id' => $op->id, 'data' => '2026-12-07', 'motorista' => 'M', 'matricula' => 'AAA-2',
+            'transportadora' => 'T', 'numero_guia' => 'G-P2', 'tipo_atrelado' => 'normal', 'items' => [$item->id => 20],
+            'peso_bruto' => 40000, 'tara' => 15000, 'ticket_balanca' => ' TB-7781 ',
+        ])->assertSessionHasNoErrors();
+
+        $d = Discharge::sole();
+        $this->assertSame('confirmed', $d->status);
+        $this->assertSame('TB-7781', $d->ticket_balanca);
+        $this->get(route('discharges.ticket', $d))->assertOk()->assertSee('TB-7781');
+        $this->getJson("/api/operations/{$op->id}/discharges")->assertJsonPath('data.0.ticket_balanca', 'TB-7781');
+        $this->assertNotNull($d->carregado_em);
+        $this->assertNotNull($d->chegou_balanca_em);
+        $this->assertNotNull($d->saiu_descarga_em);
+        $this->assertNull($d->saiu_porto_em);
     }
 }

@@ -415,7 +415,7 @@
                 @endphp
                 <tr class="{{ $dv ? 'div' : '' }}">
                     <td class="nw"><b>#{{ $d->id }}</b><br>{{ $d->data->format('d/m/Y') }}</td>
-                    <td class="nw"><b>{{ $d->numero_guia }}</b></td>
+                    <td class="nw"><b>{{ $d->numero_guia }}</b>@if($d->ticket_balanca)<br><span class="mut">Ticket {{ $d->ticket_balanca }}</span>@endif</td>
                     <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif</span>
                         @if($d->localTexto())<br><span class="mut">Local: {{ $d->localTexto() }}</span>@endif</td>
                     <td>{{ $d->transportadora }}@if($tpExtra)<br><span class="tag extra">⚠ fora da lista</span>@endif</td>
@@ -485,9 +485,9 @@
             <tbody>
             @forelse($discharges as $d)
                 <tr>
-                    <td class="nw"><b>#{{ $d->id }}</b> · {{ $d->matricula }}</td>
+                    <td class="nw"><b>#{{ $d->id }}</b> · {{ $d->matricula }}@if($d->lancado_central && $d->carregado_em)<br><span class="tag cen">Lançado da central</span>@endif</td>
                     <td class="nw">{{ $d->numero_guia }}</td>
-                    @if($d->lancado_central)
+                    @if($d->lancado_central && ! $d->carregado_em)
                         <td colspan="8" class="cen-sem">Lançado directamente da central: não passou pelos 4 tempos.</td>
                     @else
                         @foreach(\App\Models\Discharge::ETAPAS as $e)

@@ -191,7 +191,7 @@ final class RelatorioOperacaoXlsx
             $cab[] = $p->nome . ' · balança (' . $p->unidade_label . ')';
         }
         $cab = array_merge($cab, [
-            'Sacos', 'Estimado (kg)', 'Peso cheio (kg)', 'Pesado cheio em', 'Peso vazio (kg)', 'Pesado vazio em', 'Líquido (kg)', 'Dif. (kg)',
+            'Sacos', 'Estimado (kg)', 'Peso cheio (kg)', 'Pesado cheio em', 'Peso vazio (kg)', 'Pesado vazio em', 'Líquido (kg)', 'Dif. (kg)', 'Ticket balança',
             'Saída do porto', 'Chegada à balança', 'Porto → balança (min)', 'Atraso (min)', 'Nível de atraso', 'Motivo do atraso',
             'Divergência', 'Confirmado por', 'Última edição', 'Observações',
         ]);
@@ -243,6 +243,7 @@ final class RelatorioOperacaoXlsx
                 XlsxHelper::dataHora($d->tara_em),
                 $d->peso_liquido !== null ? (float) $d->peso_liquido : null,
                 $dif,
+                $d->ticket_balanca,
                 $d->hora_saida_porto ? substr((string) $d->hora_saida_porto, 0, 5) : null,
                 $d->hora_chegada_balanca ? substr((string) $d->hora_chegada_balanca, 0, 5) : null,
                 $d->tempo_transporte !== null ? (int) $d->tempo_transporte : null,
@@ -294,7 +295,7 @@ final class RelatorioOperacaoXlsx
 
         $larg = [7, 12, 14, 22, 13, 9, 22, 9, 20, 17, 12, 18, 16];
         foreach ($produtos as $p) { $larg[] = 13; $larg[] = 13; }
-        XlsxHelper::larguras($s, array_merge($larg, [8, 12, 12, 16, 12, 16, 12, 10, 9, 10, 11, 9, 11, 26, 10, 18, 28, 30]));
+        XlsxHelper::larguras($s, array_merge($larg, [8, 12, 12, 16, 12, 16, 12, 10, 14, 9, 10, 11, 9, 11, 26, 10, 18, 28, 30]));
         $s->freezePane('E5');
     }
 
@@ -322,7 +323,7 @@ final class RelatorioOperacaoXlsx
             $v[] = $mins($d->chegou_balanca_em, $d->saiu_descarga_em);
             $v[] = $d->cicloMinutos();
             XlsxHelper::escrever($s, $r, $v);
-            if ($d->lancado_central) {
+            if ($d->lancado_central && ! $d->carregado_em) {   // lançados antes de se registarem as horas
                 XlsxHelper::celula($s, 5, $r, 'Lançado da central: sem os 4 tempos');
                 $s->mergeCells("E{$r}:L{$r}");
                 $s->getStyle("E{$r}")->getFont()->setItalic(true)->getColor()->setRGB('1A56DB');

@@ -178,6 +178,18 @@ class NotificacoesPush
         ]);
     }
 
+    /** Primeiro peso feito: o camião está a pesar (falta o outro peso). */
+    public function aPesar(Discharge $d): void
+    {
+        $kg = fn ($v) => number_format((float) $v, 0, ',', '.') . ' kg';
+
+        $this->descarga($d, "A pesar: {$d->matricula}", [
+            $d->peso_bruto !== null ? 'Cheio ' . $kg($d->peso_bruto) . ' · falta o vazio'
+                : ($d->tara !== null ? 'Vazio ' . $kg($d->tara) . ' · falta o cheio' : null),
+            $d->motorista, $d->transportadora, $d->operation?->navio,
+        ]);
+    }
+
     /** Último peso feito: a descarga ficou confirmada. */
     public function descargaConcluida(Discharge $d): void
     {

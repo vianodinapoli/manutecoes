@@ -39,6 +39,7 @@ class Discharge extends Model
         'atraso_justificado_por', 'atraso_justificado_em',
         // lançado directamente na Central (sem os 4 tempos)
         'lancado_central',
+        'ticket_balanca',
     ];
 
     protected $casts = [

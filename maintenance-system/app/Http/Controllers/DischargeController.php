@@ -49,6 +49,7 @@ class DischargeController extends Controller
             'peso_bruto'       => 'nullable|numeric|min:0',
             'tara'             => 'nullable|numeric|min:0',
             'observacoes'      => 'nullable|string|max:500',
+            'ticket_balanca'   => 'nullable|string|max:50',
             'assinatura'       => ['nullable', 'string', 'max:700000', function ($attr, $value, $fail) {
                 $prefixo = 'data:image/png;base64,';
                 $bin = str_starts_with($value, $prefixo) ? base64_decode(substr($value, strlen($prefixo)), true) : false;
@@ -67,7 +68,7 @@ class DischargeController extends Controller
         $operation = DischargeOperation::findOrFail($request->operation_id);
         abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
 
-        DB::transaction(function () use ($request, $bruto, $tara) {
+        $discharge = DB::transaction(function () use ($request, $bruto, $tara) {
             // Bloqueia a operação ANTES de ler o saldo: dois registos ao mesmo tempo não ultrapassam o plano
             $operation = DischargeOperation::lockForUpdate()->findOrFail($request->operation_id);
             abort_unless($operation->isActive(), 403, 'A operação não está em curso.');
@@ -76,7 +77,15 @@ class DischargeController extends Controller
             $transp = $this->resolverTransportadora($operation, $request->transportadora);
             $totais = $this->totais($items, $qtys);
 
-            // Sem tempos: o camião fica logo concluído, com as quantidades lançadas como confirmadas
+            // As quantidades lançadas contam logo como confirmadas. Os tempos que acontecem na Central
+            // ficam nos campos de sempre (hora do servidor), para o tablet continuar a ver tudo:
+            //   ① registo = agora · ③ chegada à balança = 1.º peso · ④ fim = os dois pesos
+            //   só um peso → "A pesar" (falta o outro); sem pesos ou com os dois → concluído
+            $agora    = now();
+            $algumPeso = $bruto !== null || $tara !== null;
+            $completo  = $bruto !== null && $tara !== null;
+            $aPesar    = $algumPeso && ! $completo;
+
             $discharge = Discharge::create([
                 'operation_id'      => $operation->id,
                 'data'              => $request->data,
@@ -86,16 +95,24 @@ class DischargeController extends Controller
                 'tipo_atrelado'     => $request->tipo_atrelado,
                 'numero_guia'       => $request->numero_guia,
                 'registado_por'     => auth()->id(),
-                'status'            => 'confirmed',
+                'status'            => $aPesar ? 'weighing' : 'confirmed',
                 'lancado_central'   => true,
-                'confirmado_por'    => auth()->id(),
+                'confirmado_por'    => $aPesar ? null : auth()->id(),
+                'carregado_em'      => $agora,
+                'carregado_por'     => auth()->id(),
+                'chegou_balanca_em'  => $algumPeso ? $agora : null,
+                'chegou_balanca_por' => $algumPeso ? auth()->id() : null,
+                'hora_chegada_balanca' => $algumPeso ? $agora->copy()->setTimezone('Africa/Maputo')->format('H:i:s') : null,
+                'saiu_descarga_em'  => $completo ? $agora : null,
+                'saiu_descarga_por' => $completo ? auth()->id() : null,
                 'peso_bruto'        => $bruto,
-                'peso_bruto_em'     => $bruto !== null ? now() : null,
+                'peso_bruto_em'     => $bruto !== null ? $agora : null,
                 'tara'              => $tara,
-                'tara_em'           => $tara !== null ? now() : null,
-                'peso_liquido'      => $bruto !== null && $tara !== null ? $bruto - $tara : null,
+                'tara_em'           => $tara !== null ? $agora : null,
+                'peso_liquido'      => $completo ? $bruto - $tara : null,
                 'sacos_confirmados' => $totais['total_sacos'],
                 'observacoes'       => $request->observacoes,
+                'ticket_balanca'    => $request->filled('ticket_balanca') ? trim($request->ticket_balanca) : null,
             ] + $totais);
 
             $this->gravarItens($discharge, $qtys);
@@ -108,10 +125,20 @@ class DischargeController extends Controller
                     'assinado_por' => auth()->id(),
                 ]);
             }
+
+            return $discharge;
         });
 
-        return redirect()->route('operations.show', $operation)
-            ->with('success', '✅ Camião lançado e concluído (lançado directamente da Central).');
+        $mensagem = match (true) {
+            $discharge->status === 'weighing' && $discharge->peso_bruto !== null
+                => '⏳ Camião lançado da Central e a pesar: peso cheio registado. Falta pesar o camião vazio.',
+            $discharge->status === 'weighing'
+                => '⏳ Camião lançado da Central e a pesar: peso vazio registado. Falta pesar o camião cheio.',
+            default
+                => '✅ Camião lançado e concluído (lançado directamente da Central).',
+        };
+
+        return redirect()->route('operations.show', $operation)->with('success', $mensagem);
     }
 
     /**
@@ -312,11 +339,17 @@ class DischargeController extends Controller
 
             // ③ chegada à balança = hora do servidor no 1.º peso
             if ($discharge->chegou_balanca_em === null) {
-                // registos antigos que nunca registaram a saída do porto
-                if ($discharge->saiu_porto_em === null) {
-                    $discharge->marcarEtapa('saiu_porto', auth()->id());
+                if ($discharge->lancado_central) {
+                    // lançado na Central: não houve saída do porto marcada, fica só a chegada à balança
+                    $discharge->chegou_balanca_em  = now();
+                    $discharge->chegou_balanca_por = auth()->id();
+                } else {
+                    // registos antigos que nunca registaram a saída do porto
+                    if ($discharge->saiu_porto_em === null) {
+                        $discharge->marcarEtapa('saiu_porto', auth()->id());
+                    }
+                    $discharge->marcarEtapa('chegou_balanca', auth()->id());
                 }
-                $discharge->marcarEtapa('chegou_balanca', auth()->id());
                 $discharge->hora_chegada_balanca = now()->setTimezone('Africa/Maputo')->format('H:i:s');
             }
 
