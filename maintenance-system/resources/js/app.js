@@ -1,4 +1,5 @@
 import './bootstrap';
+import './olho-senha';
 
 import Alpine from 'alpinejs';
 

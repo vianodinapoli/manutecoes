@@ -177,6 +177,11 @@
         <i class="bi bi-check-circle-fill"></i> {{ session('success') }}
     </div>
     @endif
+    @if($errors->any() && ! in_array(old('_modal'), ['criar', 'editar'], true))
+    <div class="us-aviso" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">
+        <i class="bi bi-exclamation-circle-fill"></i> {{ $errors->first() }}
+    </div>
+    @endif
     @if(session('error'))
     <div class="us-aviso" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">
         <i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}
@@ -380,7 +385,17 @@
         </div>
         <form method="POST" action="{{ route('admin.users.store') }}" id="formCriar">
             @csrf
+            <input type="hidden" name="_modal" value="criar">
             <div class="modal-body">
+
+                @if($errors->any() && old('_modal') === 'criar')
+                <div class="us-aviso alert-erros" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;margin-bottom:14px;">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    <div><b>Não foi guardado:</b>
+                        <ul style="margin:4px 0 0;padding-left:18px;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+                    </div>
+                </div>
+                @endif
 
                 <div class="section-title"><i class="bi bi-person-fill"></i> Dados pessoais</div>
 
@@ -444,7 +459,7 @@
                     <label class="form-label-sm">Cargo <span class="required-star">*</span></label>
                     <select name="role" id="criar-role" class="form-input" onchange="togglePermissoesCriar(this.value)">
                         @foreach($roles as $role)
-                        <option value="{{ $role->name }}">{{ $nomesCargos[$role->name] ?? ucfirst(str_replace('-', ' ', $role->name)) }}</option>
+                        <option value="{{ $role->name }}" @selected(old('_modal') === 'criar' && old('role') === $role->name)>{{ $nomesCargos[$role->name] ?? ucfirst(str_replace('-', ' ', $role->name)) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -456,7 +471,7 @@
                     <div class="modulos-grid" style="margin-bottom:12px;">
                         @foreach($tiposAvisos as $tipo => $label)
                         <label class="modulo-check">
-                            <input type="checkbox" name="avisos_sempre[]" value="{{ $tipo }}"
+                            <input type="checkbox" name="avisos_sempre[]" value="{{ $tipo }}" @checked(old('_modal') === 'criar' && in_array($tipo, old('avisos_sempre', []), true))
                                    onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked)">
                             <span class="modulo-label"><i class="bi bi-bell"></i> {{ $label }}</span>
                         </label>
@@ -472,7 +487,7 @@
                         <div class="modulos-grid">
                         @foreach($paginas as $perm => $info)
                         <label class="modulo-check">
-                            <input type="checkbox" name="permissoes[]" value="{{ $perm }}"
+                            <input type="checkbox" name="permissoes[]" value="{{ $perm }}" @checked(old('_modal') === 'criar' && in_array($perm, old('permissoes', []), true))
                                    onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked)">
                             <span class="modulo-label">
                                 <i class="fas {{ $info['icon'] }}"></i>
@@ -512,7 +527,18 @@
         <form method="POST" id="formEditar">
             @csrf
             @method('PUT')
+            <input type="hidden" name="_modal" value="editar">
+            <input type="hidden" name="_user" id="edit-user-id" value="">
             <div class="modal-body">
+
+                @if($errors->any() && old('_modal') === 'editar')
+                <div class="us-aviso alert-erros" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;margin-bottom:14px;">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    <div><b>Não foi guardado:</b>
+                        <ul style="margin:4px 0 0;padding-left:18px;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+                    </div>
+                </div>
+                @endif
 
                 <div class="section-title"><i class="bi bi-person-fill"></i> Dados pessoais</div>
 
@@ -610,10 +636,14 @@
 </div>
 
 <script>
-    function abrirCriar() {
-        document.getElementById('formCriar').reset();
+    function abrirCriar(manter) {
+        if (!manter) {
+            document.getElementById('formCriar').reset();
+            document.querySelectorAll('#modalCriar .alert-erros').forEach(function (el) { el.remove(); });
+        }
         document.querySelectorAll('#modalCriar .modulo-check').forEach(function(el) {
-            el.classList.remove('checked');
+            var cb = el.querySelector('input[type=checkbox]');
+            el.classList.toggle('checked', !!(cb && cb.checked));
         });
         togglePermissoesCriar(document.getElementById('criar-role').value);
         var cbEmail = document.getElementById('criar-enviar-email');
@@ -623,11 +653,13 @@
         document.body.style.overflow = 'hidden';
     }
 
-    function abrirEditar(userId) {
+    function abrirEditar(userId, manterErros) {
         var u = window._userData[userId];
         if (!u) return;
+        if (!manterErros) document.querySelectorAll('#modalEditar .alert-erros').forEach(function (el) { el.remove(); });
 
         document.getElementById('formEditar').action = '/admin/users/' + u.id;
+        document.getElementById('edit-user-id').value = u.id;
         document.getElementById('edit-name').value         = u.name;
         document.getElementById('edit-email').value        = u.email;
         document.getElementById('edit-departamento').value = u.departamento || '';
@@ -717,8 +749,19 @@
         if (e.key === 'Escape') { ['modalCriar','modalEditar'].forEach(fecharModal); }
     });
 
+    // Se a gravação falhar, o formulário volta a abrir com o que foi escrito e os erros à vista
     @if($errors->any() && old('_modal') === 'criar')
-        document.addEventListener('DOMContentLoaded', function() { abrirCriar(); });
+        document.addEventListener('DOMContentLoaded', function() { abrirCriar(true); });
+    @elseif($errors->any() && old('_modal') === 'editar' && old('_user'))
+        document.addEventListener('DOMContentLoaded', function() {
+            abrirEditar({{ (int) old('_user') }}, true);
+            var v = {{ Js::from(['name' => old('name'), 'email' => old('email'), 'departamento' => old('departamento'), 'funcao' => old('funcao'), 'role' => old('role')]) }};
+            if (v.name !== null) document.getElementById('edit-name').value = v.name;
+            if (v.email !== null) document.getElementById('edit-email').value = v.email;
+            document.getElementById('edit-departamento').value = v.departamento || '';
+            document.getElementById('edit-funcao').value = v.funcao || '';
+            if (v.role) { document.getElementById('edit-role').value = v.role; togglePermissoesEditar(v.role); }
+        });
     @endif
 </script>
 
