@@ -112,10 +112,10 @@ class DischargePushTest extends TestCase
 
     public function test_texto_do_a_pesar(): void
     {
-        $d = $this->emViagem(10, ['status' => 'weighing', 'peso_bruto' => 40000]);
+        $d = $this->emViagem(35, ['status' => 'weighing', 'peso_bruto' => 40000, 'chegou_balanca_em' => now()]);
         app(NotificacoesPush::class)->aPesar($d->fresh());
-        $this->assertSame('A pesar: ABC-1', $this->enviadas[0][1]['titulo']);
-        $this->assertSame('Cheio 40.000 kg · falta o vazio · Zito · Bobby · ALARA', $this->enviadas[0][1]['corpo']);
+        $this->assertSame('Chegou à balança: ABC-1', $this->enviadas[0][1]['titulo']);
+        $this->assertSame('Cheio 40.000 kg · falta o vazio · Viagem 35 min · Zito · Bobby · ALARA', $this->enviadas[0][1]['corpo']);
         $this->assertSame('descargas', $this->enviadas[0][0]);
     }
 
@@ -126,7 +126,7 @@ class DischargePushTest extends TestCase
             'transportadora' => 'Bobby', 'tipo_atrelado' => 'normal', 'items' => [1 => 10]];
 
         $this->post(route('discharges.store'), $base + ['numero_guia' => 'GC-1', 'peso_bruto' => 40000])->assertSessionHasNoErrors();
-        $this->assertSame(['A pesar: CEN-1'], $this->titulos());
+        $this->assertSame(['Chegou à balança: CEN-1'], $this->titulos());
 
         $d = Discharge::where('numero_guia', 'GC-1')->sole();
         $this->enviadas = [];
@@ -136,7 +136,7 @@ class DischargePushTest extends TestCase
         // sem pesos: fica concluído sem avisos
         $this->enviadas = [];
         $this->post(route('discharges.store'), $base + ['numero_guia' => 'GC-2', 'matricula' => 'CEN-2'])->assertSessionHasNoErrors();
-        $this->assertNotContains('A pesar: CEN-2', $this->titulos());
+        $this->assertNotContains('Chegou à balança: CEN-2', $this->titulos());
         $this->assertNotContains('Descarga concluída: CEN-2', $this->titulos());
     }
 

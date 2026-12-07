@@ -178,15 +178,21 @@ class NotificacoesPush
         ]);
     }
 
-    /** Primeiro peso feito: o camião está a pesar (falta o outro peso). */
+    /**
+     * Primeiro peso feito = o camião chegou à balança (a chegada é marcada por esse peso).
+     * Lançado na Central não tem saída do porto, por isso não leva o tempo de viagem.
+     */
     public function aPesar(Discharge $d): void
     {
         $kg = fn ($v) => number_format((float) $v, 0, ',', '.') . ' kg';
+        $viagem = $d->saiu_porto_em && $d->chegou_balanca_em
+            ? 'Viagem ' . (int) $d->saiu_porto_em->diffInMinutes($d->chegou_balanca_em) . ' min'
+            : null;
 
-        $this->descarga($d, "A pesar: {$d->matricula}", [
+        $this->descarga($d, "Chegou à balança: {$d->matricula}", [
             $d->peso_bruto !== null ? 'Cheio ' . $kg($d->peso_bruto) . ' · falta o vazio'
                 : ($d->tara !== null ? 'Vazio ' . $kg($d->tara) . ' · falta o cheio' : null),
-            $d->motorista, $d->transportadora, $d->operation?->navio,
+            $viagem, $d->motorista, $d->transportadora, $d->operation?->navio,
         ]);
     }
 
