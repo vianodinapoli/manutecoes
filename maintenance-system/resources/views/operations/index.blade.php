@@ -154,6 +154,8 @@
                     <div class="op-ref mt-2">
                         <span><i class="bi bi-file-earmark-text"></i>BL: <b>{{ $op->bl ?: '-' }}</b></span>
                         <span><i class="bi bi-receipt"></i>Factura: <b>{{ $op->factura ?: '-' }}</b></span>
+                        <span><i class="bi bi-truck"></i>Camiões: <b>{{ $op->discharges_count }}</b></span>
+                        @if($op->cartasNovas->isNotEmpty())<span title="Listas de camiões (DO) carregadas"><i class="bi bi-list-ol"></i>DO: <b>{{ $op->cartasNovas->map(fn ($c) => $c->do_numero . ($c->total_camioes ? ' (' . $c->total_camioes . ' na lista)' : ''))->implode(' · ') }}</b></span>@endif
                         @if($chegada)<span><i class="bi bi-calendar-event"></i><b>{{ $chegada }}</b></span>@endif
                     </div>
 

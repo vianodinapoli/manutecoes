@@ -19,6 +19,7 @@ class DischargeOperationController extends Controller
         $operations = DischargeOperation::open()
             ->with([
                 'items',
+                'cartasNovas:id,operation_id,do_numero,total_camioes',
                 // camiões que ainda não chegaram à balança (base do alerta amarelo/vermelho)
                 'discharges' => fn ($q) => $q->whereIn('status', ['pending', 'in_transit'])
                                              ->where(fn ($w) => $w->whereNotNull('saiu_porto_em')->orWhereNotNull('hora_saida_porto')),
@@ -89,7 +90,7 @@ class DischargeOperationController extends Controller
      */
     public function show(DischargeOperation $operation)
     {
-        $operation->load('items');
+        $operation->load(['items', 'cartasNovas:id,operation_id,do_numero,total_camioes']);
 
         if ($operation->isPlanned()) {
             return view('operations.plan', compact('operation'));

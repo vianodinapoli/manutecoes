@@ -82,6 +82,9 @@
             Factura: <b>{{ $operation->factura ?: '—' }}</b> &nbsp;·&nbsp;
             Empresa: <b>{{ $operation->empresa }}</b>
             @if($operation->data_chegada) &nbsp;·&nbsp; Chegada: <b>{{ $operation->data_chegada->format('d/m/Y') }}</b> @endif
+            @if($operation->cartasNovas->isNotEmpty())
+                &nbsp;·&nbsp; DO: <b>{{ $operation->cartasNovas->map(fn ($c) => $c->do_numero . ($c->total_camioes ? ' (' . $c->total_camioes . ' na lista)' : ''))->implode(' · ') }}</b>
+            @endif
         </div>
         @foreach(($operation->metadata ?? []) as $k => $v)
             <span class="meta-chip"><b>{{ $k }}:</b> {{ $v }}</span>
