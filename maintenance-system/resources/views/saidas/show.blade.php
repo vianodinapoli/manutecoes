@@ -569,47 +569,23 @@ document.getElementById('verMat').addEventListener('keydown', e => { if (e.key =
 
 /* ── Leitura da balança (Web Serial, Chrome/Edge) ── */
 async function lerBalanca(inputId, btn) {
-    if (!('serial' in navigator)) {
-        alert('A leitura da balança só funciona no Chrome ou Edge. Escreva o peso à mão.');
-        return;
-    }
     const original = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>A ler…';
     try {
-        const porta = (await navigator.serial.getPorts())[0] || await navigator.serial.requestPort();
-        await porta.open({ baudRate: BALANCA.baud });
-
-        const reader = porta.readable.getReader();
-        const dec = new TextDecoder();
-        let buf = '';
-        const timer = setTimeout(() => reader.cancel().catch(() => {}), BALANCA.espera_ms);
-        try {
-            while (true) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                buf += dec.decode(value, { stream: true });
-            }
-        } finally {
-            clearTimeout(timer);
-            reader.releaseLock();
-            await porta.close();
-        }
-
-        // última linha completa com um número
-        const linhas = buf.split(/\r?\n/);
-        if (!/[\r\n]$/.test(buf)) linhas.pop();
-        const nums = linhas.map(l => l.match(/\d+(?:[.,]\d+)?/)).filter(Boolean);
-        if (!nums.length) throw new Error('Sem leitura da balança.');
-
+        const kg = await Balanca.lerPeso({
+            baudRate: BALANCA.baud,
+            onStatus: msg => { btn.title = msg; },
+        });
         const inp = document.getElementById(inputId);
-        inp.value = parseFloat(nums[nums.length - 1][0].replace(',', '.'));
+        inp.value = kg;
         inp.dispatchEvent(new Event('input'));
     } catch (e) {
-        alert('Não foi possível ler a balança: ' + (e.message || e));
+        alert('Não foi possível ler a balança:\n' + (e.message || e));
     } finally {
         btn.disabled = false;
         btn.innerHTML = original;
+        btn.title = '';
     }
 }
 

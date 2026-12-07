@@ -999,30 +999,24 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                                 <div class="row g-2 mt-1 p-2 rounded"
                                      style="background:#f8f9fa;border:1px solid #e9ecef;">
                                     <div class="col-6">
-                                        <label for="cfg_baud" style="font-size:.66rem;color:#94a3b8;font-weight:600;">Baud rate</label>
+                                        <label for="cfg_baud" style="font-size:.66rem;color:#94a3b8;font-weight:600;">Velocidade (baud)</label>
                                         <select id="cfg_baud" class="form-select form-select-sm" style="border-radius:6px;font-size:.74rem;">
-                                            <option value="1200">1200</option>
-                                            <option value="2400">2400</option>
-                                            <option value="4800">4800</option>
-                                            <option value="9600" selected>9600</option>
-                                            <option value="19200">19200</option>
-                                            <option value="38400">38400</option>
-                                            <option value="57600">57600</option>
-                                            <option value="115200">115200</option>
+                                            <option value="">Automática</option>
+                                            @foreach([1200, 2400, 4800, 9600, 19200, 38400, 115200] as $b)
+                                                <option value="{{ $b }}">{{ $b }}</option>
+                                            @endforeach
                                         </select>
                                     </div>
-                                    <div class="col-6">
-                                        <label for="cfg_parity" style="font-size:.66rem;color:#94a3b8;font-weight:600;">Paridade</label>
-                                        <select id="cfg_parity" class="form-select form-select-sm" style="border-radius:6px;font-size:.74rem;">
-                                            <option value="none" selected>None</option>
-                                            <option value="even">Even</option>
-                                            <option value="odd">Odd</option>
-                                        </select>
+                                    <div class="col-6 d-flex align-items-end">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" style="font-size:.72rem;border-radius:6px;"
+                                                onclick="lerBalancaUI(document.getElementById('peso_bruto').value ? 'tara' : 'peso_bruto', true)">
+                                            <i class="bi bi-usb-plug me-1"></i>Escolher outra porta
+                                        </button>
                                     </div>
                                     <div class="col-12">
                                         <div class="d-flex align-items-center gap-2" style="font-size:.68rem;color:#94a3b8;">
                                             <i class="bi bi-info-circle"></i>
-                                            Consulte o manual da balança se não souber os valores. O mais comum é 9600/8N1.
+                                            <span>A velocidade e o formato são descobertos sozinhos e ficam guardados neste computador. Use no Chrome ou Edge, no computador ligado à balança, com o programa da balança fechado.</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1344,6 +1338,7 @@ function setBalancaStatus(msg, cor = '#64748b', icone = 'bi-info-circle') {
     box.innerHTML = '';
     const s = document.createElement('span');
     s.style.color = cor;
+    s.style.whiteSpace = 'pre-line';
     const i = document.createElement('i');
     i.className = 'bi ' + icone + ' me-1';
     s.appendChild(i);
@@ -1616,7 +1611,12 @@ function gerarRelatorioCargas(){
 }
 
 /* ── Leitura da balança (porta serial): campo = 'peso_bruto' (cheio) ou 'tara' (vazio) ── */
-async function lerBalancaUI(campo = 'peso_bruto') {
+document.addEventListener('DOMContentLoaded', () => {
+    const v = window.Balanca && Balanca.velocidade();
+    if (v) document.getElementById('cfg_baud').value = String(v);
+});
+
+async function lerBalancaUI(campo = 'peso_bruto', novaPorta = false) {
     const btn = document.getElementById(campo === 'tara' ? 'btnLerTara' : 'btnLerBalanca');
     const htmlOriginal = btn.innerHTML;
 
@@ -1624,12 +1624,13 @@ async function lerBalancaUI(campo = 'peso_bruto') {
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>A ler...';
 
     try {
+        const escolhida = parseInt(document.getElementById('cfg_baud').value, 10);
+        if (escolhida && escolhida !== Balanca.velocidade()) Balanca.esquecer();
         const peso = await Balanca.lerPeso({
-            baudRate : parseInt(document.getElementById('cfg_baud').value)   || 9600,
-            parity   : document.getElementById('cfg_parity').value           || 'none',
-            dataBits : 8,
-            stopBits : 1,
+            baudRate : escolhida || undefined,
+            novaPorta,
             onStatus : msg => setBalancaStatus(msg, '#64748b', 'bi-hourglass-split'),
+            aoDetectar: b => { document.getElementById('cfg_baud').value = String(b); },
         });
 
         document.getElementById(campo).value = peso.toFixed(2);

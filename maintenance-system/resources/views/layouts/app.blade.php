@@ -965,7 +965,7 @@
 </script>
 
 @stack('scripts')
-<script src="{{ asset('js/balanca.js') }}"></script>
+<script src="{{ asset('js/balanca.js') }}?v={{ @filemtime(public_path('js/balanca.js')) }}"></script>
 @include('compras._lembrete')
 <script>
 /* ── Novidades: como no WhatsApp ──
