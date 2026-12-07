@@ -687,6 +687,9 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                                 {{ strtoupper($d->tipo_atrelado) }}@if($d->atreladoInconsistente())<i class="bi bi-exclamation-triangle-fill ms-1"></i>@endif
                             </span>
                         @endif
+                        @if($d->matriculasAtrelados())
+                            <span class="c-sub" style="white-space:nowrap;" title="Matrícula do atrelado">{{ $d->matriculasAtrelados() }}</span>
+                        @endif
                         </div>
                     </td>
 

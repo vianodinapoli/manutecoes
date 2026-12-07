@@ -127,6 +127,22 @@
             <div id="cr_atr_aviso" class="mt-1"
                  style="display:none;background:#fd7e14;color:#fff;border-radius:6px;padding:4px 8px;font-size:.72rem;font-weight:600;"></div>
         </div>
+
+        {{-- Matrículas dos atrelados (o link tem dois) --}}
+        <div class="col-md-4" id="cr_matatr_1_wrap" style="display:none;">
+            <label class="small fw-bold text-muted" for="cr_matatr_1" id="cr_matatr_1_lbl">Matrícula do atrelado</label>
+            <input type="text" name="matricula_atrelado_1" id="cr_matatr_1" maxlength="20" placeholder="Opcional"
+                   class="form-control text-uppercase @error('matricula_atrelado_1') is-invalid @enderror"
+                   value="{{ old('matricula_atrelado_1') }}">
+            @error('matricula_atrelado_1')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-4" id="cr_matatr_2_wrap" style="display:none;">
+            <label class="small fw-bold text-muted" for="cr_matatr_2">Matrícula do 2.º atrelado</label>
+            <input type="text" name="matricula_atrelado_2" id="cr_matatr_2" maxlength="20" placeholder="Opcional"
+                   class="form-control text-uppercase @error('matricula_atrelado_2') is-invalid @enderror"
+                   value="{{ old('matricula_atrelado_2') }}">
+            @error('matricula_atrelado_2')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
     </div>
 
     {{-- Carga: uma linha por produto do plano --}}
@@ -315,7 +331,15 @@ function crTranspSync() {
         document.getElementById('cr_transp_nova').value.trim();
 }
 
+function crMatAtrelados() {
+    const sel  = document.querySelector('input[name=tipo_atrelado]:checked');
+    const tipo = sel ? sel.value : '';
+    document.getElementById('cr_matatr_1_wrap').style.display = tipo ? '' : 'none';
+    document.getElementById('cr_matatr_2_wrap').style.display = tipo === 'link' ? '' : 'none';
+    document.getElementById('cr_matatr_1_lbl').textContent = tipo === 'link' ? 'Matrícula do 1.º atrelado' : 'Matrícula do atrelado';
+}
 function crAtreladoAviso(sacos) {
+    crMatAtrelados();
     const sel = document.querySelector('input[name=tipo_atrelado]:checked');
     const av  = document.getElementById('cr_atr_aviso');
     if (!sel || sacos <= 0) { av.style.display = 'none'; return; }

@@ -44,6 +44,8 @@ class DischargeController extends Controller
             'transportadora'   => 'required|string|max:100',
             'numero_guia'      => 'required|string|unique:descargas,numero_guia',
             'tipo_atrelado'    => 'required|in:normal,link',
+            'matricula_atrelado_1' => 'nullable|string|max:20',
+            'matricula_atrelado_2' => 'nullable|string|max:20',
             'items'            => 'required|array',
             'items.*'          => 'nullable|numeric|min:0',
             'peso_bruto'       => 'nullable|numeric|min:0',
@@ -93,6 +95,8 @@ class DischargeController extends Controller
                 'matricula'         => $request->matricula,
                 'transportadora'    => $transp,
                 'tipo_atrelado'     => $request->tipo_atrelado,
+                'matricula_atrelado_1' => $this->matriculasAtrelados($request, $request->tipo_atrelado)['matricula_atrelado_1'],
+                'matricula_atrelado_2' => $this->matriculasAtrelados($request, $request->tipo_atrelado)['matricula_atrelado_2'],
                 'numero_guia'       => $request->numero_guia,
                 'registado_por'     => auth()->id(),
                 'status'            => $aPesar ? 'weighing' : 'confirmed',
@@ -207,6 +211,8 @@ class DischargeController extends Controller
             'transportadora'   => 'required|string|max:100',
             'numero_guia'      => 'required|string|unique:descargas,numero_guia,' . $discharge->id,
             'tipo_atrelado'    => 'required|in:normal,link',
+            'matricula_atrelado_1' => 'nullable|string|max:20',
+            'matricula_atrelado_2' => 'nullable|string|max:20',
             'items'            => 'required|array',
             'items.*'          => 'nullable|numeric|min:0',
             // dados da balança (só vêm quando o camião já foi pesado)
@@ -250,7 +256,7 @@ class DischargeController extends Controller
                 'transportadora' => $transp,
                 'tipo_atrelado'  => $request->tipo_atrelado,
                 'numero_guia'    => $request->numero_guia,
-            ] + $this->totais($items, $qtys));
+            ] + $this->matriculasAtrelados($request, $request->tipo_atrelado) + $this->totais($items, $qtys));
 
             $this->gravarItens($discharge, $qtys);
 
@@ -626,6 +632,17 @@ class DischargeController extends Controller
      * marcada como "extra" (aparece a laranja). Devolve o nome canónico.
      * Sem lista definida, o campo é livre e nada é marcado.
      */
+    /** Matrículas dos atrelados, limpas e em maiúsculas; o atrelado normal só tem uma. */
+    private function matriculasAtrelados(Request $request, ?string $tipo): array
+    {
+        $limpa = fn ($v) => ($v = mb_strtoupper(trim((string) $v))) !== '' ? $v : null;
+
+        return [
+            'matricula_atrelado_1' => $limpa($request->input('matricula_atrelado_1')),
+            'matricula_atrelado_2' => $tipo === 'link' ? $limpa($request->input('matricula_atrelado_2')) : null,
+        ];
+    }
+
     private function resolverTransportadora(DischargeOperation $operation, string $nome): string
     {
         $nome  = trim(preg_replace('/\s+/', ' ', $nome));

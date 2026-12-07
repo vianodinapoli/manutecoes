@@ -37,7 +37,7 @@
         <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Motorista</div><b>{{ $discharge->motorista }}</b></div>
         <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Matrícula</div><b>{{ $discharge->matricula }}</b></div>
         <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Transportadora</div><b>{{ $discharge->transportadora }}</b></div>
-        <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Atrelado</div><b>{{ $discharge->tipo_atrelado === 'link' ? 'Link' : ($discharge->tipo_atrelado === 'normal' ? 'Normal' : '—') }}</b></div>
+        <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Atrelado</div><b>{{ $discharge->tipo_atrelado === 'link' ? 'Link' : ($discharge->tipo_atrelado === 'normal' ? 'Normal' : '—') }}</b>@if($discharge->matriculasAtrelados())<div style="font-size:.74rem;font-weight:600;letter-spacing:.5px;">{{ $discharge->matriculasAtrelados() }}</div>@endif</div>
         <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Saída do porto</div><b>{{ $hora($discharge->hora_saida_porto) }}</b></div>
         <div class="col-6"><div class="text-muted" style="font-size:.68rem;">Chegada à balança</div><b>{{ $hora($discharge->hora_chegada_balanca) }}</b></div>
         @if($tempo)

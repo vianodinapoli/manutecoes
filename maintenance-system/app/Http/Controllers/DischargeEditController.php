@@ -37,6 +37,8 @@ class DischargeEditController extends Controller
             'transportadora' => ['sometimes', 'required', 'string', 'max:120'],
             'numero_guia'    => ['sometimes', 'required', 'string', 'max:60', Rule::unique('descargas', 'numero_guia')->ignore($discharge->id)],
             'tipo_atrelado'  => ['sometimes', 'nullable', 'in:normal,link'],
+            'matricula_atrelado_1' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'matricula_atrelado_2' => ['sometimes', 'nullable', 'string', 'max:20'],
             'observacoes'    => ['sometimes', 'nullable', 'string', 'max:500'],
             'items'          => ['sometimes', 'array'],
             'items.*'        => ['nullable', 'numeric', 'min:0'],
@@ -45,6 +47,18 @@ class DischargeEditController extends Controller
             'data.date'          => 'Data inválida.',
         ]);
         unset($dados['items']);
+
+        // Matrículas dos atrelados: limpas, em maiúsculas; o normal só tem uma
+        $tipoFinal = array_key_exists('tipo_atrelado', $dados) ? $dados['tipo_atrelado'] : $discharge->tipo_atrelado;
+        foreach (['matricula_atrelado_1', 'matricula_atrelado_2'] as $k) {
+            if (array_key_exists($k, $dados)) {
+                $v = mb_strtoupper(trim((string) $dados[$k]));
+                $dados[$k] = $v !== '' ? $v : null;
+            }
+        }
+        if ($tipoFinal !== 'link' && $discharge->matricula_atrelado_2 !== null) {
+            $dados['matricula_atrelado_2'] = null;
+        }
 
         $resultado = DB::transaction(function () use ($request, $discharge, $dados, $user) {
             // Só conta o que realmente mudou (de → para).

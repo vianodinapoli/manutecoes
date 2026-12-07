@@ -51,6 +51,9 @@ class DischargeApiController extends Controller
             'transportadora'   => 'required|string|max:100',
             'numero_guia'      => 'required|string|unique:descargas,numero_guia',
             'tipo_atrelado'    => 'required|in:normal,link',
+            'matricula_atrelado_1' => 'nullable|string|max:20',
+            'matricula_atrelado_2' => 'nullable|string|max:20',
+            'observacoes'      => 'nullable|string|max:500',
             'items'            => 'required|array',
             'items.*'          => 'nullable|numeric|min:0',
             'assinatura'       => ['required', 'string', 'max:700000', function ($attr, $value, $fail) {
@@ -61,7 +64,9 @@ class DischargeApiController extends Controller
                 }
             }],
         ], [
-            'assinatura.required' => 'A assinatura do motorista é obrigatória.',
+            'assinatura.required'    => 'A assinatura do motorista é obrigatória.',
+            'tipo_atrelado.required' => 'Escolha o tipo de atrelado (normal ou link).',
+            'tipo_atrelado.in'       => 'Escolha o tipo de atrelado (normal ou link).',
         ]);
 
         $operation = DischargeOperation::findOrFail($request->operation_id);
@@ -83,12 +88,13 @@ class DischargeApiController extends Controller
                     'matricula'        => $request->matricula,
                     'transportadora'   => $transp,
                     'tipo_atrelado'    => $request->tipo_atrelado,
+                    'observacoes'      => $request->filled('observacoes') ? trim($request->observacoes) : null,
                     'numero_guia'      => $request->numero_guia,
                     'registado_por'    => auth()->id(),
                     'status'           => 'loaded',
                     'carregado_em'     => now(),
                     'carregado_por'    => auth()->id(),
-                ] + $this->totais($items, $qtys));
+                ] + $this->matriculasAtrelados($request, $request->tipo_atrelado) + $this->totais($items, $qtys));
                 $discharge->client_uuid = $uuid ?: null;
                 $discharge->save();
 

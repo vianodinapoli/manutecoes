@@ -147,4 +147,18 @@ trait RegistaDescargas
 
         return $t;
     }
+
+    /**
+     * Matrículas dos atrelados vindas do pedido, limpas e em maiúsculas.
+     * O atrelado normal só tem um: a 2.ª matrícula é apagada.
+     */
+    private function matriculasAtrelados(\Illuminate\Http\Request $request, ?string $tipo): array
+    {
+        $limpa = fn ($v) => ($v = mb_strtoupper(trim((string) $v))) !== '' ? $v : null;
+
+        return [
+            'matricula_atrelado_1' => $limpa($request->input('matricula_atrelado_1')),
+            'matricula_atrelado_2' => $tipo === 'link' ? $limpa($request->input('matricula_atrelado_2')) : null,
+        ];
+    }
 }

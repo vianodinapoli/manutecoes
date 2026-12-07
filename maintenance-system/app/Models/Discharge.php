@@ -21,7 +21,7 @@ class Discharge extends Model
         'operation_id', 'location_id', 'location_extra',
         'data', 'motorista', 'matricula', 'transportadora',
         'numero_guia', 'hora_saida_porto', 'registado_por',
-        'tipo_atrelado',
+        'tipo_atrelado', 'matricula_atrelado_1', 'matricula_atrelado_2',
         // colunas legado (preenchidas apenas para produtos "Alta" / "Baixa")
         'sacos_alta', 'peso_saco_alta', 'total_alta',
         'sacos_baixa', 'peso_saco_baixa', 'total_baixa',
@@ -247,6 +247,17 @@ class Discharge extends Model
 
     /** Limite de sacos de um atrelado normal. Acima disto é "link". */
     public const LIMITE_ATRELADO_NORMAL = 24;
+
+    /** Matrículas dos atrelados, juntas (ex.: "ABC 123 / DEF 456"); null se não houver. */
+    public function matriculasAtrelados(): ?string
+    {
+        $m = collect([$this->matricula_atrelado_1, $this->matricula_atrelado_2])
+            ->map(fn ($v) => trim((string) $v))
+            ->filter()
+            ->implode(' / ');
+
+        return $m !== '' ? $m : null;
+    }
 
     /** O tipo escolhido não bate certo com o nº de sacos (aviso, não bloqueia). */
     public function atreladoInconsistente(): bool

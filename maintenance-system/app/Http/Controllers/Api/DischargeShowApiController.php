@@ -72,6 +72,8 @@ class DischargeShowApiController extends Controller
             'transportadora'      => $discharge->transportadora,
             'transportadora_extra'=> in_array(mb_strtolower((string) $discharge->transportadora), $extras, true),
             'tipo_atrelado'       => $discharge->tipo_atrelado,
+            'matricula_atrelado_1'=> $discharge->matricula_atrelado_1,
+            'matricula_atrelado_2'=> $discharge->matricula_atrelado_2,
             'atrelado_aviso'      => $discharge->atreladoInconsistente()
                                         ? 'não bate com os ' . (int) $discharge->total_sacos . ' sacos'
                                         : null,

@@ -188,7 +188,7 @@
             <div class="f"><div class="l">Matrícula</div><div class="v">{{ $discharge->matricula }}</div></div>
             <div class="f"><div class="l">Transportadora</div><div class="v">{{ $discharge->transportadora }}</div></div>
             <div class="f"><div class="l">Atrelado</div>
-                <div class="v">{{ $discharge->tipo_atrelado ? strtoupper($discharge->tipo_atrelado) : '—' }}</div></div>
+                <div class="v">{{ $discharge->tipo_atrelado ? strtoupper($discharge->tipo_atrelado) : '—' }}@if($discharge->matriculasAtrelados()) · {{ $discharge->matriculasAtrelados() }}@endif</div></div>
             <div class="f"><div class="l">Data</div><div class="v">{{ $discharge->data->format('d/m/Y') }}</div></div>
             <div class="f"><div class="l">Saída do porto</div><div class="v">{{ $discharge->hora_saida_porto ?: '—' }}</div></div>
             <div class="f"><div class="l">Chegada à balança</div>

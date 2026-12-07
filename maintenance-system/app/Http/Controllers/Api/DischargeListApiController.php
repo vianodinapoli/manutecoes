@@ -62,6 +62,8 @@ class DischargeListApiController extends Controller
                 'transportadora'      => $d->transportadora,
                 'numero_guia'         => $d->numero_guia,
                 'tipo_atrelado'       => $d->tipo_atrelado,
+                'matricula_atrelado_1'=> $d->matricula_atrelado_1,
+                'matricula_atrelado_2'=> $d->matricula_atrelado_2,
                 'status'              => $d->status,
                 'total_sacos'         => (int) $d->total_sacos,
                 'peso_total_estimado' => (float) $d->peso_total_estimado,
