@@ -65,6 +65,10 @@ class DischargeListApiController extends Controller
                 'status'              => $d->status,
                 'total_sacos'         => (int) $d->total_sacos,
                 'peso_total_estimado' => (float) $d->peso_total_estimado,
+                // pesagem na balança (null enquanto não pesar)
+                'peso_bruto'          => $d->peso_bruto !== null ? (float) $d->peso_bruto : null,
+                'tara'                => $d->tara !== null ? (float) $d->tara : null,
+                'peso_liquido'        => $d->peso_liquido !== null ? (float) $d->peso_liquido : null,
                 // os 4 tempos (ISO 8601, hora do servidor)
                 'carregado_em'        => $d->carregado_em?->toIso8601String(),
                 'saiu_porto_em'       => $d->saiu_porto_em?->toIso8601String(),
