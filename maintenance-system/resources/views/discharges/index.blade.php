@@ -160,8 +160,8 @@
 .c-guia{font-size:.72rem;font-weight:400;color:#1a56db;white-space:nowrap}
 
 #dTable .fw-bold{font-weight:400 !important}
-#dTable .motorista-name{font-size:.74rem;font-weight:400;color:#1e293b;line-height:1.3}
-#dTable .mat-badge{display:inline-block;margin-top:2px;font-size:.56rem;padding:1px 5px;font-weight:400;letter-spacing:.6px}
+#dTable .motorista-name{font-size:.66rem;font-weight:400;color:#64748b;line-height:1.3;margin-top:3px}
+#dTable .mat-badge{display:inline-block;margin-top:0;font-size:.86rem;padding:0;font-weight:600;letter-spacing:1px;white-space:nowrap;background:none;color:#1e293b}
 #dTable .atr-chip{margin:2px 0 0 4px;font-weight:500}
 #dTable .sp{font-size:.64rem;font-weight:400;padding:0 5px}
 #dTable .sp-ref{font-weight:400}
@@ -592,7 +592,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <tr>
                         <th style="width:80px">Nº / Data</th>
                         <th style="width:90px">Guia</th>
-                        <th>Motorista</th>
+                        <th>Matrícula / Motorista</th>
                         <th>Transportadora</th>
                         <th>Carga</th>
                         <th class="text-center" style="width:100px">Peso</th>
@@ -676,8 +676,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
 
                     {{-- Motorista --}}
                     <td>
-                        <div class="motorista-name">{{ $d->motorista }}</div>
                         <span class="mat-badge">{{ $d->matricula }}</span>
+                        <div class="motorista-name">{{ $d->motorista }}
                         @if($d->assinado ?? false)
                             <i class="bi bi-pen-fill" style="color:#198754;font-size:.64rem;margin-left:4px;" title="Assinado pelo motorista"></i>
                         @endif
@@ -687,6 +687,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                                 {{ strtoupper($d->tipo_atrelado) }}@if($d->atreladoInconsistente())<i class="bi bi-exclamation-triangle-fill ms-1"></i>@endif
                             </span>
                         @endif
+                        </div>
                     </td>
 
                     {{-- Transportadora --}}
