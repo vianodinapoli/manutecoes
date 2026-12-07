@@ -209,9 +209,33 @@ class DischargeController extends Controller
             'tipo_atrelado'    => 'required|in:normal,link',
             'items'            => 'required|array',
             'items.*'          => 'nullable|numeric|min:0',
+            // dados da balança (só vêm quando o camião já foi pesado)
+            'observacoes'      => 'nullable|string|max:500',
+            'peso_bruto'       => 'nullable|numeric|min:0',
+            'tara'             => 'nullable|numeric|min:0',
+            'ticket_balanca'   => 'nullable|string|max:50',
+            'confirmados'      => 'nullable|array',
+            'confirmados.*'    => 'nullable|numeric|min:0',
         ]);
 
-        DB::transaction(function () use ($request, $discharge) {
+        $editaBalanca = $request->has('peso_bruto') || $request->has('tara');
+        if ($editaBalanca) {
+            $bruto = $request->filled('peso_bruto') ? (float) $request->peso_bruto : null;
+            $tara  = $request->filled('tara') ? (float) $request->tara : null;
+
+            if ($bruto === null && $tara === null) {
+                throw ValidationException::withMessages([
+                    'peso_bruto' => 'Um camião já pesado precisa de pelo menos um peso (cheio ou vazio).',
+                ]);
+            }
+            if ($bruto !== null && $tara !== null && $bruto <= $tara) {
+                throw ValidationException::withMessages([
+                    'peso_bruto' => 'O peso cheio tem de ser maior que o peso vazio.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($request, $discharge, $editaBalanca) {
             // Bloqueia a operação ANTES de ler o saldo: dois registos ao mesmo tempo não ultrapassam o plano
             $operation = DischargeOperation::lockForUpdate()->findOrFail($discharge->operation_id);
             abort_if($operation->isArchived(), 403, 'Operação arquivada.');
@@ -235,10 +259,116 @@ class DischargeController extends Controller
                 $discharge->items()->update(['quantidade_confirmada' => DB::raw('quantidade')]);
                 $discharge->update(['sacos_confirmados' => $discharge->total_sacos]);
             }
+
+            if ($request->has('observacoes')) {
+                $discharge->observacoes = $request->observacoes;
+            }
+
+            if ($editaBalanca) {
+                $this->editarBalanca($request, $discharge);
+            }
+
+            $discharge->save();
         });
 
         return redirect()->route('operations.show', $operation)
             ->with('success', '✅ Descarga atualizada com sucesso!');
+    }
+
+    /**
+     * Editar os dados da balança de um camião já pesado (pesos, ticket e quantidades confirmadas).
+     * Recalcula o líquido e o estado (um peso → «A pesar», os dois → «Confirmado») e
+     * guarda no histórico de edições o que mudou (de → para).
+     */
+    private function editarBalanca(Request $request, Discharge $discharge): void
+    {
+        $discharge->load('items.operationItem');
+        $user = auth()->user();
+        $num  = fn ($v) => $v === null ? null : rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
+
+        $bruto = $request->filled('peso_bruto') ? (float) $request->peso_bruto : null;
+        $tara  = $request->filled('tara') ? (float) $request->tara : null;
+        $ticket = $request->filled('ticket_balanca') ? trim($request->ticket_balanca) : null;
+
+        $antes = [
+            'peso_bruto'     => $discharge->peso_bruto !== null ? (float) $discharge->peso_bruto : null,
+            'tara'           => $discharge->tara !== null ? (float) $discharge->tara : null,
+            'ticket_balanca' => $discharge->ticket_balanca,
+        ];
+        $depois = ['peso_bruto' => $bruto, 'tara' => $tara, 'ticket_balanca' => $ticket];
+
+        $alteracoes = [];
+        foreach ($depois as $campo => $novo) {
+            if ($antes[$campo] !== $novo) {
+                $alteracoes[$campo] = [
+                    'de'   => $campo === 'ticket_balanca' ? $antes[$campo] : $num($antes[$campo]),
+                    'para' => $campo === 'ticket_balanca' ? $novo : $num($novo),
+                ];
+            }
+        }
+
+        if ($antes['peso_bruto'] !== $bruto) {
+            $discharge->peso_bruto_em = $bruto !== null ? now() : null;
+        }
+        if ($antes['tara'] !== $tara) {
+            $discharge->tara_em = $tara !== null ? now() : null;
+        }
+
+        // Quantidades confirmadas por produto
+        if (is_array($request->input('confirmados'))) {
+            $de = [];
+            $para = [];
+            $sacos = 0;
+            foreach ($discharge->items as $item) {
+                $v = $request->input("confirmados.{$item->operation_item_id}");
+                $novo = ($v === null || $v === '') ? null : (float) $v;
+                $velho = $item->quantidade_confirmada !== null ? (float) $item->quantidade_confirmada : null;
+                if ($novo !== $velho) {
+                    $nome = $item->operationItem->nome ?? "#{$item->operation_item_id}";
+                    $de[]   = $nome . ': ' . ($num($velho) ?? '—');
+                    $para[] = $nome . ': ' . ($num($novo) ?? '—');
+                    $item->update(['quantidade_confirmada' => $novo]);
+                }
+                if ($novo !== null && $item->operationItem?->unidade === 'saco') {
+                    $sacos += (int) $novo;
+                }
+            }
+            if ($de) {
+                $alteracoes['quantidades_confirmadas'] = ['de' => implode(' · ', $de), 'para' => implode(' · ', $para)];
+                $discharge->sacos_confirmados = $sacos;
+            }
+        }
+
+        $completo = $bruto !== null && $tara !== null;
+        $discharge->peso_bruto     = $bruto;
+        $discharge->tara           = $tara;
+        $discharge->peso_liquido   = $completo ? $bruto - $tara : null;
+        $discharge->ticket_balanca = $ticket;
+
+        // Estado: só entre «A pesar» e «Confirmado» (não mexe em camiões já fechados)
+        if (in_array($discharge->status, ['weighing', 'confirmed'], true)) {
+            $discharge->status = $completo ? 'confirmed' : 'weighing';
+            if ($completo) {
+                $discharge->confirmado_por ??= $user?->id;
+                if ($discharge->saiu_descarga_em === null) {
+                    $discharge->marcarEtapa('saiu_descarga', $user?->id);
+                }
+            } else {
+                $discharge->confirmado_por = null;
+            }
+        }
+
+        if ($alteracoes) {
+            $discharge->editado_por = $user?->id;
+            $discharge->editado_em  = now();
+
+            \App\Models\DischargeEdit::create([
+                'discharge_id' => $discharge->id,
+                'user_id'      => $user?->id,
+                'user_nome'    => $user?->name,
+                'alteracoes'   => $alteracoes,
+            ]);
+        }
     }
 
     /**

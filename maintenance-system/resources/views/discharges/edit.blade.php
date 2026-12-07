@@ -193,6 +193,74 @@
         </div>
     </div>
 
+    {{-- Balança: os mesmos dados do modal da balança (só depois de o camião ter sido pesado) --}}
+    @php
+        $temBalanca = in_array($discharge->status, ['weighing', 'confirmed', 'finished'], true)
+            || $discharge->peso_bruto !== null || $discharge->tara !== null;
+        $confirmadosAct = $discharge->items()->pluck('quantidade_confirmada', 'operation_item_id');
+        $numVal = fn ($v, $dec = 2) => $v === null ? '' : rtrim(rtrim(number_format((float) $v, $dec, '.', ''), '0'), '.');
+    @endphp
+    @if($temBalanca)
+    <h6 class="fw-bold text-success border-bottom pb-2 mb-3"><i class="bi bi-speedometer2 me-1"></i> Balança</h6>
+    <div class="row g-3 mb-3" id="edBalanca">
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted" for="ed_bruto">Peso cheio / bruto (kg)</label>
+            <input type="number" name="peso_bruto" id="ed_bruto" step="0.01" min="0"
+                   class="form-control @error('peso_bruto') is-invalid @enderror"
+                   value="{{ old('peso_bruto', $numVal($discharge->peso_bruto)) }}" oninput="edBalCalc()">
+            @error('peso_bruto')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted" for="ed_tara">Peso vazio / tara (kg)</label>
+            <input type="number" name="tara" id="ed_tara" step="0.01" min="0"
+                   class="form-control @error('tara') is-invalid @enderror"
+                   value="{{ old('tara', $numVal($discharge->tara)) }}" oninput="edBalCalc()">
+            @error('tara')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted" for="ed_liquido">Peso líquido (kg)</label>
+            <input type="text" id="ed_liquido" class="form-control bg-light fw-bold text-success" readonly placeholder="Aguarda os 2 pesos">
+        </div>
+        <div class="col-12">
+            <div id="ed_bal_aviso" class="small fw-bold text-danger" style="display:none;"></div>
+        </div>
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted" for="ed_ticket">Ticket balança</label>
+            <input type="text" name="ticket_balanca" id="ed_ticket" maxlength="50"
+                   class="form-control @error('ticket_balanca') is-invalid @enderror"
+                   value="{{ old('ticket_balanca', $discharge->ticket_balanca) }}" placeholder="N.º do talão">
+            @error('ticket_balanca')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-8">
+            <label class="small fw-bold text-muted">Quantidade confirmada por produto</label>
+            <div class="row g-2">
+                @foreach($items as $it)
+                <div class="col-sm-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text text-truncate" style="max-width:60%;" title="{{ $it->nome }}">{{ $it->nome }}</span>
+                        <input type="number" name="confirmados[{{ $it->id }}]" min="0"
+                               step="{{ $it->unidade === 'saco' ? 1 : 0.001 }}"
+                               class="form-control text-center @error('confirmados.'.$it->id) is-invalid @enderror"
+                               value="{{ old('confirmados.'.$it->id, $numVal($confirmadosAct[$it->id] ?? null, 3)) }}"
+                               placeholder="—">
+                        <span class="input-group-text">{{ $it->unidade_label }}</span>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+    @endif
+
+    {{-- Observações --}}
+    <div class="mb-4">
+        <label class="small fw-bold text-muted" for="ed_obs">Observações</label>
+        <textarea name="observacoes" id="ed_obs" rows="2" maxlength="500"
+                  class="form-control @error('observacoes') is-invalid @enderror"
+                  placeholder="Ex: saco rasgado, diferença de peso...">{{ old('observacoes', $discharge->observacoes) }}</textarea>
+        @error('observacoes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    </div>
+
     <div class="d-flex justify-content-end gap-2 mt-2">
         <button type="button" class="btn btn-light border px-4"
                 onclick="bootstrap.Modal.getInstance(document.getElementById('modalPrincipal')).hide()">
@@ -233,9 +301,30 @@ function edCalc() {
     document.getElementById('ed_total_sacos').value = sacos;
     edAtreladoAviso(sacos);
     document.getElementById('ed_total_peso').value  = kg.toLocaleString('pt-MZ');
-    document.getElementById('edSubmit').disabled = excede || kg <= 0;
+    window._edExcede = excede || kg <= 0;
+    edBotao();
+}
+function edBalCalc() {
+    const b = document.getElementById('ed_bruto');
+    if (!b) return;
+    const t   = document.getElementById('ed_tara');
+    const liq = document.getElementById('ed_liquido');
+    const av  = document.getElementById('ed_bal_aviso');
+    const vb = b.value.trim(), vt = t.value.trim();
+    let erro = '';
+    if (vb === '' && vt === '') erro = 'Um camião já pesado precisa de pelo menos um peso (cheio ou vazio).';
+    else if (vb !== '' && vt !== '' && parseFloat(vb) <= parseFloat(vt)) erro = 'O peso cheio tem de ser maior que o peso vazio.';
+    liq.value = (vb !== '' && vt !== '' && !erro) ? (parseFloat(vb) - parseFloat(vt)).toLocaleString('pt-MZ') : '';
+    av.textContent = erro;
+    av.style.display = erro ? 'block' : 'none';
+    window._edBalErro = !!erro;
+    edBotao();
+}
+function edBotao() {
+    document.getElementById('edSubmit').disabled = !!window._edExcede || !!window._edBalErro;
 }
 edCalc();
+edBalCalc();
 
 function edTranspChange() {
     const sel = document.getElementById('ed_transp_sel');
