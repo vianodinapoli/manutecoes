@@ -131,6 +131,11 @@
     .form-label-sm { font-size:.78rem; font-weight:600; color:#334155; margin-bottom:5px; display:block; }
     .form-input { width:100%; padding:9px 12px; border:1px solid #dfe3ea; border-radius:9px; font-size:.85rem; color:#0f172a; transition:border-color .15s, box-shadow .15s; background:#fff; }
     .form-input:focus { outline:none; border-color:#93b4f5; box-shadow:0 0 0 .2rem rgba(26,86,219,.12); }
+    .form-input.invalido { border-color:#f87171; background:#fffafa; }
+    .form-input.invalido:focus { border-color:#ef4444; box-shadow:0 0 0 .2rem rgba(239,68,68,.12); }
+    .form-input.valido { border-color:#6ee7b7; }
+    .campo-erro { font-size:.74rem; color:#b91c1c; margin-top:4px; display:flex; gap:5px; align-items:flex-start; }
+    .campo-ok { font-size:.74rem; color:#047857; margin-top:4px; }
     .form-row-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
     .mb-14 { margin-bottom:14px; }
     .modulos-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
@@ -383,7 +388,7 @@
             </div>
             <button class="modal-close" onclick="fecharModal('modalCriar')"><i class="bi bi-x-lg"></i></button>
         </div>
-        <form method="POST" action="{{ route('admin.users.store') }}" id="formCriar">
+        <form method="POST" action="{{ route('admin.users.store') }}" id="formCriar" novalidate>
             @csrf
             <input type="hidden" name="_modal" value="criar">
             <div class="modal-body">
@@ -438,7 +443,7 @@
 
                 <label class="modulo-check {{ $emailActivo ? 'checked' : '' }}" style="display:flex;align-items:flex-start;gap:10px;margin:-2px 0 16px;padding:12px 14px;">
                     <input type="checkbox" name="enviar_email" value="1" @checked($emailActivo) @disabled(! $emailActivo) id="criar-enviar-email"
-                           onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked); _senhaObrigatoria(!this.checked)">
+                           onchange="this.closest('.modulo-check').classList.toggle('checked', this.checked); _senhaObrigatoria(!this.checked); _validar(this.form, 'criar')">
                     <span>
                         <b style="font-size:.82rem;"><i class="bi bi-envelope me-1"></i>Enviar email de boas-vindas</b>
                         <span style="display:block;font-size:.74rem;color:#64748b;margin-top:2px;">
@@ -524,7 +529,7 @@
             </div>
             <button class="modal-close" onclick="fecharModal('modalEditar')"><i class="bi bi-x-lg"></i></button>
         </div>
-        <form method="POST" id="formEditar">
+        <form method="POST" id="formEditar" novalidate>
             @csrf
             @method('PUT')
             <input type="hidden" name="_modal" value="editar">
@@ -639,6 +644,7 @@
     function abrirCriar(manter) {
         if (!manter) {
             document.getElementById('formCriar').reset();
+            _limparValidacao(document.getElementById('formCriar'));
             document.querySelectorAll('#modalCriar .alert-erros').forEach(function (el) { el.remove(); });
         }
         document.querySelectorAll('#modalCriar .modulo-check').forEach(function(el) {
@@ -657,6 +663,7 @@
         var u = window._userData[userId];
         if (!u) return;
         if (!manterErros) document.querySelectorAll('#modalEditar .alert-erros').forEach(function (el) { el.remove(); });
+        _limparValidacao(document.getElementById('formEditar'));
 
         document.getElementById('formEditar').action = '/admin/users/' + u.id;
         document.getElementById('edit-user-id').value = u.id;
@@ -747,6 +754,80 @@
     });
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') { ['modalCriar','modalEditar'].forEach(fecharModal); }
+    });
+
+    // ── Validação ao escrever: cada campo diz logo o que está mal, sem esperar pelo botão ──
+    // As mesmas regras do servidor (UserController): nome obrigatório, email válido e único,
+    // palavra-passe com 8+ caracteres e confirmação igual (obrigatória no novo, salvo com email de boas-vindas).
+    var EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    function _msg(input, texto, ok) {
+        var caixa = input.closest('div');
+        var m = caixa.querySelector(':scope > .campo-erro, :scope > .campo-ok');
+        if (!m) { m = document.createElement('div'); caixa.appendChild(m); }
+        m.className = texto ? (ok ? 'campo-ok' : 'campo-erro') : '';
+        m.innerHTML = texto ? (ok ? '<i class="bi bi-check-circle"></i> ' : '<i class="bi bi-exclamation-circle"></i> ') + texto : '';
+        input.classList.toggle('invalido', !!texto && !ok);
+        input.classList.toggle('valido', !!ok);
+    }
+
+    function _emailUsado(email, excepto) {
+        email = email.trim().toLowerCase();
+        return Object.values(window._userData || {}).some(function (u) {
+            return u.id !== excepto && (u.email || '').toLowerCase() === email;
+        });
+    }
+
+    // tocou: só mostra erros nos campos onde a pessoa já mexeu (ou em todos ao carregar em Guardar)
+    function _validar(form, modo, todos) {
+        var f = function (n) { return form.querySelector('[name="' + n + '"]'); };
+        var tocou = function (el) { return todos || el.dataset.tocou; };
+        var falhas = 0;
+        var poe = function (el, erro, ok) { if (erro) falhas++; if (tocou(el)) { if (erro) _msg(el, erro, false); else _msg(el, ok || '', !!ok); } };
+
+        var nome = f('name'), email = f('email'), s1 = f('password'), s2 = f('password_confirmation');
+        poe(nome, nome.value.trim() ? '' : 'Escreva o nome.');
+
+        var e = email.value.trim(), eu = modo === 'editar' ? Number(document.getElementById('edit-user-id').value) : null;
+        poe(email, !e ? 'Escreva o email.' : !EMAIL_OK.test(e) ? 'Este email não é válido.' :
+            _emailUsado(e, eu) ? 'Já existe um utilizador com este email.' : '');
+
+        var comEmail = modo === 'criar' && document.getElementById('criar-enviar-email').checked;
+        var precisa = modo === 'criar' && !comEmail;
+        var a = s1.value, b = s2.value;
+        if (!a && !b) {
+            poe(s1, precisa ? 'Escreva uma palavra-passe, ou marque «Enviar email de boas-vindas».' : '');
+            poe(s2, '');
+            if (!precisa) { _msg(s1, ''); _msg(s2, ''); }
+        } else {
+            poe(s1, a.length < 8 ? 'Tem ' + a.length + ' de 8 caracteres no mínimo.' : '', 'Palavra-passe com tamanho suficiente.');
+            poe(s2, !b ? 'Repita a palavra-passe.' : a !== b ? 'Não é igual à palavra-passe.' : '', 'As duas são iguais.');
+        }
+        return falhas === 0;
+    }
+
+    function _limparValidacao(form) {
+        form.querySelectorAll('[data-tocou]').forEach(function (el) { delete el.dataset.tocou; });
+        form.querySelectorAll('.form-input').forEach(function (el) { _msg(el, ''); });
+    }
+
+    [['formCriar', 'criar'], ['formEditar', 'editar']].forEach(function (par) {
+        var form = document.getElementById(par[0]);
+        form.addEventListener('input', function (ev) {
+            if (ev.target.name) ev.target.dataset.tocou = '1';
+            // a confirmação reage também quando se muda a primeira palavra-passe
+            if (ev.target.name === 'password' && form.querySelector('[name="password_confirmation"]').value)
+                form.querySelector('[name="password_confirmation"]').dataset.tocou = '1';
+            _validar(form, par[1]);
+        });
+        form.addEventListener('change', function () { _validar(form, par[1]); });
+        form.addEventListener('submit', function (ev) {
+            if (!_validar(form, par[1], true)) {
+                ev.preventDefault();
+                var primeiro = form.querySelector('.form-input.invalido');
+                if (primeiro) { primeiro.focus(); primeiro.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+            }
+        });
     });
 
     // Se a gravação falhar, o formulário volta a abrir com o que foi escrito e os erros à vista
