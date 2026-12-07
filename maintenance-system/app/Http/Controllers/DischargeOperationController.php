@@ -376,7 +376,14 @@ class DischargeOperationController extends Controller
 
         $limite = \App\Models\Discharge::LIMITE_ATRELADO_NORMAL;
 
+        // Plano por produto: as mesmas contas da página da operação (toda a operação, sem filtros)
+        $planItems = $operation->items()
+            ->withSum('dischargeItems as registado', 'quantidade')
+            ->withSum('dischargeItems as confirmado', 'quantidade_confirmada')
+            ->get();
+
         return view('operations.report-cargas', [
+            'planItems'  => $planItems,
             'operation'  => $operation,
             'discharges' => $rows,
             'porTransp'  => $porTransp,

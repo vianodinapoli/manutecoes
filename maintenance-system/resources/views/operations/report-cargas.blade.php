@@ -162,9 +162,62 @@
         </div>
     </div>
 
+    {{-- 3. PLANO POR PRODUTO (igual à página da operação) --}}
+    @php
+        $tonDe = fn ($pi, $qtd) => $pi->unidade === 'saco'
+            ? ((float) $qtd * (float) $pi->peso_unitario_kg) / 1000
+            : (float) $qtd;
+        $esperadoPlano = $planItems->sum(fn ($pi) => $tonDe($pi, $pi->quantidade));
+        $esperado = $esperadoPlano > 0 ? round($esperadoPlano, 3) : (float) $operation->quantidade_esperada;
+        $recebido = round($planItems->sum(fn ($pi) => $tonDe($pi, $pi->registado ?? 0)), 3);
+        $faltaT   = round($esperado - $recebido, 3);
+        $pctOp    = $esperado > 0 ? round($recebido / $esperado * 100, 1) : 0;
+    @endphp
+    <div class="sec">
+        <h2><span>3</span>Plano por produto</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Produto</th>
+                    <th class="r">Plano</th>
+                    <th class="r">No porto</th>
+                    <th class="r">Confirmado</th>
+                    <th class="r">Falta lançar</th>
+                    <th class="c">Lançado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($planItems as $pi)
+                @php
+                    $reg = (float) ($pi->registado ?? 0);
+                    $conf = (float) ($pi->confirmado ?? 0);
+                    $sal = round((float) $pi->quantidade - $reg, 3);
+                    $pp  = $pi->quantidade > 0 ? round($reg / $pi->quantidade * 100, 1) : 0;
+                @endphp
+                <tr>
+                    <td><b>{{ $pi->nome }}</b>
+                        <span class="mut">@if($pi->unidade === 'saco') sacos de {{ $q($pi->peso_unitario_kg) }} kg @else a granel @endif</span></td>
+                    <td class="r">{{ $q($pi->quantidade) }} {{ $pi->unidade_label }}</td>
+                    <td class="r">{{ $q($reg) }}</td>
+                    <td class="r" style="color:#198754;">{{ $q($conf) }}</td>
+                    <td class="r {{ $sal > 0 ? 'neg' : '' }}" style="font-weight:700;{{ $sal > 0 ? '' : 'color:#198754;' }}">{{ $q($sal) }}</td>
+                    <td class="c">{{ $n($pp, 1) }}%</td>
+                </tr>
+                @empty
+                <tr><td colspan="6" class="c mut">A operação não tem plano por produto.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+        <div class="nota">
+            <b>{{ $n($recebido, 1) }} t</b> descarregadas (sacos × kg por saco do BL) de {{ $n($esperado, 1) }} t esperadas ({{ $n($pctOp, 1) }}%) ·
+            {{ $faltaT > 0 ? 'Faltam ' . $n($faltaT, 1) . ' t' : ($faltaT < 0 ? 'Excesso de ' . $n(abs($faltaT), 1) . ' t' : 'Quantidade completa') }}.
+            Toda a operação, sem os filtros. “Confirmado” = quantidade confirmada na balança (camiões confirmados e a pesar).
+        </div>
+    </div>
+
     {{-- 3. POR TRANSPORTADORA --}}
     <div class="sec">
-        <h2><span>3</span>Por transportadora</h2>
+        <h2><span>4</span>Por transportadora</h2>
         <table>
             <thead>
                 <tr>
@@ -232,7 +285,7 @@
 
     {{-- 4. DETALHE --}}
     <div>
-        <h2><span>4</span>Detalhe das cargas ({{ $discharges->count() }})</h2>
+        <h2><span>5</span>Detalhe das cargas ({{ $discharges->count() }})</h2>
         <table>
             <thead>
                 <tr>
