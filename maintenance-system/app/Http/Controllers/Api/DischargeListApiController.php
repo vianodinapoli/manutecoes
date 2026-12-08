@@ -46,7 +46,7 @@ class DischargeListApiController extends Controller
 
         $porPagina = in_array((int) $request->query('pp'), [15, 30, 50], true) ? (int) $request->query('pp') : 15;
 
-        $p = $q->with('editor')->orderByDesc('id')->paginate($porPagina);
+        $p = $q->with('editor')->orderByDesc('id')->paginate($porPagina, ['*'], 'page', max(1, (int) $request->query('pagina', $request->query('page', 1))));
 
                 $data = $p->getCollection()->map(function ($d) {
             // O atraso só conta depois de sair do porto (Carregado ainda não saiu).
