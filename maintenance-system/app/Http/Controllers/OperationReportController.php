@@ -74,31 +74,47 @@ class OperationReportController extends Controller
         // confirmada de cada um nos camiões do intervalo.
         $linhas = $confirmados->flatMap(fn ($d) => $d->items);
 
-        $produtos = $operation->items()->get()->map(function ($p) use ($linhas) {
+        // Lançado no porto (hora de carregamento; se faltar, a do registo):
+        // no intervalo e acumulado até ao fim do intervalo.
+        $tD = (new \App\Models\Discharge)->getTable();
+        $tI = (new \App\Models\DischargeItem)->getTable();
+        $horaPorto = "COALESCE($tD.carregado_em, $tD.created_at)";
+        $porto = fn ($ate2, $de2 = null) => \App\Models\DischargeItem::query()
+            ->join($tD, "$tD.id", '=', "$tI.discharge_id")
+            ->where("$tD.operation_id", $operation->id)
+            ->whereRaw("$horaPorto <= ?", [$ate2])
+            ->when($de2, fn ($w) => $w->whereRaw("$horaPorto >= ?", [$de2]))
+            ->selectRaw("$tI.operation_item_id as id, SUM($tI.quantidade) as q")
+            ->groupBy("$tI.operation_item_id")
+            ->pluck('q', 'id');
+        $portoIntervalo = $porto($ate, $de);
+        $portoAcumulado = $porto($ate);
+
+        $produtos = $operation->items()->get()->map(function ($p) use ($linhas, $portoIntervalo, $portoAcumulado) {
             $qtd = $linhas
-                ->filter(function ($i) use ($p) {
-                    // Liga a linha do camião ao produto do plano (tenta os nomes de coluna mais comuns).
-                    $ref = data_get($i, 'operation_item_id')
-                        ?? data_get($i, 'discharge_operation_item_id')
-                        ?? data_get($i, 'item_id');
+                ->filter(fn ($i) => (int) $i->operation_item_id === (int) $p->id)
+                ->sum(fn ($i) => (float) ($i->quantidade_confirmada ?? $i->quantidade ?? 0));
 
-                    return $ref !== null
-                        ? (int) $ref === (int) $p->id
-                        : data_get($i, 'nome') === $p->nome;
-                })
-                ->sum(fn ($i) => (float) (data_get($i, 'quantidade_confirmada') ?? data_get($i, 'quantidade') ?? 0));
-
-            // Peso pelo plano: sacos × kg de cada saco (tonelada = 1000 kg)
-            $kg = ($p->unidade ?? null) === 'tonelada' ? 1000.0 : (float) ($p->peso_unitario_kg ?? 0);
+            // Peso pelo plano: sacos × kg de cada saco (a granel já está em toneladas)
+            $kg = $p->unidade === 'saco' ? (float) $p->peso_unitario_kg : 1000.0;
+            $plano = (float) $p->quantidade;
+            $acum = (float) ($portoAcumulado[$p->id] ?? 0);
 
             return [
+                'id'            => $p->id,
                 'nome'          => $p->nome,
                 'unidade'       => $p->unidade,
-                'unidade_label' => $p->unidade_label
-                    ?? (($p->unidade ?? null) === 'tonelada' ? 'toneladas' : 'sacos'),
-                'quantidade'    => round($qtd, 3),
+                'unidade_label' => $p->unidade_label ?? ($p->unidade === 'saco' ? 'sacos' : 'toneladas'),
                 'kg_unidade'    => $kg,
+                'plano'         => round($plano, 3),
+                'porto'         => round((float) ($portoIntervalo[$p->id] ?? 0), 3),
+                'porto_acumulado' => round($acum, 3),
+                'quantidade'    => round($qtd, 3),          // confirmado no intervalo
+                'falta'         => round($plano - $acum, 3), // por lançar até ao fim do intervalo
                 'peso_kg'       => round($qtd * $kg, 3),
+                'plano_ton'     => round($plano * $kg / 1000, 3),
+                'porto_ton'     => round((float) ($portoIntervalo[$p->id] ?? 0) * $kg / 1000, 3),
+                'acumulado_ton' => round($acum * $kg / 1000, 3),
             ];
         })->values();
 
@@ -120,6 +136,10 @@ class OperationReportController extends Controller
             'produtos' => $produtos,
             // Recebido pelo plano (soma de quantidade × kg de cada produto), para comparar com a balança
             'recebido_plano_ton' => round($produtos->sum('peso_kg') / 1000, 3),
+            // Lançado no porto, pelo plano (sacos × kg do BL)
+            'porto_ton'      => round($produtos->sum('porto_ton'), 3),
+            'acumulado_ton'  => round($produtos->sum('acumulado_ton'), 3),
+            'plano_ton'      => round($produtos->sum('plano_ton'), 3),
         ];
 
         // Exportar para Excel: o mesmo balanço, organizado em folhas.
