@@ -46,6 +46,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'ultimo_acesso' => 'datetime',
             'password' => 'hashed',
             'avisos_sempre' => 'array',
         ];

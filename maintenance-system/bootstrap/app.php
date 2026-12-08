@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     // Conta de visita: só leitura, no site e na API do tablet
     $middleware->appendToGroup('web', \App\Http\Middleware\SoVer::class);
     $middleware->appendToGroup('api', \App\Http\Middleware\SoVer::class);
+    // Último acesso de cada pessoa (ponto verde na lista de utilizadores)
+    $middleware->appendToGroup('web', \App\Http\Middleware\RegistarAcesso::class);
+    $middleware->appendToGroup('api', \App\Http\Middleware\RegistarAcesso::class);
 
     $middleware->alias([
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
