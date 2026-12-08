@@ -705,6 +705,14 @@
             </x-nav-link>
             @endcan
 
+            {{-- Presenças --}}
+            @can('acesso presencas')
+            <x-nav-link :href="route('presencas.index')" :active="request()->routeIs('presencas.*')" class="nav-item">
+                <i class="fas fa-id-badge ni-icon"></i>
+                <span class="ni-text">Presenças</span>
+            </x-nav-link>
+            @endcan
+
             {{-- Descarga / Navio --}}
             @canany(['acesso discharges', 'dashboard descargas', 'dashboard saidas', 'acesso saidas', 'acesso contentores', 'acesso arquivo'])
             @php

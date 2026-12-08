@@ -167,6 +167,37 @@ Route::middleware('auth')->group(function () {
         Route::get('/{motorista}/passaporte',   [\App\Http\Controllers\MotoristaController::class, 'passaporte'])->name('passaporte');
         Route::get('/{motorista}/foto',         [\App\Http\Controllers\MotoristaController::class, 'foto'])->name('foto');
     });
+    // Presenças: cartões de acesso com QR, mapa mensal, férias e bafómetro
+    Route::middleware('permission:acesso presencas')->prefix('presencas')->name('presencas.')->group(function () {
+        $P = \App\Http\Controllers\Presencas\PresencaController::class;
+        $M = \App\Http\Controllers\Presencas\PresencaMapaController::class;
+        $B = \App\Http\Controllers\Presencas\PresencaBafometroController::class;
+        Route::get('/',                              [$P, 'index'])->name('index');
+        Route::get('/pessoas',                       [$P, 'pessoas'])->name('pessoas');
+        Route::post('/pessoas',                      [$P, 'storePessoa'])->name('pessoas.store');
+        Route::get('/pessoas/{pessoa}',              [$P, 'ficha'])->name('pessoas.ficha');
+        Route::put('/pessoas/{pessoa}',              [$P, 'updatePessoa'])->name('pessoas.update');
+        Route::post('/pessoas/{pessoa}/toggle',      [$P, 'toggle'])->name('pessoas.toggle');
+        Route::post('/pessoas/{pessoa}/novo-cartao', [$P, 'novoCartao'])->name('pessoas.novo-cartao');
+        Route::post('/pessoas/{pessoa}/registar',    [$P, 'registarManual'])->name('pessoas.registar');
+        Route::get('/pessoas/{pessoa}/foto',         [$P, 'foto'])->name('pessoas.foto');
+        Route::put('/registos/{registo}',            [$P, 'corrigirRegisto'])->name('registos.corrigir');
+        Route::get('/cartoes',                       [$P, 'cartoes'])->name('cartoes');
+        Route::get('/empresas',                      [$P, 'empresas'])->name('empresas');
+        Route::post('/empresas',                     [$P, 'storeEmpresa'])->name('empresas.store');
+        Route::put('/empresas/{empresa}',            [$P, 'updateEmpresa'])->name('empresas.update');
+        Route::get('/mapa',                          [$M, 'mapa'])->name('mapa');
+        Route::get('/mapa/pdf',                      [$M, 'pdf'])->name('mapa.pdf');
+        Route::get('/mapa/excel',                    [$M, 'excel'])->name('mapa.excel');
+        Route::post('/notas',                        [$M, 'nota'])->name('notas');
+        Route::post('/ausencias',                    [$M, 'storeAusencia'])->name('ausencias.store');
+        Route::delete('/ausencias/{ausencia}',       [$M, 'destroyAusencia'])->name('ausencias.destroy');
+        Route::get('/bafometro',                     [$B, 'index'])->name('bafometro');
+        Route::post('/bafometro',                    [$B, 'store'])->name('bafometro.store');
+        Route::get('/bafometro/{teste}/auto',        [$B, 'auto'])->name('bafometro.auto');
+        Route::post('/bafometro/{teste}/documento',  [$B, 'documento'])->name('bafometro.documento');
+        Route::get('/bafometro/{teste}/documento',   [$B, 'verDocumento'])->name('bafometro.ver-documento');
+    });
     Route::middleware('permission:combustivel frota')->group(function () {
         Route::get('/combustivel/equipamentos',               [FuelEquipamentoController::class, 'index'])->name('fuel.equipamentos');
         Route::get('/combustivel/equipamentos/modelo',        [FuelEquipamentoController::class, 'modelo'])->name('fuel.equipamentos.modelo');

@@ -42,6 +42,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/requisitions/{id}', [RequisitionController::class, 'show']);
     });
 
+    // Presenças: ler cartões de acesso no tablet
+    Route::middleware('can:presencas tablet')->prefix('presencas')->group(function () {
+        Route::post('/scan', [\App\Http\Controllers\Api\PresencaApiController::class, 'scan']);
+        Route::get('/hoje', [\App\Http\Controllers\Api\PresencaApiController::class, 'hoje']);
+        Route::post('/registos/{registo}/viatura', [\App\Http\Controllers\Api\PresencaApiController::class, 'viatura']);
+        Route::post('/bafometro', [\App\Http\Controllers\Api\PresencaApiController::class, 'bafometro']);
+    });
+
     // Operações e descargas (mesma permissão que as páginas web)
     Route::middleware('can:acesso discharges')->group(function () {
         Route::get('/operations', [DischargeApiController::class, 'operations']);

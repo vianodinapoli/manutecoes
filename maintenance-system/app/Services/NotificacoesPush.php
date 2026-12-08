@@ -29,6 +29,7 @@ class NotificacoesPush
         'pedidos_combustivel' => 'Pedidos de combustível (novo, aprovado, recusado, abastecido)',
         'descargas'           => 'Descargas de navio (início e fim da operação, saída do porto, atrasos, concluídas, conferir turno)',
         'pedidos_internos'    => 'Pedidos internos (novos, compras, mensagens)',
+        'presencas'           => 'Presenças (atrasos e testes de bafómetro positivos)',
     ];
 
     public function configurado(): bool
@@ -245,6 +246,17 @@ class NotificacoesPush
             'url'    => "/operacoes/{$op->id}",
             'tag'    => "turno-{$op->id}",
         ], 'descargas');
+    }
+
+    /** Presenças: atraso ou bafómetro positivo → quem tem a página Presenças (e os super-admins). */
+    public function presenca(string $titulo, array $corpo, string $tag, string $url = '/presencas'): int
+    {
+        return $this->enviar(fn () => $this->aparelhosCom('acesso presencas'), [
+            'titulo' => $titulo,
+            'corpo'  => mb_substr(implode(' · ', array_filter($corpo)), 0, 250),
+            'url'    => $url,
+            'tag'    => $tag,
+        ], 'presencas');
     }
 
     /** Teste para os aparelhos de um utilizador. Devolve quantos receberam. */

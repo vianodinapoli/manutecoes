@@ -50,6 +50,10 @@ class Paginas
             'emitir requisicoes'   => ['label' => 'Emitir Requisições', 'icon' => 'fa-file-arrow-up', 'rota' => null],
             'requisicoes-material' => ['label' => 'Requisições de Material', 'icon' => 'fa-dolly', 'rota' => 'requisicoes-material.index'],
         ],
+        'Presenças' => [
+            'acesso presencas' => ['label' => 'Presenças e cartões de acesso (central)', 'icon' => 'fa-id-badge', 'rota' => 'presencas.index'],
+            'presencas tablet' => ['label' => 'Ler cartões de acesso (tablet)', 'icon' => 'fa-qrcode', 'rota' => null],
+        ],
         'Contabilidade' => [
             'acesso caixa' => ['label' => 'Caixa e Bancos', 'icon' => 'fa-cash-register', 'rota' => 'caixa.index'],
         ],
