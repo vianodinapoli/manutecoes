@@ -51,13 +51,13 @@
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <label class="small fw-bold text-muted">Motorista</label>
-            <input type="text" name="motorista" class="form-control @error('motorista') is-invalid @enderror"
+            <input type="text" name="motorista" id="ed_motorista" class="form-control @error('motorista') is-invalid @enderror"
                    value="{{ old('motorista', $discharge->motorista) }}" required>
             @error('motorista')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-md-4">
             <label class="small fw-bold text-muted">Matrícula</label>
-            <input type="text" name="matricula" class="form-control @error('matricula') is-invalid @enderror"
+            <input type="text" name="matricula" id="ed_matricula" class="form-control @error('matricula') is-invalid @enderror"
                    value="{{ old('matricula', $discharge->matricula) }}" required>
             @error('matricula')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
@@ -288,6 +288,7 @@
     </div>
 </form>
 
+@include('discharges._sugestao_matricula', ['p' => 'ed', 'operation' => $operation, 'excluir' => $discharge->id])
 <script>
 function edSet(btn, n) {
     btn.closest('.input-group').querySelector('.ed-qtd').value = n;

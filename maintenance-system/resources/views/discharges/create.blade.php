@@ -58,13 +58,13 @@
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <label class="small fw-bold text-muted">Motorista</label>
-            <input type="text" name="motorista" class="form-control @error('motorista') is-invalid @enderror"
+            <input type="text" name="motorista" id="cr_motorista" class="form-control @error('motorista') is-invalid @enderror"
                    value="{{ old('motorista') }}" placeholder="Nome completo" required>
             @error('motorista')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-md-4">
             <label class="small fw-bold text-muted">Matrícula</label>
-            <input type="text" name="matricula" class="form-control @error('matricula') is-invalid @enderror"
+            <input type="text" name="matricula" id="cr_matricula" class="form-control @error('matricula') is-invalid @enderror"
                    value="{{ old('matricula') }}" placeholder="Ex: MZB-1234-A" required>
             @error('matricula')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
@@ -280,6 +280,7 @@
     </div>
 </form>
 
+@include('discharges._sugestao_matricula', ['p' => 'cr', 'operation' => $operation])
 <script>
 function crSet(btn, n) {
     btn.closest('.input-group').querySelector('.cr-qtd').value = n;

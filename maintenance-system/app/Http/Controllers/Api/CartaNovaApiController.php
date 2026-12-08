@@ -145,6 +145,44 @@ public function pesquisar(Request $request, DischargeOperation $operation): Json
         ])
         ->values();
 
+    // Desktop (historico=1): junta os camiões que já fizeram viagens nesta operação e,
+    // para cada matrícula, os dados da última viagem (transportadora, atrelado, ...).
+    if ($request->boolean('historico')) {
+        $excluir = (int) $request->query('excluir');
+        $viagens = $operation->discharges()
+            ->when($excluir, fn ($w) => $w->where('id', '!=', $excluir))
+            ->orderByDesc('id')
+            ->get(['id', 'matricula', 'motorista', 'transportadora', 'tipo_atrelado', 'matricula_atrelado_1', 'matricula_atrelado_2'])
+            ->filter(fn ($d) => str_contains(CartaNovaCamiao::normalizarMatricula($d->matricula), $q))
+            ->unique(fn ($d) => CartaNovaCamiao::normalizarMatricula($d->matricula));
+
+        $ultima = $viagens->keyBy(fn ($d) => CartaNovaCamiao::normalizarMatricula($d->matricula))
+            ->map(fn ($d) => [
+                'motorista'            => $d->motorista,
+                'transportadora'       => $d->transportadora,
+                'tipo_atrelado'        => $d->tipo_atrelado,
+                'matricula_atrelado_1' => $d->matricula_atrelado_1,
+                'matricula_atrelado_2' => $d->matricula_atrelado_2,
+            ]);
+
+        $naLista = $resultados->map(fn ($r) => CartaNovaCamiao::normalizarMatricula($r['matricula']))->all();
+
+        $resultados = $resultados
+            ->map(fn ($r) => $r + ['ultima' => $ultima[CartaNovaCamiao::normalizarMatricula($r['matricula'])] ?? null])
+            ->concat(
+                $viagens->reject(fn ($d) => in_array(CartaNovaCamiao::normalizarMatricula($d->matricula), $naLista, true))
+                    ->take(15)
+                    ->map(fn ($d) => [
+                        'matricula'      => $d->matricula,
+                        'nome_completo'  => $d->motorista,
+                        'carta_conducao' => null,
+                        'do_numero'      => null,
+                        'ultima'         => $ultima[CartaNovaCamiao::normalizarMatricula($d->matricula)],
+                    ])
+            )
+            ->values();
+    }
+
     return response()->json(['resultados' => $resultados]);
 }
 }

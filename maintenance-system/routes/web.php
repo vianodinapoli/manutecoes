@@ -242,6 +242,7 @@ Route::middleware('auth')->group(function () {
 Route::get('operations/{operation}/carta-nova', [CartaNovaApiController::class, 'index'])->name('operations.carta-nova.index');
 Route::post('operations/{operation}/carta-nova', [CartaNovaApiController::class, 'store'])->name('operations.carta-nova.store');
 Route::get('operations/{operation}/carta-nova/verificar', [CartaNovaApiController::class, 'verificar'])->name('operations.carta-nova.verificar');
+Route::get('operations/{operation}/carta-nova/pesquisar', [CartaNovaApiController::class, 'pesquisar'])->name('operations.carta-nova.pesquisar');
 Route::delete('operations/{operation}/carta-nova/{cartaNova}', [CartaNovaApiController::class, 'destroy'])->name('operations.carta-nova.destroy');
 
     });
