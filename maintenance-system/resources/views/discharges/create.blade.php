@@ -36,37 +36,20 @@
         <div><b style="color:#0f172a;">Lançado directamente da Central.</b> Não passa pela saída do porto e leva essa nota. Sem pesos ou com os dois pesos fica logo concluído; só com o peso cheio fica «A pesar» até pesar o vazio. As horas ficam registadas e os telemóveis são avisados. A assinatura e os pesos são opcionais.</div>
     </div>
 
-    {{-- Identificação --}}
-    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-card-list me-1"></i> Identificação</h6>
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Data</label>
-            <input type="date" name="data" class="form-control @error('data') is-invalid @enderror"
-                   value="{{ old('data', date('Y-m-d')) }}" required>
-            @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Número de Guia</label>
-            <input type="text" name="numero_guia" class="form-control @error('numero_guia') is-invalid @enderror"
-                   value="{{ old('numero_guia') }}" placeholder="Ex: GU-2026-001" required>
-            @error('numero_guia')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-    </div>
-
     {{-- Transporte --}}
     <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-truck me-1"></i> Transporte</h6>
     <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted">Matrícula</label>
+            <input type="text" name="matricula" id="cr_matricula" autofocus class="form-control @error('matricula') is-invalid @enderror"
+                   value="{{ old('matricula') }}" placeholder="Ex: MZB-1234-A" required>
+            @error('matricula')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
         <div class="col-md-4">
             <label class="small fw-bold text-muted">Motorista</label>
             <input type="text" name="motorista" id="cr_motorista" class="form-control @error('motorista') is-invalid @enderror"
                    value="{{ old('motorista') }}" placeholder="Nome completo" required>
             @error('motorista')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Matrícula</label>
-            <input type="text" name="matricula" id="cr_matricula" class="form-control @error('matricula') is-invalid @enderror"
-                   value="{{ old('matricula') }}" placeholder="Ex: MZB-1234-A" required>
-            @error('matricula')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-md-4">
             @php
@@ -142,6 +125,23 @@
                    class="form-control text-uppercase @error('matricula_atrelado_2') is-invalid @enderror"
                    value="{{ old('matricula_atrelado_2') }}">
             @error('matricula_atrelado_2')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+    </div>
+
+    {{-- Identificação --}}
+    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3"><i class="bi bi-card-list me-1"></i> Identificação</h6>
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted">Data</label>
+            <input type="date" name="data" class="form-control @error('data') is-invalid @enderror"
+                   value="{{ old('data', date('Y-m-d')) }}" required>
+            @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted">Número de Guia</label>
+            <input type="text" name="numero_guia" class="form-control @error('numero_guia') is-invalid @enderror"
+                   value="{{ old('numero_guia') }}" placeholder="Ex: GU-2026-001" required>
+            @error('numero_guia')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
     </div>
 

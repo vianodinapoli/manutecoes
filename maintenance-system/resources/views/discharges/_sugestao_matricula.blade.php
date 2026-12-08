@@ -115,6 +115,14 @@
         else if (e.key === 'Enter' && ativo >= 0) { escolher(itens[ativo]); e.preventDefault(); }
         else if (e.key === 'Escape') { fechar(); }
     });
+    // No registo, a matrícula é o primeiro campo: o cursor fica logo nela ao abrir o formulário
+    if (inp.hasAttribute('autofocus')) {
+        const modal = inp.closest('.modal');
+        const focar = () => { if (!inp.value) inp.focus(); };
+        if (modal) modal.addEventListener('shown.bs.modal', focar, { once: true });
+        setTimeout(focar, 400);
+    }
+
     lista.addEventListener('mousedown', (e) => e.preventDefault()); // o campo não perde o foco
     lista.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-i]');

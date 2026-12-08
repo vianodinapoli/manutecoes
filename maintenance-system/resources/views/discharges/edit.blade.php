@@ -29,37 +29,20 @@
         <i class="bi bi-ship me-1"></i>Operação <strong>{{ $operation->navio }}</strong> · {{ $operation->empresa }}
     </div>
 
-    {{-- Identificação --}}
-    <h6 class="fw-bold text-warning border-bottom pb-2 mb-3"><i class="bi bi-card-list me-1"></i> Identificação</h6>
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Data</label>
-            <input type="date" name="data" class="form-control @error('data') is-invalid @enderror"
-                   value="{{ old('data', $discharge->data->format('Y-m-d')) }}" required>
-            @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Número de Guia</label>
-            <input type="text" name="numero_guia" class="form-control @error('numero_guia') is-invalid @enderror"
-                   value="{{ old('numero_guia', $discharge->numero_guia) }}" required>
-            @error('numero_guia')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
-    </div>
-
     {{-- Transporte --}}
     <h6 class="fw-bold text-warning border-bottom pb-2 mb-3"><i class="bi bi-truck me-1"></i> Transporte</h6>
     <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <label class="small fw-bold text-muted">Motorista</label>
-            <input type="text" name="motorista" id="ed_motorista" class="form-control @error('motorista') is-invalid @enderror"
-                   value="{{ old('motorista', $discharge->motorista) }}" required>
-            @error('motorista')<div class="invalid-feedback">{{ $message }}</div>@enderror
-        </div>
         <div class="col-md-4">
             <label class="small fw-bold text-muted">Matrícula</label>
             <input type="text" name="matricula" id="ed_matricula" class="form-control @error('matricula') is-invalid @enderror"
                    value="{{ old('matricula', $discharge->matricula) }}" required>
             @error('matricula')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted">Motorista</label>
+            <input type="text" name="motorista" id="ed_motorista" class="form-control @error('motorista') is-invalid @enderror"
+                   value="{{ old('motorista', $discharge->motorista) }}" required>
+            @error('motorista')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-md-4">
             @php
@@ -135,6 +118,23 @@
                    class="form-control text-uppercase @error('matricula_atrelado_2') is-invalid @enderror"
                    value="{{ old('matricula_atrelado_2', $discharge->matricula_atrelado_2) }}">
             @error('matricula_atrelado_2')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+    </div>
+
+    {{-- Identificação --}}
+    <h6 class="fw-bold text-warning border-bottom pb-2 mb-3"><i class="bi bi-card-list me-1"></i> Identificação</h6>
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted">Data</label>
+            <input type="date" name="data" class="form-control @error('data') is-invalid @enderror"
+                   value="{{ old('data', $discharge->data->format('Y-m-d')) }}" required>
+            @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-4">
+            <label class="small fw-bold text-muted">Número de Guia</label>
+            <input type="text" name="numero_guia" class="form-control @error('numero_guia') is-invalid @enderror"
+                   value="{{ old('numero_guia', $discharge->numero_guia) }}" required>
+            @error('numero_guia')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
     </div>
 
