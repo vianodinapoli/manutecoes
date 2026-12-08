@@ -199,6 +199,7 @@ class DischargeApiController extends Controller
             'esperado_ton'    => (float) $op->quantidade_esperada,
             'recebido_ton'    => round($recebido / 1000, 3),
             'camioes_count'   => $camioes,
+            'camioes_distintos' => \App\Models\Discharge::camioesDistintos($op->discharges()->get(['id', 'matricula'])),
             'pendentes_count' => $pendentes,
             'pendente_desde'  => $ts ? $ts * 1000 : null,
             'transportadoras' => collect($op->transportadoras ?? [])->pluck('nome')->values(),

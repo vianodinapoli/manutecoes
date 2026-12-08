@@ -374,6 +374,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
             <span><i class="bi bi-receipt"></i>Factura: <b>{{ $operation->factura ?: '-' }}</b></span>
             <span><i class="bi bi-building"></i>Empresa: <b>{{ $operation->empresa }}</b></span>
             <span><i class="bi bi-truck"></i>Camiões registados: <b>{{ $discharges->count() }}</b></span>
+            @php $camDistintos = \App\Models\Discharge::camioesDistintos($discharges); @endphp
+            <span title="Matrículas sem repetir: cada camião conta uma vez, mesmo que tenha feito várias viagens"><i class="bi bi-truck-front"></i>Camiões diferentes: <b>{{ $camDistintos }}</b>@if($discharges->count() > $camDistintos) <span style="color:#94a3b8">({{ $discharges->count() - $camDistintos }} viagens repetidas)</span>@endif</span>
             @if($operation->cartasNovas->isNotEmpty())<span title="Listas de camiões (DO) carregadas"><i class="bi bi-list-ol"></i>DO: <b>{{ $operation->cartasNovas->map(fn ($c) => $c->do_numero . ($c->total_camioes ? ' (' . $c->total_camioes . ' na lista)' : ''))->implode(' · ') }}</b></span>@endif
             @if($dtChegada)<span><i class="bi bi-calendar-event"></i>Chegada: <b>{{ $dtChegada->format('d/m/Y') }}</b></span>@endif
             @if($dtInicio)<span><i class="bi bi-play-circle"></i>Iniciada: <b>{{ $dtInicio->format('d/m/Y H:i') }}</b></span>@endif

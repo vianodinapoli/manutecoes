@@ -248,6 +248,22 @@ class Discharge extends Model
     /** Limite de sacos de um atrelado normal. Acima disto é "link". */
     public const LIMITE_ATRELADO_NORMAL = 24;
 
+    /** Matrícula normalizada para comparar camiões: sem espaços, hífenes nem pontos, em maiúsculas. */
+    public static function chaveMatricula(?string $m): string
+    {
+        return mb_strtoupper(preg_replace('/[\s.\-]+/u', '', (string) $m));
+    }
+
+    /** Número de camiões diferentes (matrículas sem repetir) numa lista de descargas. */
+    public static function camioesDistintos(iterable $descargas): int
+    {
+        return collect($descargas)
+            ->map(fn ($d) => static::chaveMatricula($d->matricula))
+            ->filter()
+            ->unique()
+            ->count();
+    }
+
     /** Matrículas dos atrelados, juntas (ex.: "ABC 123 / DEF 456"); null se não houver. */
     public function matriculasAtrelados(): ?string
     {
