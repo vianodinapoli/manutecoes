@@ -892,6 +892,16 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
 
                     <div class="row g-2">
 
+                        {{-- Observações escritas no tablet (porto): ajudam a justificar o atraso --}}
+                        <div class="col-12 d-none" id="blocoObsTablet">
+                            <div class="p-2 rounded" style="background:#f1f5f9;border:1px solid #e2e8f0;font-size:.74rem;color:#0f172a;">
+                                <div class="fw-bold" style="font-size:.7rem;color:#475569;text-transform:uppercase;letter-spacing:.3px;">
+                                    <i class="bi bi-chat-left-text me-1"></i>Observações do tablet
+                                </div>
+                                <div id="obsTabletTexto" style="white-space:pre-line;"></div>
+                            </div>
+                        </div>
+
                         {{-- Justificação do atraso: só aparece com sinal vermelho --}}
                         <div class="col-12 d-none" id="blocoJustificacao">
                             <div class="p-2 rounded" style="background:#fdecea;border:1px solid #f5c2c0;">
@@ -1120,6 +1130,9 @@ $(document).ready(function(){
         $('#peso_bruto').val(b.attr('data-bruto') || '');
         $('#tara').val(b.attr('data-tara') || '');
         $('#obs_balanca').val(b.attr('data-obs') || '');
+        const obsTablet = (b.attr('data-obs') || '').trim();
+        $('#obsTabletTexto').text(obsTablet);
+        $('#blocoObsTablet').toggleClass('d-none', !obsTablet);
         $('#net_weight_calc,#transport_time_calc').val('');
         $('#balanca-status').html('');
         $('#divergence_alert').addClass('d-none');

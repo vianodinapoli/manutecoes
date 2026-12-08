@@ -45,6 +45,12 @@
         @endif
     </div>
 
+    @if($discharge->observacoes)
+        <div class="mb-3 p-2 rounded" style="background:#f1f5f9;border:1px solid #e2e8f0;font-size:.74rem;white-space:pre-line;">
+            <div class="fw-bold" style="font-size:.66rem;color:#475569;text-transform:uppercase;"><i class="bi bi-chat-left-text me-1"></i>Observações</div>{{ $discharge->observacoes }}
+        </div>
+    @endif
+
     @if($discharge->atrasoJustificado())
         <div class="mb-3 p-2 rounded" style="background:#fdecea;border:1px solid #f5c2c0;font-size:.74rem;">
             <div class="fw-bold text-danger">
@@ -111,12 +117,6 @@
     @if($discharge->ticket_balanca)
         <div class="mb-3 p-2 rounded" style="background:#f8fafc;font-size:.74rem;">
             <i class="bi bi-receipt me-1"></i>Ticket balança: <b>{{ $discharge->ticket_balanca }}</b>
-        </div>
-    @endif
-
-    @if($discharge->observacoes)
-        <div class="mb-3 p-2 rounded" style="background:#f8fafc;font-size:.74rem;">
-            <i class="bi bi-chat-left-text me-1"></i>{{ $discharge->observacoes }}
         </div>
     @endif
 
