@@ -88,11 +88,17 @@ class OperationReportController extends Controller
                 })
                 ->sum(fn ($i) => (float) (data_get($i, 'quantidade_confirmada') ?? data_get($i, 'quantidade') ?? 0));
 
+            // Peso pelo plano: sacos × kg de cada saco (tonelada = 1000 kg)
+            $kg = ($p->unidade ?? null) === 'tonelada' ? 1000.0 : (float) ($p->peso_unitario_kg ?? 0);
+
             return [
                 'nome'          => $p->nome,
+                'unidade'       => $p->unidade,
                 'unidade_label' => $p->unidade_label
                     ?? (($p->unidade ?? null) === 'tonelada' ? 'toneladas' : 'sacos'),
                 'quantidade'    => round($qtd, 3),
+                'kg_unidade'    => $kg,
+                'peso_kg'       => round($qtd * $kg, 3),
             ];
         })->values();
 
@@ -112,6 +118,8 @@ class OperationReportController extends Controller
             'divergencias' => $divergencias,
 
             'produtos' => $produtos,
+            // Recebido pelo plano (soma de quantidade × kg de cada produto), para comparar com a balança
+            'recebido_plano_ton' => round($produtos->sum('peso_kg') / 1000, 3),
         ];
 
         // Exportar para Excel: o mesmo balanço, organizado em folhas.
