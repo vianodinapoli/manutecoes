@@ -650,14 +650,14 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     $minSla = $desde ? max(0, (int) $desde->diffInMinutes(now(), false)) : null;
                     $sla    = $minSla === null ? '' : ($d->nivelAtraso($minSla) ?: 'ok');
 
-                    // Ordenação: por atender primeiro (em trânsito, a pesar, pendente, carregado), confirmados no fim.
+                    // Ordenação: a pesar, em trânsito, carregados e por fim confirmados.
                     // Dentro de cada grupo: os mais antigos primeiro; nos confirmados, os mais recentes primeiro.
                     $prioridade = match($d->status){
-                        'in_transit' => 1,
-                        'weighing'   => 2,
-                        'pending'    => 3,
-                        'loaded'     => 4,
-                        'confirmed'  => 5,
+                        'weighing'   => 1,
+                        'in_transit' => 2,
+                        'pending'    => 2,
+                        'loaded'     => 3,
+                        'confirmed'  => 4,
                         default      => 3,
                     };
                     $chaveOrdem = $prioridade * 10000000
@@ -1100,7 +1100,7 @@ function esc(s){
 $(document).ready(function(){
     dtTable = $('#dTable').DataTable({
         language:{ url:'{{ asset('vendor/datatables/pt-PT.json') }}' },
-        // Por atender primeiro (em trânsito, a pesar, pendente, carregado); confirmados no fim
+        // A pesar, em trânsito, carregados e por fim confirmados (data-order da coluna Estado)
         order:[[7,'asc']],
         columnDefs:[{ orderable:false, targets:[8] }],
         pageLength:15,
