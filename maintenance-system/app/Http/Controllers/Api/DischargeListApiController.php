@@ -46,7 +46,7 @@ class DischargeListApiController extends Controller
 
         $porPagina = in_array((int) $request->query('pp'), [15, 30, 50], true) ? (int) $request->query('pp') : 15;
 
-        $p = $q->with('editor')->orderByDesc('id')->paginate($porPagina, ['*'], 'page', max(1, (int) $request->query('pagina', $request->query('page', 1))));
+        $p = $q->with(['editor', 'items.operationItem'])->orderByDesc('id')->paginate($porPagina, ['*'], 'page', max(1, (int) $request->query('pagina', $request->query('page', 1))));
 
                 $data = $p->getCollection()->map(function ($d) {
             // O atraso só conta depois de sair do porto (Carregado ainda não saiu).
@@ -66,6 +66,11 @@ class DischargeListApiController extends Controller
                 'matricula_atrelado_2'=> $d->matricula_atrelado_2,
                 'status'              => $d->status,
                 'total_sacos'         => (int) $d->total_sacos,
+                // tipo de carga (produtos com quantidade, ex. «ALTA» ou «ALTA / BAIXA»)
+                'tipo_carga'          => $d->items
+                    ->filter(fn ($i) => (float) ($i->quantidade_confirmada ?? $i->quantidade) > 0)
+                    ->map(fn ($i) => $i->operationItem?->nome)
+                    ->filter()->unique()->implode(' / ') ?: null,
                 'peso_total_estimado' => (float) $d->peso_total_estimado,
                 // pesagem na balança (null enquanto não pesar)
                 'peso_bruto'          => $d->peso_bruto !== null ? (float) $d->peso_bruto : null,
