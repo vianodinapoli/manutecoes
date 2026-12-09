@@ -46,17 +46,7 @@ trait RegistaDescargas
                 $erros["items.$id"] = "{$it->nome}: indique um número inteiro de sacos.";
                 continue;
             }
-
-            $saldo = (float) $it->quantidade - (float) ($it->registado ?? 0);
-            if ($q > $saldo + 0.0005) {
-                $erros["items.$id"] = sprintf(
-                    '%s: ultrapassa o plano da operação. Saldo disponível: %s %s.',
-                    $it->nome,
-                    rtrim(rtrim(number_format($saldo, 3, ',', '.'), '0'), ','),
-                    $it->unidade_label
-                );
-                continue;
-            }
+            // Pode passar do plano: o que entrar a mais aparece como «carga a mais» na operação
 
             $qtys[$id] = $q;
         }

@@ -86,6 +86,13 @@
 .prod-tipo{font-size:.62rem;color:#94a3b8;font-weight:300;margin-left:4px}
 .mini-bar{height:4px;border-radius:4px;background:#f1f3f5;overflow:hidden;min-width:70px}
 .mini-bar>div{height:100%;border-radius:4px}
+/* Acima do plano: risco onde o plano acaba e o que entrou a mais às riscas roxas */
+.barra-excesso{display:flex;overflow:visible;position:relative}
+.barra-excesso>.bp{border-radius:4px 0 0 4px !important}
+.barra-excesso>.bx{position:relative;border-radius:0 4px 4px 0 !important;background:repeating-linear-gradient(135deg,#7c3aed 0 5px,#a78bfa 5px 10px) !important}
+.barra-excesso>.bx::before{content:'';position:absolute;left:-1px;top:-4px;bottom:-4px;width:2px;background:#0f172a;border-radius:1px}
+.mini-bar.barra-excesso{height:6px}
+.excesso-nota{display:inline-flex;align-items:center;gap:4px;font-size:.62rem;font-weight:600;color:#6d28d9;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:20px;padding:1px 8px;margin-top:3px;white-space:nowrap}
 
 /* ── KPIs ────────────────────────────────────────────── */
 .kpi-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -415,7 +422,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                 $reg  = (float) ($pi->registado ?? 0);
                 $conf = (float) ($pi->confirmado ?? 0);
                 $sal  = round((float) $pi->quantidade - $reg, 3);
-                $pp   = $pi->quantidade > 0 ? min(100, round($reg / $pi->quantidade * 100)) : 0;
+                $pp   = $pi->quantidade > 0 ? round($reg / $pi->quantidade * 100) : 0;
+                $mais = $pi->quantidade > 0 ? max(0, round($reg - (float) $pi->quantidade, 3)) : 0;
             @endphp
             <div class="pc">
                 <div class="pc-top">
@@ -423,13 +431,20 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <span class="prod-tipo" style="margin-left:0;">@if($pi->unidade === 'saco'){{ $fmt($pi->peso_unitario_kg) }} kg @else granel @endif</span>
                     <span class="pc-pct">{{ $pp }}%</span>
                 </div>
-                <div class="mini-bar"><div style="width:{{ $pp }}%;background:{{ $cor[$pi->id]['tx'] }};"></div></div>
+                @include('operations._barra_plano', ['valor' => $reg, 'plano' => $pi->quantidade, 'cor' => $cor[$pi->id]['tx'], 'classe' => 'mini-bar'])
                 <div class="pc-nums">
                     <span>Plano <b>{{ $fmt($pi->quantidade) }}</b></span>
                     <span>Porto <b>{{ $fmt($reg) }}</b></span>
                     <span>Conf. <b style="color:#198754;">{{ $fmt($conf) }}</b></span>
-                    <span>Falta <b style="color:{{ $sal > 0 ? '#dc3545' : '#198754' }};">{{ $fmt($sal) }}</b></span>
+                    @if($mais > 0)
+                        <span>Falta <b style="color:#198754;">0</b></span>
+                    @else
+                        <span>Falta <b style="color:{{ $sal > 0 ? '#dc3545' : '#198754' }};">{{ $fmt($sal) }}</b></span>
+                    @endif
                 </div>
+                @if($mais > 0)
+                    <span class="excesso-nota"><i class="bi bi-plus-circle-fill"></i>Carga a mais: +{{ $fmt($mais) }} {{ $pi->unidade_label }} acima do plano</span>
+                @endif
             </div>
             @endforeach
         </div>
@@ -452,7 +467,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     $reg  = (float) ($pi->registado ?? 0);
                     $conf = (float) ($pi->confirmado ?? 0);
                     $sal  = round((float) $pi->quantidade - $reg, 3);
-                    $pp   = $pi->quantidade > 0 ? min(100, round($reg / $pi->quantidade * 100)) : 0;
+                    $mais = $pi->quantidade > 0 ? max(0, round($reg - (float) $pi->quantidade, 3)) : 0;
                 @endphp
                 <tr>
                     <td class="fw-bold">
@@ -469,9 +484,12 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                             <span>· {{ number_format($tonDe($pi, $conf), 1, ',', '.') }} t</span>
                         @endif
                     </td>
-                    <td class="text-end fw-bold" style="color:{{ $sal > 0 ? '#dc3545' : '#198754' }};">{{ $fmt($sal) }}</td>
+                    <td class="text-end fw-bold" style="color:{{ $mais > 0 ? '#6d28d9' : ($sal > 0 ? '#dc3545' : '#198754') }};">{{ $mais > 0 ? '+' . $fmt($mais) . ' a mais' : $fmt($sal) }}</td>
                     <td>
-                        <div class="mini-bar"><div style="width:{{ $pp }}%;background:{{ $cor[$pi->id]['tx'] }};"></div></div>
+                        @include('operations._barra_plano', ['valor' => $reg, 'plano' => $pi->quantidade, 'cor' => $cor[$pi->id]['tx'], 'classe' => 'mini-bar'])
+                        @if($mais > 0)
+                            <span class="excesso-nota"><i class="bi bi-plus-circle-fill"></i>Carga a mais</span>
+                        @endif
                     </td>
                 </tr>
                 @endforeach
@@ -479,15 +497,17 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
             </table>
         </div>
 
-        <div class="op-bar {{ $pct >= 100 ? 'done' : '' }}" role="progressbar"
-             aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da descarga">
-            <div style="width:{{ min(100, $pct) }}%"></div>
+        <div role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da descarga">
+            @include('operations._barra_plano', ['valor' => $recebido, 'plano' => $esperado, 'cor' => null, 'classe' => 'op-bar', 'done' => $pct >= 100])
         </div>
         <div class="op-nums">
             <span><b>{{ number_format($recebido, 1, ',', '.') }} t</b> descarregadas (sacos × kg por saco do BL) de {{ number_format($esperado, 1, ',', '.') }} t esperadas ({{ number_format($pct, 1, ',', '.') }}%)</span>
             <span style="color:{{ $falta > 0 ? '#dc3545' : '#198754' }};">
-                <i class="bi {{ $falta > 0 ? 'bi-hourglass-split' : 'bi-check-circle-fill' }} me-1"></i>{{ $falta > 0 ? 'Faltam ' . number_format($falta, 1, ',', '.') . ' t' : ($falta < 0 ? 'Excesso de ' . number_format(abs($falta), 1, ',', '.') . ' t' : 'Quantidade completa') }}
+                <i class="bi {{ $falta > 0 ? 'bi-hourglass-split' : 'bi-check-circle-fill' }} me-1"></i>{{ $falta > 0 ? 'Faltam ' . number_format($falta, 1, ',', '.') . ' t' : 'Quantidade completa' }}
             </span>
+            @if($falta < 0)
+                <span class="excesso-nota" style="font-size:.7rem;"><i class="bi bi-plus-circle-fill"></i>Carga a mais: +{{ number_format(abs($falta), 1, ',', '.') }} t acima do esperado</span>
+            @endif
         </div>
     </div>
 

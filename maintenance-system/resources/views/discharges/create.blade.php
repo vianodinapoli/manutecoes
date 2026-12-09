@@ -180,10 +180,10 @@
                             <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="crSet(this, 36)">36</button>
                         @endif
                         <input type="number" name="items[{{ $it->id }}]" class="form-control text-center cr-qtd @error('items.'.$it->id) is-invalid @enderror"
-                               value="{{ old('items.'.$it->id, 0) }}" min="0" max="{{ $saldo }}" step="{{ $isSaco ? 1 : 0.001 }}"
-                               oninput="crCalc()" {{ $saldo <= 0 ? 'readonly' : '' }}>
+                               value="{{ old('items.'.$it->id, 0) }}" min="0" step="{{ $isSaco ? 1 : 0.001 }}"
+                               oninput="crCalc()">
                     </div>
-                    <div class="cr-aviso small text-danger fw-bold mt-1" style="display:none;"></div>
+                    <div class="cr-aviso small fw-bold mt-1" style="color:#6d28d9;display:none;"></div>
                 </div>
                 <div class="col-md-6">
                     <label class="small fw-bold text-muted">Subtotal</label>
@@ -300,9 +300,8 @@ function crCalc() {
         if (card.dataset.saco === '1') sacos += q;
 
         if (q > saldo + 0.0005) {
-            aviso.textContent = 'Ultrapassa o plano. Saldo disponível: ' + saldo.toLocaleString('pt-MZ');
+            aviso.textContent = 'Acima do plano: +' + (q - Math.max(saldo, 0)).toLocaleString('pt-MZ') + ' a mais (carga a mais). O registo continua.';
             aviso.style.display = 'block';
-            excede = true;
         } else {
             aviso.style.display = 'none';
         }
