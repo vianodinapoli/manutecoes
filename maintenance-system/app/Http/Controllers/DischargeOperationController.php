@@ -101,6 +101,8 @@ class DischargeOperationController extends Controller
         $discharges = $operation->discharges()
             ->with(['items.operationItem', 'registeredBy', 'confirmedBy'])
             ->withExists('signature as assinado')
+            // os que estão a pesar na balança ficam logo no topo
+            ->orderByRaw("CASE WHEN status = 'weighing' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
             ->get();
 
