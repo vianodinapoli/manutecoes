@@ -92,7 +92,7 @@
             <div class="kpi-card blue">
                 <div class="kpi-label">Total Requisições</div>
                 <div class="kpi-value" style="color:#1a56db;">{{ $requisicoes->count() }}</div>
-                <div class="kpi-sub">registadas</div>
+                <div class="kpi-sub">Registadas</div>
                 <i class="bi bi-file-earmark-text kpi-icon" style="color:#1a56db;"></i>
             </div>
         </div>
@@ -100,7 +100,7 @@
             <div class="kpi-card purple">
                 <div class="kpi-label">Total de Itens</div>
                 <div class="kpi-value" style="color:#6f42c1;">{{ $requisicoes->sum(fn($r) => $r->items->count()) }}</div>
-                <div class="kpi-sub">em todas as requisições</div>
+                <div class="kpi-sub">Em todas as requisições</div>
                 <i class="bi bi-box-seam kpi-icon" style="color:#6f42c1;"></i>
             </div>
         </div>
@@ -110,7 +110,7 @@
                 <div class="kpi-value-sm" style="color:#198754;">
                     {{ number_format($requisicoes->sum('total_liquid'), 2, ',', '.') }} MT
                 </div>
-                <div class="kpi-sub">sem IVA</div>
+                <div class="kpi-sub">Sem IVA</div>
                 <i class="bi bi-cash-stack kpi-icon" style="color:#198754;"></i>
             </div>
         </div>
@@ -120,7 +120,7 @@
                 <div class="kpi-value-sm" style="color:#fd7e14;">
                     {{ number_format($requisicoes->sum('total_final'), 2, ',', '.') }} MT
                 </div>
-                <div class="kpi-sub">com IVA (16%)</div>
+                <div class="kpi-sub">Com IVA (16%)</div>
                 <i class="bi bi-receipt kpi-icon" style="color:#fd7e14;"></i>
             </div>
         </div>

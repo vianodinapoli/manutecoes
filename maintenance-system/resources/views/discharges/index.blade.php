@@ -496,34 +496,34 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
         <div class="kpi gold">
             <div class="kpi-lbl">Carregado</div>
             <div class="kpi-val" style="color:#fd7e14;">{{ $discharges->where('status','loaded')->count() }}</div>
-            <div class="kpi-sub">por sair do porto</div>
+            <div class="kpi-sub">Por sair do porto</div>
         </div>
         <div class="kpi teal">
             <div class="kpi-lbl">Em Trânsito</div>
             <div class="kpi-val" style="color:#0aa2c0;">{{ $discharges->where('status','in_transit')->count() }}</div>
-            <div class="kpi-sub">camiões</div>
+            <div class="kpi-sub">Camiões</div>
         </div>
         <div class="kpi amber">
             <div class="kpi-lbl">A Pesar</div>
             <div class="kpi-val" style="color:#d39e00;">{{ $discharges->where('status','weighing')->count() }}</div>
-            <div class="kpi-sub">falta 1 peso</div>
+            <div class="kpi-sub">Falta 1 peso</div>
         </div>
         <div class="kpi green">
             <div class="kpi-lbl">Confirmados</div>
             <div class="kpi-val" style="color:#198754;">{{ $discharges->where('status','confirmed')->count() }}</div>
-            <div class="kpi-sub">na balança</div>
+            <div class="kpi-sub">Na balança</div>
         </div>
         <div class="kpi purple">
             <div class="kpi-lbl">Total</div>
             <div class="kpi-val" style="color:#6f42c1;">{{ $discharges->count() }}</div>
-            <div class="kpi-sub">registos</div>
+            <div class="kpi-sub">Registos</div>
         </div>
         <div class="kpi gold">
             <div class="kpi-lbl">Peso Liq.</div>
             <div class="kpi-val" style="color:#fd7e14;font-size:1rem;padding-top:3px;">
                 {{ number_format($discharges->whereNotNull('peso_liquido')->sum('peso_liquido')/1000,1,',','.') }} t
             </div>
-            <div class="kpi-sub">confirmado</div>
+            <div class="kpi-sub">Confirmado</div>
         </div>
     </div>
 

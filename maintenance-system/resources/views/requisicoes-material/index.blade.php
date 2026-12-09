@@ -334,7 +334,7 @@
             <div class="kpi-card dark">
                 <div class="kpi-label">Total</div>
                 <div class="kpi-value" style="color:#0f172a;">{{ $total }}</div>
-                <div class="kpi-sub">requisições</div>
+                <div class="kpi-sub">Requisições</div>
                 <i class="fas fa-dolly kpi-icon"></i>
             </div>
         </div>
@@ -342,7 +342,7 @@
             <div class="kpi-card blue">
                 <div class="kpi-label">Emitidas</div>
                 <div class="kpi-value" style="color:#0369a1;">{{ $emitidas }}</div>
-                <div class="kpi-sub">aguardam confirmação</div>
+                <div class="kpi-sub">Aguardam confirmação</div>
                 <i class="fas fa-paper-plane kpi-icon" style="color:#0369a1;opacity:.08"></i>
             </div>
         </div>
@@ -350,7 +350,7 @@
             <div class="kpi-card amber">
                 <div class="kpi-label">Confirmadas</div>
                 <div class="kpi-value" style="color:#d97706;">{{ $confirmadas }}</div>
-                <div class="kpi-sub">peso verificado</div>
+                <div class="kpi-sub">Peso verificado</div>
                 <i class="fas fa-weight-hanging kpi-icon" style="color:#d97706;opacity:.08"></i>
             </div>
         </div>
@@ -358,7 +358,7 @@
             <div class="kpi-card green">
                 <div class="kpi-label">Finalizadas</div>
                 <div class="kpi-value" style="color:#16a34a;">{{ $finalizadas }}</div>
-                <div class="kpi-sub">concluídas</div>
+                <div class="kpi-sub">Concluídas</div>
                 <i class="fas fa-check-circle kpi-icon" style="color:#16a34a;opacity:.08"></i>
             </div>
         </div>

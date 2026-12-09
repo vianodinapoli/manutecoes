@@ -151,13 +151,13 @@ div.dataTables_wrapper div.dataTables_length select { border-radius: 8px; border
             <div class="kpi-accent"><i class="bi bi-box-seam"></i></div>
             <div class="kpi-label">Total Saídas</div>
             <div class="kpi-value mono">{{ number_format($totalUnits) }}</div>
-            <div class="kpi-sub">unidades consumidas</div>
+            <div class="kpi-sub">Unidades consumidas</div>
         </div>
         <div class="kpi-card blue">
             <div class="kpi-accent"><i class="bi bi-arrow-left-right"></i></div>
             <div class="kpi-label">Movimentos</div>
             <div class="kpi-value mono">{{ $totalMovs }}</div>
-            <div class="kpi-sub">registos de saída</div>
+            <div class="kpi-sub">Registos de saída</div>
         </div>
         <div class="kpi-card amber">
             <div class="kpi-accent"><i class="bi bi-star-fill"></i></div>

@@ -105,7 +105,7 @@
             <div class="kpi-card dark">
                 <div class="kpi-label">Total Ativas</div>
                 <div class="kpi-value">{{ \App\Models\Maintenance::whereIn('status', ['Pendente', 'Em_manutencao'])->count() }}</div>
-                <div class="kpi-sub">pendente + em curso</div>
+                <div class="kpi-sub">Pendente + em curso</div>
                 <i class="bi bi-tools kpi-icon"></i>
             </div>
         </div>
@@ -113,7 +113,7 @@
             <div class="kpi-card yellow">
                 <div class="kpi-label">Pendentes</div>
                 <div class="kpi-value" style="color:#ffc107;">{{ \App\Models\Maintenance::where('status', 'pendente')->count() }}</div>
-                <div class="kpi-sub">aguardam intervenção</div>
+                <div class="kpi-sub">Aguardam intervenção</div>
                 <i class="bi bi-clock-history kpi-icon" style="color:#ffc107;"></i>
             </div>
         </div>
@@ -121,7 +121,7 @@
             <div class="kpi-card teal">
                 <div class="kpi-label">Em Andamento</div>
                 <div class="kpi-value" style="color:#0dcaf0;">{{ \App\Models\Maintenance::where('status', 'em_manutencao')->count() }}</div>
-                <div class="kpi-sub">em curso agora</div>
+                <div class="kpi-sub">Em curso agora</div>
                 <i class="bi bi-gear-wide-connected kpi-icon" style="color:#0dcaf0;"></i>
             </div>
         </div>
@@ -129,7 +129,7 @@
             <div class="kpi-card green">
                 <div class="kpi-label">Concluídas</div>
                 <div class="kpi-value" style="color:#198754;">{{ \App\Models\Maintenance::where('status', 'concluida')->count() }}</div>
-                <div class="kpi-sub">total histórico</div>
+                <div class="kpi-sub">Total histórico</div>
                 <i class="bi bi-check2-all kpi-icon" style="color:#198754;"></i>
             </div>
         </div>
