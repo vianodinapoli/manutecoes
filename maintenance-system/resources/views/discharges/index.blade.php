@@ -466,7 +466,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <td class="text-end" style="color:#198754;">
                         {{ $fmt($conf) }}
                         @if($pi->unidade === 'saco')
-                            <span class="text-muted" style="font-size:.72em;">· {{ number_format($tonDe($pi, $conf), 1, ',', '.') }} t</span>
+                            <span>· {{ number_format($tonDe($pi, $conf), 1, ',', '.') }} t</span>
                         @endif
                     </td>
                     <td class="text-end fw-bold" style="color:{{ $sal > 0 ? '#dc3545' : '#198754' }};">{{ $fmt($sal) }}</td>
