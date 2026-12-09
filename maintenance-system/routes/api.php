@@ -54,6 +54,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('can:acesso discharges')->group(function () {
         Route::get('/operations', [DischargeApiController::class, 'operations']);
         Route::get('/operations/{operation}', [DischargeApiController::class, 'operation']);
+        Route::get('/discharges/verificar-guia', [DischargeApiController::class, 'verificarGuia']);
+        Route::get('/motoristas/sugestoes', [DischargeApiController::class, 'sugestoesMotorista']);
         Route::post('/discharges', [DischargeApiController::class, 'store']);
         Route::patch('/discharges/{discharge}/saida-porto', [DischargeApiController::class, 'saidaPorto']);
         Route::match(['post', 'patch'], '/discharges/{discharge}/saiu-porto', [DischargeApiController::class, 'saidaPorto']);

@@ -32,8 +32,59 @@ class DischargeApiController extends Controller
         return $this->operationPayload($operation);
     }
 
+    /** O tablet pergunta, enquanto se escreve, se o número da guia já está registado (a guia é única). */
+    public function verificarGuia(Request $request)
+    {
+        $numero = trim((string) $request->query('numero'));
+        if ($numero === '') {
+            return response()->json(['existe' => false]);
+        }
+
+        $d = Discharge::with('operation:id,navio')->where('numero_guia', $numero)->latest('id')->first();
+
+        return response()->json([
+            'existe' => (bool) $d,
+            'camiao' => $d ? [
+                'matricula' => $d->matricula,
+                'navio'     => $d->operation?->navio,
+                'data'      => $d->data?->format('d/m/Y'),
+            ] : null,
+        ]);
+    }
+
+    /** Nomes de motoristas parecidos com o que se escreve (motoristas registados e os já usados nas descargas). */
+    public function sugestoesMotorista(Request $request)
+    {
+        $q = trim(preg_replace('/\s+/', ' ', (string) $request->query('q')));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['nomes' => []]);
+        }
+        $like = '%' . mb_strtolower($q) . '%';
+
+        $registados = \App\Models\Motorista::whereRaw('LOWER(nome) LIKE ?', [$like])
+            ->orderBy('nome')->limit(8)->pluck('nome');
+        $usados = Discharge::whereRaw('LOWER(motorista) LIKE ?', [$like])
+            ->select('motorista')->groupBy('motorista')
+            ->orderByRaw('COUNT(*) DESC')->limit(8)->pluck('motorista');
+
+        $nomes = $registados->merge($usados)
+            ->map(fn ($n) => mb_strtoupper(trim(preg_replace('/\s+/', ' ', (string) $n))))
+            ->filter()->unique()
+            // os que começam pelo que se escreveu primeiro
+            ->sortBy(fn ($n) => str_starts_with($n, mb_strtoupper($q)) ? 0 : 1)
+            ->take(6)->values();
+
+        return response()->json(['nomes' => $nomes]);
+    }
+
     public function store(Request $request)
     {
+        // No tablet escreve-se tudo em maiúsculas
+        $request->merge(collect(['motorista', 'matricula', 'numero_guia', 'transportadora', 'matricula_atrelado_1', 'matricula_atrelado_2', 'observacoes'])
+            ->filter(fn ($k) => is_string($request->input($k)))
+            ->mapWithKeys(fn ($k) => [$k => mb_strtoupper(trim($request->input($k)))])
+            ->all());
+
         // Reenvio do tablet (o servidor já guardou mas a resposta perdeu-se):
         // devolve o registo que já existe, sem criar outro e sem validar a guia de novo.
         $uuid = $request->input('client_uuid');
@@ -202,7 +253,8 @@ class DischargeApiController extends Controller
             'camioes_distintos' => \App\Models\Discharge::camioesDistintos($op->discharges()->get(['id', 'matricula'])),
             'pendentes_count' => $pendentes,
             'pendente_desde'  => $ts ? $ts * 1000 : null,
-            'transportadoras' => collect($op->transportadoras ?? [])->pluck('nome')->values(),
+            // só as registadas pela central (as «extra» foram escritas no tablet sem estar na lista)
+            'transportadoras' => collect($op->transportadoras ?? [])->reject(fn ($t) => ! empty($t['extra']))->pluck('nome')->values(),
             'locais'          => $op->locations()->get()
                 ->sortByDesc(fn ($l) => (int) $l->pivot->principal)
                 ->map(fn ($l) => [
