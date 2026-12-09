@@ -67,10 +67,10 @@
                     @foreach($lista_cr as $t)
                         <option value="{{ $t['nome'] }}"
                                 @selected($naLista_cr && mb_strtolower($valTp_cr) === mb_strtolower($t['nome']))>
-                            {{ !empty($t['extra']) ? '⚠ ' : '' }}{{ $t['nome'] }}
+                            {{ !empty($t['extra']) ? '(fora da lista) ' : '' }}{{ $t['nome'] }}
                         </option>
                     @endforeach
-                    <option value="__nova__" @selected($valTp_cr !== '' && ! $naLista_cr)>＋ Outra (não está na lista)…</option>
+                    <option value="__nova__" @selected($valTp_cr !== '' && ! $naLista_cr)>Outra (não está na lista)…</option>
                 </select>
 
                 <input type="text" id="cr_transp_nova" class="form-control mt-2"
@@ -258,7 +258,7 @@
                            border:2px dashed #94a3b8;border-radius:10px;"></canvas>
             <div id="sig_dica" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
                                       pointer-events:none;color:#cbd5e1;font-size:1.1rem;letter-spacing:1px;">
-                ✍ Assine aqui
+                <i class="bi bi-pen me-1"></i>Assine aqui
             </div>
             <div style="position:absolute;left:24px;right:24px;bottom:42px;border-bottom:1px solid #e2e8f0;pointer-events:none;"></div>
         </div>
@@ -348,8 +348,8 @@ function crAtreladoAviso(sacos) {
     const incons = (normal && sacos > 24) || (!normal && sacos <= 24);
     av.style.display = incons ? 'block' : 'none';
     av.textContent = normal
-        ? '⚠ ' + sacos + ' sacos é mais do que um atrelado normal (24). Confirme o tipo.'
-        : '⚠ ' + sacos + ' sacos não passa de 24. É mesmo um atrelado link?';
+        ? sacos + ' sacos é mais do que um atrelado normal (24). Confirme o tipo.'
+        : sacos + ' sacos não passa de 24. É mesmo um atrelado link?';
 }
 crTranspChange();
 </script>

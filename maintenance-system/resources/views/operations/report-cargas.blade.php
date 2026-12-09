@@ -238,7 +238,7 @@
             <tbody>
                 @forelse($porTransp as $t)
                 <tr>
-                    <td><b>{{ $t['nome'] }}</b>@if($t['extra']) <span class="tag extra">⚠ fora da lista</span>@endif</td>
+                    <td><b>{{ $t['nome'] }}</b>@if($t['extra']) <span class="tag extra">{!! \App\Support\Icone::img('aviso', '#b45309', 9) !!} fora da lista</span>@endif</td>
                     <td class="c big">{{ $t['cargas'] }}</td>
                     <td class="c big cn">{{ $t['normal'] }}</td>
                     <td class="c big cl">{{ $t['link'] }}</td>
@@ -300,7 +300,7 @@
                 <tr class="{{ $inc ? 'inc' : '' }}">
                     <td class="nw"><b>#{{ $d->id }}</b> · {{ $d->data->format('d/m/Y') }}</td>
                     <td class="nw"><b>{{ $d->numero_guia }}</b></td>
-                    <td>{{ $d->transportadora }}@if(in_array(mb_strtolower($d->transportadora), $extras, true)) <span class="tag extra">⚠</span>@endif</td>
+                    <td>{{ $d->transportadora }}@if(in_array(mb_strtolower($d->transportadora), $extras, true)) <span class="tag extra">{!! \App\Support\Icone::img('aviso', '#b45309', 9) !!}</span>@endif</td>
                     <td>{{ $d->motorista }}</td>
                     <td class="nw">{{ $d->matricula }}</td>
                     <td class="c"><span class="tag {{ $d->tipo_atrelado ?: 'nd' }}">{{ $d->tipo_atrelado ? strtoupper($d->tipo_atrelado) : 'SEM TIPO' }}</span></td>

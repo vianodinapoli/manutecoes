@@ -176,7 +176,7 @@
                                     @if($c->peso_vazio !== null)<div class="dica">Vazio: <b>{{ $fmt($c->peso_vazio) }}</b></div>@endif
                                     @if($c->peso_cheio !== null)<div class="dica">Cheio: <b>{{ $fmt($c->peso_cheio) }}</b></div>@endif
                                     @if($c->peso_liquido !== null)<div class="dica">Líquido: <b style="color:#198754;">{{ $fmt($c->peso_liquido) }}</b></div>@endif
-                                    @if(isset($avisos[$c->id]))<div class="aviso-peso">⚠ {{ $avisos[$c->id] }}</div>@endif
+                                    @if(isset($avisos[$c->id]))<div class="aviso-peso"><i class="bi bi-exclamation-triangle-fill"></i> {{ $avisos[$c->id] }}</div>@endif
                                     @if($c->peso_vazio === null) — @endif
                                 </td>
                                 <td>

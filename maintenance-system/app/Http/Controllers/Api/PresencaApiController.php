@@ -102,7 +102,7 @@ class PresencaApiController extends Controller
         if ($t->positivo) {
             $viatura = $registo?->viatura?->matricula ?? $p->viatura?->matricula;
             dispatch(fn () => app(NotificacoesPush::class)->presenca(
-                "🚨 Bafómetro POSITIVO: {$p->nome}",
+                "Bafómetro POSITIVO: {$p->nome}",
                 [number_format($t->valor, 2, ',', '') . ' g/L', $p->empresa->nome, $viatura ? "viatura {$viatura}" : null, now(Presencas::TZ)->format('H:i')],
                 "bafometro-{$t->id}",
             ))->afterResponse();

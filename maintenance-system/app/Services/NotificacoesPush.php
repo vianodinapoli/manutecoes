@@ -128,10 +128,10 @@ class NotificacoesPush
             return;
         }
         $de = $e->quem ?: 'Alguém';
-        $sinal = fn (?string $para) => match ($para) { 'Comprado' => '✓ ', 'Não vai ser comprado' => '✗ ', default => '' };
+        $sinal = fn (?string $para) => match ($para) { 'Comprado' => '', 'Não vai ser comprado' => '', default => '' };
         [$titulo, $corpo] = match ($e->tipo) {
             'criado'   => ["Novo pedido interno nº {$c->id}", "{$de} · " . $c->items()->pluck('item_name')->take(3)->implode(', ')],
-            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", (isset($e->dados['artigo']) ? "✓ Comprado: {$e->dados['artigo']} · " . $this->progresso($c) . ' · ' : '') . "por {$de}"],
+            'estado'   => ["Pedido interno nº {$c->id}: {$e->dados['para']}", (isset($e->dados['artigo']) ? "Comprado: {$e->dados['artigo']} · " . $this->progresso($c) . ' · ' : '') . "por {$de}"],
             'item'     => ["Pedido interno nº {$c->id}: " . $sinal($e->dados['para'] ?? null) . ($e->dados['para'] ?? ''),
                 "{$e->dados['artigo']} · " . $this->progresso($c) . " · {$de}"],
             'mensagem' => ["Mensagem · pedido interno nº {$c->id}", "{$de}: " . mb_substr((string) $e->texto, 0, 180)],

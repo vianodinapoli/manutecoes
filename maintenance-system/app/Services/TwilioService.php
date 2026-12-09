@@ -59,10 +59,10 @@ class TwilioService
     public function alertaStockCritico(string $produto, float $quantidade, string $unidade = ''): string
     {
         return implode("\n", [
-            '⚠️ *ALERTA DE STOCK CRÍTICO*',
+            '*ALERTA DE STOCK CRÍTICO*',
             '━━━━━━━━━━━━━━━━━━━━',
-            "📦 *Produto:* {$produto}",
-            "📉 *Stock actual:* {$quantidade} {$unidade}",
+            "*Produto:* {$produto}",
+            "*Stock actual:* {$quantidade} {$unidade}",
             '━━━━━━━━━━━━━━━━━━━━',
             '_Sistema de Gestão Industrial — BYMOZE_',
         ]);
@@ -74,15 +74,15 @@ class TwilioService
     public function alertaMaquinaAvariada(string $maquina, string $descricao, string $responsavel = ''): string
     {
         $linhas = [
-            '🔴 *AVARIA REGISTADA*',
+            '*AVARIA REGISTADA*',
             '━━━━━━━━━━━━━━━━━━━━',
-            "⚙️ *Máquina:* {$maquina}",
-            "📝 *Descrição:* {$descricao}",
+            "*Máquina:* {$maquina}",
+            "*Descrição:* {$descricao}",
         ];
         if ($responsavel) {
-            $linhas[] = "👤 *Registado por:* {$responsavel}";
+            $linhas[] = "*Registado por:* {$responsavel}";
         }
-        $linhas[] = '🕐 *Data/Hora:* ' . now()->format('d/m/Y H:i');
+        $linhas[] = '*Data/Hora:* ' . now()->format('d/m/Y H:i');
         $linhas[] = '━━━━━━━━━━━━━━━━━━━━';
         $linhas[] = '_Sistema de Gestão Industrial — BYMOZE_';
 
@@ -95,18 +95,18 @@ class TwilioService
     public function alertaNovaRequisicao(string $numero, string $solicitante, string $items, float $total = 0): string
     {
         $linhas = [
-            '🛒 *NOVA REQUISIÇÃO PENDENTE*',
+            '*NOVA REQUISIÇÃO PENDENTE*',
             '━━━━━━━━━━━━━━━━━━━━',
-            "📋 *Nº Requisição:* {$numero}",
-            "👤 *Solicitante:* {$solicitante}",
-            "📦 *Items:* {$items}",
+            "*Nº Requisição:* {$numero}",
+            "*Solicitante:* {$solicitante}",
+            "*Items:* {$items}",
         ];
         if ($total > 0) {
-            $linhas[] = '💰 *Total estimado:* ' . number_format($total, 2, ',', '.') . ' MT';
+            $linhas[] = '*Total estimado:* ' . number_format($total, 2, ',', '.') . ' MT';
         }
-        $linhas[] = '🕐 *Data:* ' . now()->format('d/m/Y H:i');
+        $linhas[] = '*Data:* ' . now()->format('d/m/Y H:i');
         $linhas[] = '━━━━━━━━━━━━━━━━━━━━';
-        $linhas[] = '👉 Aceda ao sistema para aprovar.';
+        $linhas[] = 'Aceda ao sistema para aprovar.';
         $linhas[] = '_Sistema de Gestão Industrial — BYMOZE_';
 
         return implode("\n", $linhas);

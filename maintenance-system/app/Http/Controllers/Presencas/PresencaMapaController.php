@@ -15,7 +15,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-/** Mapa mensal (✓ / ✗ por dia), notas do administrador, férias e rankings de atrasos. */
+/** Mapa mensal (presente / falta por dia), notas do administrador, férias e rankings de atrasos. */
 class PresencaMapaController extends Controller
 {
     public function __construct(private Presencas $presencas) {}
@@ -124,10 +124,10 @@ class PresencaMapaController extends Controller
     public static function simbolo(array $c): string
     {
         return match ($c['estado']) {
-            'ok'       => '✓',
-            'atraso'   => '✓' . ($c['atraso'] ? " +{$c['atraso']}" : ''),
+            'ok'       => 'P',
+            'atraso'   => 'P' . ($c['atraso'] ? " +{$c['atraso']}" : ''),
             'meio_dia' => '½ ' . $c['entrada'],
-            'falta'    => '✗',
+            'falta'    => 'X',
             'ausencia' => $c['letra'] ?? 'F',
             default    => '',
         };

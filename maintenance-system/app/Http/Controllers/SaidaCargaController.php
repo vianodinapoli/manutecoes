@@ -82,7 +82,7 @@ class SaidaCargaController extends Controller
             'registado_por'     => auth()->id(),
         ]);
 
-        return redirect()->route('saidas.show', $saida)->with('success', "✅ Camião {$matricula} registado.");
+        return redirect()->route('saidas.show', $saida)->with('success', "Camião {$matricula} registado.");
     }
 
     /**
@@ -182,7 +182,7 @@ public function devolver(SaidaCarga $camiao)
     ])->save();
 
     return redirect()->route('saidas.show', $camiao->saida_id)
-        ->with('success', '↩️ Carregamento desfeito. Stock reposto.');
+        ->with('success', 'Carregamento desfeito. Stock reposto.');
 }
 
     /** Remove um camião registado que ainda não carregou. */
@@ -195,6 +195,6 @@ public function devolver(SaidaCarga $camiao)
         $saidaId = $camiao->saida_id;
         $camiao->delete();
 
-        return redirect()->route('saidas.show', $saidaId)->with('success', '🗑️ Camião removido da lista.');
+        return redirect()->route('saidas.show', $saidaId)->with('success', 'Camião removido da lista.');
     }
 }

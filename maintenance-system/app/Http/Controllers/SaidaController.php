@@ -120,7 +120,7 @@ class SaidaController extends Controller
         ]));
 
         return redirect()->route('saidas.show', $saida)
-            ->with('success', "✅ Saída {$saida->codigo} criada. Registe os camiões ou carregue o Excel.");
+            ->with('success', "Saída {$saida->codigo} criada. Registe os camiões ou carregue o Excel.");
     }
 
     public function show(Request $request, Saida $saida)
@@ -261,7 +261,7 @@ class SaidaController extends Controller
         // mantém a data dos camiões ainda por carregar alinhada com a saída
         $saida->camioes()->where('status', 'pendente')->update(['data' => $saida->data]);
 
-        return redirect()->route('saidas.show', $saida)->with('success', '💾 Saída atualizada.');
+        return redirect()->route('saidas.show', $saida)->with('success', 'Saída atualizada.');
     }
 
     /* ───────────────────────── Fechar / reabrir ───────────────────────── */
@@ -269,14 +269,14 @@ class SaidaController extends Controller
     {
         $saida->update(['status' => 'fechada', 'fechada_em' => now()]);
 
-        return redirect()->route('saidas.show', $saida)->with('success', '🔒 Saída fechada.');
+        return redirect()->route('saidas.show', $saida)->with('success', 'Saída fechada.');
     }
 
     public function reabrir(Saida $saida)
     {
         $saida->update(['status' => 'aberta', 'fechada_em' => null]);
 
-        return redirect()->route('saidas.show', $saida)->with('success', '🔓 Saída reaberta.');
+        return redirect()->route('saidas.show', $saida)->with('success', 'Saída reaberta.');
     }
 
     /* ───────────────────────── Apagar ───────────────────────── */
@@ -292,7 +292,7 @@ class SaidaController extends Controller
             $saida->delete();
         });
 
-        return redirect()->route('saidas.index')->with('success', '🗑️ Saída apagada.');
+        return redirect()->route('saidas.index')->with('success', 'Saída apagada.');
     }
 
     /* ───────────────────────── Relatório ───────────────────────── */
@@ -404,7 +404,7 @@ class SaidaController extends Controller
 
         $criados  = count($res['linhas']);
         $redirect = redirect()->route('saidas.show', $saida)
-            ->with('success', "📥 {$criados} camião(ões) registado(s).");
+            ->with('success', "{$criados} camião(ões) registado(s).");
 
         if (! empty($res['erros'])) {
             $redirect->with('import_erros', $res['erros']);

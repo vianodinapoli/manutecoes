@@ -318,28 +318,28 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
     {{-- ── STATS ── --}}
     <div class="stats-row">
         <div class="stat-card">
-            <div class="stat-icon blue">🚛</div>
+            <div class="stat-icon blue"><i class="bi bi-truck"></i></div>
             <div>
                 <div class="stat-label">Total de Viaturas</div>
                 <div class="stat-value">{{ $viaturas->count() }}</div>
             </div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon green">✅</div>
+            <div class="stat-icon green"><i class="bi bi-check-circle-fill"></i></div>
             <div>
                 <div class="stat-label">Documentação OK</div>
                 <div class="stat-value">{{ $viaturas->filter(fn($v) => dateStatus($v->seguro) === 'ok' && dateStatus($v->ipo) === 'ok')->count() }}</div>
             </div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon amber">⚠️</div>
+            <div class="stat-icon amber"><i class="bi bi-exclamation-triangle-fill"></i></div>
             <div>
                 <div class="stat-label">A Expirar (60 dias)</div>
                 <div class="stat-value">{{ $viaturas->filter(fn($v) => dateStatus($v->seguro) === 'warn' || dateStatus($v->ipo) === 'warn')->count() }}</div>
             </div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon red">🚨</div>
+            <div class="stat-icon red"><i class="bi bi-exclamation-octagon-fill"></i></div>
             <div>
                 <div class="stat-label">Documentos Expirados</div>
                 <div class="stat-value">{{ $viaturas->filter(fn($v) => dateStatus($v->seguro) === 'expire' || dateStatus($v->ipo) === 'expire')->count() }}</div>
@@ -671,7 +671,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
                 $ipo = dateStatus($v->ipo);
                 $overall = ($seg === 'expire' || $ipo === 'expire') ? 'expire'
                          : (($seg === 'warn'   || $ipo === 'warn')   ? 'warn' : 'ok');
-                $overallLabel = match($overall) { 'expire' => '✗', 'warn' => '!', default => '✓' };
+                $overallLabel = match($overall) { 'expire' => 'x-lg', 'warn' => 'exclamation-lg', default => 'check-lg' };
             @endphp
             <tr>
                 <td class="td-marca">{{ $v->marca }}</td>
@@ -695,7 +695,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
                     </span>
                 </td>
                 <td class="td-status">
-                    <span class="badge badge-{{ $overall }}">{{ $overallLabel }}</span>
+                    <span class="badge badge-{{ $overall }}"><i class="bi bi-{{ $overallLabel }}"></i></span>
                 </td>
             </tr>
             @empty
@@ -709,7 +709,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 
 <div class="rpt-legend">
     <div class="rpt-legend-item">
-        <span class="badge badge-ok"><span class="badge-dot"></span> ✓ Válido</span>
+        <span class="badge badge-ok"><span class="badge-dot"></span> <i class="bi bi-check-lg"></i> Válido</span>
         <span>— Documentação em dia</span>
     </div>
     <div class="rpt-legend-item">
@@ -717,7 +717,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
         <span>— Expira em menos de 60 dias</span>
     </div>
     <div class="rpt-legend-item">
-        <span class="badge badge-expire">✗ Expirado</span>
+        <span class="badge badge-expire"><i class="bi bi-x-lg"></i> Expirado</span>
         <span>— Documento fora de validade</span>
     </div>
 </div>
@@ -736,7 +736,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
     <div class="vt-modal vt-modal-lg">
         <div class="vt-modal-header">
             <div class="vt-modal-header-left">
-                <div class="vt-modal-icon">🚛</div>
+                <div class="vt-modal-icon"><i class="bi bi-truck"></i></div>
                 <div>
                     <div class="vt-modal-title" id="verTitle">Detalhe da Viatura</div>
                     <div class="vt-modal-subtitle" id="verSubtitle">—</div>
@@ -781,7 +781,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
     <div class="vt-modal vt-modal-lg">
         <div class="vt-modal-header">
             <div class="vt-modal-header-left">
-                <div class="vt-modal-icon" id="formIcon">🆕</div>
+                <div class="vt-modal-icon" id="formIcon"><i class="bi bi-plus-lg"></i></div>
                 <div>
                     <div class="vt-modal-title" id="formTitle">Nova Viatura</div>
                     <div class="vt-modal-subtitle" id="formSubtitle">Preencha os dados abaixo</div>
@@ -854,7 +854,7 @@ select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
                     <label>Adicionar Ficheiros</label>
                     <div class="dropzone" id="dropzone">
                         <input type="file" name="documentos[]" id="fileInput" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xls,.xlsx" onchange="previewFicheiros(this.files)">
-                        <div class="dropzone-icon">📎</div>
+                        <div class="dropzone-icon"><i class="bi bi-paperclip"></i></div>
                         <div class="dropzone-text"><strong>Clique para seleccionar</strong> ou arraste aqui</div>
                         <div class="dropzone-hint">PDF, Word, Excel, Imagens · Máx. 10 MB por ficheiro</div>
                     </div>
@@ -924,7 +924,7 @@ function abrirModalVer(id) {
     else { metaEl.innerHTML = '<span style="color:#94a3b8;font-size:13px">(sem etiquetas)</span>'; }
     const docsEl = document.getElementById('ver-docs'); docsEl.innerHTML = '';
     const docs = Array.isArray(v.documentos) ? v.documentos : [];
-    if (docs.length) { docs.forEach(d => { const nome = d.nome||d.name||d.original_name||'Ficheiro'; const path = d.path||d.file_path||''; const a = document.createElement('a'); a.className = 'doc-chip'; a.href = '/storage/' + path; a.target = '_blank'; a.textContent = fileIcon(nome) + ' ' + nome; docsEl.appendChild(a); }); }
+    if (docs.length) { docs.forEach(d => { const nome = d.nome||d.name||d.original_name||'Ficheiro'; const path = d.path||d.file_path||''; const a = document.createElement('a'); a.className = 'doc-chip'; a.href = '/storage/' + path; a.target = '_blank'; a.innerHTML = fileIcon(nome) + ' '; a.appendChild(document.createTextNode(nome)); docsEl.appendChild(a); }); }
     else { docsEl.innerHTML = '<span style="color:#94a3b8;font-size:13px">(sem documentos)</span>'; }
     document.getElementById('verEditarBtn').onclick = () => { fecharModal('modalVer'); abrirModalEditar(v.id); };
     abrirModal('modalVer');
@@ -940,7 +940,7 @@ function dateBadgeHtml(dateStr) {
     const cls  = days < 0 ? 'date-expire' : days <= 60 ? 'date-warn' : 'date-ok';
     return '<span class="date-badge ' + cls + '"><span class="date-dot"></span>' + d.toLocaleDateString('pt-PT') + '</span>';
 }
-function fileIcon(name) { const ext = name.split('.').pop().toLowerCase(); if (['pdf'].includes(ext)) return '📄'; if (['doc','docx'].includes(ext)) return '📝'; if (['xls','xlsx'].includes(ext)) return '📊'; if (['jpg','jpeg','png'].includes(ext)) return '🖼️'; return '📎'; }
+function fileIcon(name) { const ext = name.split('.').pop().toLowerCase(); const i = c => '<i class="bi bi-' + c + '"></i>'; if (['pdf'].includes(ext)) return i('file-earmark-pdf'); if (['doc','docx'].includes(ext)) return i('file-earmark-word'); if (['xls','xlsx'].includes(ext)) return i('file-earmark-excel'); if (['jpg','jpeg','png'].includes(ext)) return i('file-earmark-image'); return i('paperclip'); }
 
 /* ── Modal Criar/Editar ── */
 let _tagsActuais = [];
@@ -949,7 +949,7 @@ function abrirModalNova() {
     document.getElementById('formId').value = '';
     document.getElementById('formViatura').action = '{{ route("viaturas.store") }}';
     ['fMarca','fModelo','fCor','fMatricula','fChassi','fSeguro','fIpo','fObs'].forEach(id => { document.getElementById(id).value = ''; });
-    document.getElementById('formIcon').textContent = '🆕';
+    document.getElementById('formIcon').innerHTML = '<i class="bi bi-plus-lg"></i>';
     document.getElementById('formTitle').textContent = 'Nova Viatura';
     document.getElementById('formSubtitle').textContent = 'Preencha os dados da nova viatura';
     document.getElementById('formBtnLabel').textContent = 'Guardar Viatura';
@@ -962,7 +962,7 @@ function abrirModalEditar(id) {
     abrirModal('modalForm');
     document.getElementById('formMethod').value = 'PUT';
     document.getElementById('formId').value = v.id;
-    document.getElementById('formIcon').textContent = '✏️';
+    document.getElementById('formIcon').innerHTML = '<i class="bi bi-pencil"></i>';
     document.getElementById('formTitle').textContent = 'Editar — ' + (v.matricula||'');
     document.getElementById('formSubtitle').textContent = (v.marca||'') + ' ' + (v.modelo||'');
     document.getElementById('formBtnLabel').textContent = 'Actualizar Viatura';

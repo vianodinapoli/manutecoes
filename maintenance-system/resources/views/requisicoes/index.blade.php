@@ -395,7 +395,7 @@ function renderTags(df, dt, fr) {
     const vals   = { df, dt, fr };
     let html = '';
     for (const [k, v] of Object.entries(vals)) {
-        if (v) html += `<span class="filter-tag">${labels[k]} <span class="remove-tag" onclick="removeTag('${k}')">✕</span></span>`;
+        if (v) html += `<span class="filter-tag">${labels[k]} <span class="remove-tag" onclick="removeTag('${k}')"><i class="bi bi-x-lg"></i></span></span>`;
     }
     $('#activeTags').html(html);
 }

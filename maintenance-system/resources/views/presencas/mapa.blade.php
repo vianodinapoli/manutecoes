@@ -5,11 +5,11 @@
     $todasPessoas = collect($mapa['linhas'])->pluck('pessoa');
     $cel = function ($c) {
         return match ($c['estado']) {
-            'ok'       => ['✓', 'mp-ok'],
-            'atraso'   => ['✓', 'mp-atraso'],
-            'meio_dia' => ['½', 'mp-meio'],
-            'falta'    => ['✗', 'mp-falta'],
-            'ausencia' => [$c['letra'], 'mp-aus'],
+            'ok'       => ['<i class="bi bi-check-lg"></i>', 'mp-ok'],
+            'atraso'   => ['<i class="bi bi-check-lg"></i>', 'mp-atraso'],
+            'meio_dia' => [e('½'), 'mp-meio'],
+            'falta'    => ['<i class="bi bi-x-lg"></i>', 'mp-falta'],
+            'ausencia' => [e($c['letra']), 'mp-aus'],
             'folga'    => ['', 'mp-folga'],
             'hoje'     => ['·', 'mp-hoje'],
             default    => ['', 'mp-nada'],
@@ -85,7 +85,7 @@
                         @php [$sim, $cls] = $cel($c); @endphp
                         <td class="d {{ $cls }}" data-p="{{ $p->id }}" data-nome="{{ $p->nome }}" data-dia="{{ $k }}" data-c='@json($c)' onclick="abrirDia(this)"
                             title="{{ $c['entrada'] ? $c['entrada'] . ($c['saida'] ? '–' . $c['saida'] : '') : '' }}{{ $c['estado'] === 'atraso' ? ' · atraso ' . $c['atraso'] . ' min' : '' }}{{ $c['nota'] ? ' · ' . $c['nota'] : '' }}">
-                            {{ $sim }}@if($c['nota'])<span class="nt"></span>@endif @if($c['outra_viatura'])<span class="vt">V</span>@endif
+                            {!! $sim !!}@if($c['nota'])<span class="nt"></span>@endif @if($c['outra_viatura'])<span class="vt">V</span>@endif
                         </td>
                     @endforeach
                     <td class="tot">{{ $l['tot']['presentes'] }}</td>
@@ -98,8 +98,8 @@
         </table>
         </div>
         <div class="mp-leg">
-            <span><b class="mp-ok">✓</b>Presente</span><span><b class="mp-atraso">✓</b>Atrasado</span><span><b class="mp-meio">½</b>Entrou a meio do dia</span>
-            <span><b class="mp-falta">✗</b>Falta</span><span><b class="mp-aus">F</b>Férias (B baixa, J justificada)</span>
+            <span><b class="mp-ok"><i class="bi bi-check-lg"></i></b>Presente</span><span><b class="mp-atraso"><i class="bi bi-check-lg"></i></b>Atrasado</span><span><b class="mp-meio">½</b>Entrou a meio do dia</span>
+            <span><b class="mp-falta"><i class="bi bi-x-lg"></i></b>Falta</span><span><b class="mp-aus">F</b>Férias (B baixa, J justificada)</span>
             <span><b class="mp-folga">&nbsp;</b>Folga</span><span><b style="color:#0ea5e9">●</b>Tem nota</span><span><b style="color:#c2410c">V</b>Outra viatura</span>
         </div>
         @endif

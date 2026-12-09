@@ -24,7 +24,7 @@
             
             <div class="card shadow-sm">
                 <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2">
-                    <h6 class="mb-0">✏️ Editar Requisição #{{ $compra->id }}</h6>
+                    <h6 class="mb-0"><i class="bi bi-pencil me-1"></i>Editar Requisição #{{ $compra->id }}</h6>
                     <button type="button" id="add-item" class="btn btn-sm btn-success">
                         <i class="fas fa-plus"></i> + Adicionar Artigo
                     </button>
@@ -68,7 +68,7 @@
 
                     <div class="row g-3 mt-3 p-3 bg-light rounded border">
                         <div class="col-md-12">
-                            <label for="description" class="form-label-sm">📝 Descrição / Justificação</label>
+                            <label for="description" class="form-label-sm"><i class="bi bi-card-text me-1"></i>Descrição / Justificação</label>
                             <textarea name="description" id="description" rows="3" class="form-control form-control-sm">{{ $compra->description }}</textarea>
                         </div>
 {{--                         
@@ -78,7 +78,7 @@
                         </div> --}}
 
                         <div class="col-md-4 mt-3">
-                            <label for="urgencia" class="form-label-sm">🚨 Nível de Urgência</label>
+                            <label for="urgencia" class="form-label-sm"><i class="bi bi-exclamation-octagon me-1"></i>Nível de Urgência</label>
                             <select name="urgencia" id="urgencia" class="form-select form-control-sm">
                                 <option value="Normal" {{ $compra->urgencia == 'Normal' ? 'selected' : '' }}>Normal</option>
                                 <option value="Alta" {{ $compra->urgencia == 'Alta' ? 'selected' : '' }}>Alta (Urgente)</option>
@@ -87,7 +87,7 @@
                         </div>
                         
                         <div class="col-md-6 mt-3">
-                            <label class="form-label-sm">📁 Anexos Atuais</label>
+                            <label class="form-label-sm"><i class="bi bi-folder2-open me-1"></i>Anexos Atuais</label>
                             <div class="mb-2">
                                 @forelse($compra->attachments as $file)
                                     <div class="existing-file">
@@ -104,14 +104,14 @@
                                 @endforelse
                             </div>
 
-                            <label class="form-label-sm mt-2">➕ Adicionar Novos Ficheiros</label>
+                            <label class="form-label-sm mt-2"><i class="bi bi-plus-lg me-1"></i>Adicionar Novos Ficheiros</label>
                             <div id="file-inputs-container">
                                 <div class="file-input-group">
                                     <input type="file" name="quotation_files[]" class="form-control form-control-sm">
                                 </div>
                             </div>
                             <button type="button" id="add-file" class="btn btn-link btn-sm p-0 text-decoration-none">
-                                ➕ Anexar outro ficheiro
+                                <i class="bi bi-plus-lg me-1"></i>Anexar outro ficheiro
                             </button>
                         </div>
                     </div>
@@ -119,7 +119,7 @@
                     <div class="mt-4 d-flex justify-content-between">
                         <a href="{{ route('compras.index') }}" class="btn btn-light border px-4">Cancelar</a>
                         <button type="submit" class="btn btn-primary px-5 font-weight-bold shadow-sm">
-                            💾 Atualizar Requisição (<span id="item-count">{{ count($compra->items) }}</span>)
+                            <i class="bi bi-save me-1"></i>Atualizar Requisição (<span id="item-count">{{ count($compra->items) }}</span>)
                         </button>
                     </div>
                 </div>

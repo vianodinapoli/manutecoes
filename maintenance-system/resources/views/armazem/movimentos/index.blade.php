@@ -394,11 +394,11 @@
                     <label class="form-label">Tipo de Movimento</label>
                     <div class="tipo-toggle">
                         <div class="tipo-btn entrada selected" id="btn-entrada" onclick="selecionarTipo('entrada')">
-                            <span class="tipo-btn-icon">📥</span>
+                            <span class="tipo-btn-icon"><i class="bi bi-box-arrow-in-down"></i></span>
                             <span class="tipo-btn-label">Entrada</span>
                         </div>
                         <div class="tipo-btn saida" id="btn-saida" onclick="selecionarTipo('saida')">
-                            <span class="tipo-btn-icon">📤</span>
+                            <span class="tipo-btn-icon"><i class="bi bi-box-arrow-up"></i></span>
                             <span class="tipo-btn-label">Saída</span>
                         </div>
                     </div>
@@ -495,11 +495,11 @@
                     <label class="form-label">Tipo de Movimento</label>
                     <div class="tipo-toggle">
                         <div class="tipo-btn entrada selected" id="edit-btn-entrada" onclick="selecionarTipoEditar('entrada')">
-                            <span class="tipo-btn-icon">📥</span>
+                            <span class="tipo-btn-icon"><i class="bi bi-box-arrow-in-down"></i></span>
                             <span class="tipo-btn-label">Entrada</span>
                         </div>
                         <div class="tipo-btn saida" id="edit-btn-saida" onclick="selecionarTipoEditar('saida')">
-                            <span class="tipo-btn-icon">📤</span>
+                            <span class="tipo-btn-icon"><i class="bi bi-box-arrow-up"></i></span>
                             <span class="tipo-btn-label">Saída</span>
                         </div>
                     </div>

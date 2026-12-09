@@ -1297,9 +1297,9 @@
                         var purClass = st === 'purchased' ? 'active-purchased' : '';
                         var printBadge = '';
                         if (st === 'rejected') printBadge =
-                            ' <span class="item-status-print text-danger d-none d-print-inline">✗ Não será comprado</span>';
+                            ' <span class="item-status-print text-danger d-none d-print-inline"><i class="bi bi-x-lg"></i> Não será comprado</span>';
                         if (st === 'purchased') printBadge =
-                            ' <span class="item-status-print text-success d-none d-print-inline">✓ Comprado</span>';
+                            ' <span class="item-status-print text-success d-none d-print-inline"><i class="bi bi-check-lg"></i> Comprado</span>';
                         var updatedBy = item.item_status_updated_by ?
                             '<div class="updated-by-tag"><i class="bi bi-person-check"></i>' + esc(item
                             .item_status_updated_by) + '</div>' :

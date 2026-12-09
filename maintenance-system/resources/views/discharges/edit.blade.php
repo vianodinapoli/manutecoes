@@ -60,10 +60,10 @@
                     @foreach($lista_ed as $t)
                         <option value="{{ $t['nome'] }}"
                                 @selected($naLista_ed && mb_strtolower($valTp_ed) === mb_strtolower($t['nome']))>
-                            {{ !empty($t['extra']) ? '⚠ ' : '' }}{{ $t['nome'] }}
+                            {{ !empty($t['extra']) ? '(fora da lista) ' : '' }}{{ $t['nome'] }}
                         </option>
                     @endforeach
-                    <option value="__nova__" @selected($valTp_ed !== '' && ! $naLista_ed)>＋ Outra (não está na lista)…</option>
+                    <option value="__nova__" @selected($valTp_ed !== '' && ! $naLista_ed)>Outra (não está na lista)…</option>
                 </select>
 
                 <input type="text" id="ed_transp_nova" class="form-control mt-2"
@@ -277,6 +277,21 @@
         @error('observacoes')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
+    {{-- Registado na central: para camiões sem os 4 tempos (só acrescenta uma nota cinza na lista) --}}
+    @unless($discharge->lancado_central)
+    <div class="mb-4">
+        <input type="hidden" name="registado_central_enviado" value="1">
+        <div class="form-check form-switch d-flex align-items-start gap-2 ps-0">
+            <input class="form-check-input ms-0 mt-1" type="checkbox" role="switch" id="ed_reg_central" name="registado_central" value="1"
+                   {{ old('registado_central', $discharge->registado_central) ? 'checked' : '' }}>
+            <label class="form-check-label" for="ed_reg_central">
+                <span class="small fw-bold text-muted d-block"><i class="bi bi-building me-1"></i>Registado na central</span>
+                <span class="small text-muted">Para camiões sem os 4 tempos. Mostra uma nota cinza na lista, entre o peso e o estado.</span>
+            </label>
+        </div>
+    </div>
+    @endunless
+
     <div class="d-flex justify-content-end gap-2 mt-2">
         <button type="button" class="btn btn-light border px-4"
                 onclick="bootstrap.Modal.getInstance(document.getElementById('modalPrincipal')).hide()">
@@ -377,8 +392,8 @@ function edAtreladoAviso(sacos) {
     const incons = (normal && sacos > 24) || (!normal && sacos <= 24);
     av.style.display = incons ? 'block' : 'none';
     av.textContent = normal
-        ? '⚠ ' + sacos + ' sacos é mais do que um atrelado normal (24). Confirme o tipo.'
-        : '⚠ ' + sacos + ' sacos não passa de 24. É mesmo um atrelado link?';
+        ? sacos + ' sacos é mais do que um atrelado normal (24). Confirme o tipo.'
+        : sacos + ' sacos não passa de 24. É mesmo um atrelado link?';
 }
 edTranspChange();
 </script>

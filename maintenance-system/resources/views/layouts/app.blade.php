@@ -931,7 +931,7 @@
         ajustarEcra();
         gaveta.addEventListener('change', ajustarEcra);
 
-        // Telemóvel/tablet: ao entrar, o menu não abre; o botão ☰ pulsa e um balão diz que o menu está ali
+        // Telemóvel/tablet: ao entrar, o menu não abre; o botão do menu pulsa e um balão diz que o menu está ali
         // (uma vez por sessão; some ao fim de 6 s ou ao tocar).
         if (gaveta.matches && !sessionStorage.getItem('sb-dica')) {
             sessionStorage.setItem('sb-dica', '1');

@@ -47,7 +47,7 @@
         function tem(inp, ja) { return ja || (inp && inp.value.trim() !== ''); }
 
         function chip(el, nome, ok) {
-            el.textContent   = (ok ? '✓ ' : '○ ') + nome;
+            el.innerHTML     = '<i class="bi bi-' + (ok ? 'check-circle-fill' : 'circle') + '"></i> ' + nome;
             el.style.background  = ok ? '#e6f4ec' : '#fff';
             el.style.color       = ok ? '#198754' : '#64748b';
             el.style.borderColor = ok ? '#b7dfc7' : '#cbd5e1';

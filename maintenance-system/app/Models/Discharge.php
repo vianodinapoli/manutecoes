@@ -39,6 +39,7 @@ class Discharge extends Model
         'atraso_justificado_por', 'atraso_justificado_em',
         // lançado directamente na Central (sem os 4 tempos)
         'lancado_central',
+        'registado_central',
         'ticket_balanca',
     ];
 
@@ -53,6 +54,7 @@ class Discharge extends Model
         'saiu_descarga_em'      => 'datetime',
         'atraso_justificado_em' => 'datetime',
         'lancado_central'       => 'boolean',
+        'registado_central'     => 'boolean',
     ];
 
     /**

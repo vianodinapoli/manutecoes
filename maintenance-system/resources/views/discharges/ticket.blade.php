@@ -160,7 +160,7 @@
             </div>
             <div class="meio">
                 @if($confirmado)
-                    <span class="selo ok">✓ CONFIRMADO NA BALANÇA</span>
+                    <span class="selo ok">{!! \App\Support\Icone::img('check', '#ffffff', 10) !!} CONFIRMADO NA BALANÇA</span>
                 @elseif($fase === 'aguarda_tara')
                     <span class="selo pre">AGUARDA TARA (VAZIO)</span>
                 @elseif($fase === 'aguarda_bruto')

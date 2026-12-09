@@ -58,7 +58,7 @@ class MaintenanceController extends Controller
     }
 
     /**
-     * 💾 Gravar Nova Manutenção (Com Baixa de Stock e Peças)
+     * Gravar Nova Manutenção (Com Baixa de Stock e Peças)
      */
     public function store(Request $request)
 {
@@ -170,7 +170,7 @@ class MaintenanceController extends Controller
     }
 
     /**
-     * 👀 Visualizar Detalhes (Carrega as peças usadas)
+     * Visualizar Detalhes (Carrega as peças usadas)
      */
     public function show(Maintenance $maintenance)
     {

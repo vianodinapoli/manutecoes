@@ -277,7 +277,7 @@
         transp.forEach((t, i) => {
             const chip = document.createElement('span');
             chip.className = 'tp-sticker' + (t.extra ? ' extra' : '');
-            if (t.extra) chip.title = 'Fora da lista prevista. Clique em ✓ para aprovar.';
+            if (t.extra) chip.title = 'Fora da lista prevista. Clique no visto para aprovar.';
 
             if (t.extra) {
                 const w = document.createElement('i');

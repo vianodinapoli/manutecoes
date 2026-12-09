@@ -58,12 +58,12 @@
             @foreach($l['dias'] as $k => $c)
                 @php
                     [$s, $cls] = match ($c['estado']) {
-                        'ok' => ['✓', 'ok'], 'atraso' => ['✓', 'atraso'], 'meio_dia' => ['½', 'meio'],
-                        'falta' => ['✗', 'falta'], 'ausencia' => [$c['letra'], 'aus'], 'folga' => ['', 'folga'], default => ['', ''],
+                        'ok' => [\App\Support\Icone::img('check', '#16a34a', 9), 'ok'], 'atraso' => [\App\Support\Icone::img('check', '#ea580c', 9), 'atraso'], 'meio_dia' => [e('½'), 'meio'],
+                        'falta' => [\App\Support\Icone::img('x', '#dc2626', 9), 'falta'], 'ausencia' => [e($c['letra']), 'aus'], 'folga' => ['', 'folga'], default => ['', ''],
                     };
                     $n = $numNota[$l['pessoa']->id . $k] ?? null;
                 @endphp
-                <td class="{{ $cls }}">{{ $s }}@if($n)<sup>{{ $n }}</sup>@endif</td>
+                <td class="{{ $cls }}">{!! $s !!}@if($n)<sup>{{ $n }}</sup>@endif</td>
             @endforeach
             <td class="tot">{{ $l['tot']['presentes'] }}</td>
             <td class="tot" style="color:#ea580c">{{ $l['tot']['atrasos'] }}</td>
@@ -74,7 +74,7 @@
     @endforeach
     </tbody>
 </table>
-<div class="leg">✓ presente · <span style="color:#ea580c">✓</span> atrasado · ½ entrou a meio do dia · <span style="color:#dc2626">✗</span> falta · F férias · B baixa · J falta justificada · número pequeno = nota do administrador (em baixo)</div>
+<div class="leg">{!! \App\Support\Icone::img('check', '#16a34a', 9) !!} presente · {!! \App\Support\Icone::img('check', '#ea580c', 9) !!} atrasado · ½ entrou a meio do dia · {!! \App\Support\Icone::img('x', '#dc2626', 9) !!} falta · F férias · B baixa · J falta justificada · número pequeno = nota do administrador (em baixo)</div>
 
 <table class="bloco"><tr>
     <td>

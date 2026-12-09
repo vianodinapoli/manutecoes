@@ -94,13 +94,13 @@
                         @php
                             $d = \Carbon\Carbon::parse($k);
                             [$s, $bg, $cor] = match ($c['estado']) {
-                                'ok' => ['✓', '#ecfdf5', '#16a34a'], 'atraso' => ['✓', '#fff7ed', '#ea580c'], 'meio_dia' => ['½', '#eff6ff', '#2563eb'],
-                                'falta' => ['✗', '#fef2f2', '#dc2626'], 'ausencia' => [$c['letra'], '#f5f3ff', '#7c3aed'], default => ['', '#f8fafc', '#cbd5e1'],
+                                'ok' => ['<i class="bi bi-check-lg"></i>', '#ecfdf5', '#16a34a'], 'atraso' => ['<i class="bi bi-check-lg"></i>', '#fff7ed', '#ea580c'], 'meio_dia' => ['½', '#eff6ff', '#2563eb'],
+                                'falta' => ['<i class="bi bi-x-lg"></i>', '#fef2f2', '#dc2626'], 'ausencia' => [e($c['letra']), '#f5f3ff', '#7c3aed'], default => ['', '#f8fafc', '#cbd5e1'],
                             };
                         @endphp
                         <div title="{{ $c['entrada'] ? $c['entrada'] . ($c['saida'] ? '–' . $c['saida'] : '') : '' }}{{ $c['nota'] ? ' · ' . $c['nota'] : '' }}"
                              style="width:44px;border-radius:8px;background:{{ $bg }};text-align:center;padding:4px 0;font-size:.66rem;color:#64748b;{{ $c['nota'] ? 'box-shadow:inset 0 0 0 2px #7dd3fc;' : '' }}">
-                            {{ $d->format('d') }}<div style="font-size:.95rem;font-weight:800;color:{{ $cor }};line-height:1.2">{{ $s ?: '·' }}</div>
+                            {{ $d->format('d') }}<div style="font-size:.95rem;font-weight:800;color:{{ $cor }};line-height:1.2">{!! $s ?: '·' !!}</div>
                             <div style="font-size:.58rem">{{ $c['entrada'] ?? '' }}</div>
                         </div>
                     @endforeach

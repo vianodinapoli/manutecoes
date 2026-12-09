@@ -189,7 +189,7 @@ class SaidaPesagemController extends Controller
         });
 
         return redirect()->route('saidas.show', $camiao->saida_id)
-            ->with('success', '↩️ 1ª pesagem anulada. O camião voltou a "Por carregar".');
+            ->with('success', '1ª pesagem anulada. O camião voltou a "Por carregar".');
     }
 
     /* ───────────── Ticket (1ª ou 2ª pesagem) ───────────── */

@@ -1304,7 +1304,7 @@ function gerarExtratoPDF() {
             <td>${r.data}</td>
             <td>
                 <div style="font-weight:bold;color:#1e293b;">${r.descricao}</div>
-                <div style="font-size:9px;color:#64748b;margin-top:2px;">⬡ ${r.destino}</div>
+                <div style="font-size:9px;color:#64748b;margin-top:2px;"><i class="bi bi-geo-alt"></i> ${r.destino}</div>
                 ${r.localDescarga !== '—' ? `<div style="font-size:9px;color:#d97706;margin-top:1px;">↓ ${r.localDescarga}</div>` : ''}
             </td>
             <td>${r.fornecedor}</td>

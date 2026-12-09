@@ -357,7 +357,7 @@
                 @forelse($porTransp as $t)
                 <tr>
                     <td><b>{{ $t['nome'] }}</b>
-                        @if($t['extra'])<span class="tag extra">⚠ fora da lista prevista</span>@endif</td>
+                        @if($t['extra'])<span class="tag extra">{!! \App\Support\Icone::img('aviso', '#b45309', 9) !!} fora da lista prevista</span>@endif</td>
                     <td class="c">{{ $t['camioes'] }}</td>
                     <td class="c">{{ $t['confirmados'] }}</td>
                     <td class="c">{{ $t['normal'] }}</td>
@@ -418,7 +418,7 @@
                     <td class="nw"><b>{{ $d->numero_guia }}</b>@if($d->ticket_balanca)<br><span class="mut">Ticket {{ $d->ticket_balanca }}</span>@endif</td>
                     <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif</span>
                         @if($d->localTexto())<br><span class="mut">Local: {{ $d->localTexto() }}</span>@endif</td>
-                    <td>{{ $d->transportadora }}@if($tpExtra)<br><span class="tag extra">⚠ fora da lista</span>@endif</td>
+                    <td>{{ $d->transportadora }}@if($tpExtra)<br><span class="tag extra">{!! \App\Support\Icone::img('aviso', '#b45309', 9) !!} fora da lista</span>@endif</td>
                     <td class="nw">{{ $d->hora_saida_porto ? substr((string) $d->hora_saida_porto, 0, 5) : '—' }} → {{ $d->hora_chegada_balanca ? substr((string) $d->hora_chegada_balanca, 0, 5) : '—' }}
                         @if($d->tempo_transporte)<br><span class="mut">{{ $d->tempo_transporte }} min</span>@endif
                         @if($d->atrasoJustificado())<br><span class="tag atr">Atraso: {{ $d->atrasoMotivoTexto() }}</span>
@@ -526,7 +526,7 @@
             </div>
         @endif
         @if($comDiv->isEmpty() && $comObs->isEmpty() && $comAtraso->isEmpty())
-            <div style="color:#198754;font-weight:600;">✓ Sem divergências, atrasos nem observações registadas.</div>
+            <div style="color:#198754;font-weight:600;">{!! \App\Support\Icone::img('check-circle', '#198754', 11) !!} Sem divergências, atrasos nem observações registadas.</div>
         @else
             <table>
                 <thead><tr><th>Camião</th><th>Guia</th><th>Motorista</th><th>Divergência por produto (porto → balança)</th><th>Observações</th><th>Atraso (porto → balança)</th><th>Confirmado por</th></tr></thead>

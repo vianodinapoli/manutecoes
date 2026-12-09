@@ -94,7 +94,7 @@
             <tr><td class="l">Quantidade</td><td><b>{{ $fmt($camiao->quantidade) }}</b> {{ $item->unidade_label ?? '' }}</td></tr>
             @if($camiao->observacoes)<tr><td class="l">Observações</td><td>{{ $camiao->observacoes }}</td></tr>@endif
         </table>
-        @if($aviso)<div class="aviso">⚠ {{ $aviso }}</div>@endif
+        @if($aviso)<div class="aviso">{!! \App\Support\Icone::img('aviso', '#b45309', 10) !!} {{ $aviso }}</div>@endif
     @else
         <div class="rodape" style="margin-top:12px;">Ticket da 1ª pesagem · a carga ainda não foi pesada.</div>
     @endif

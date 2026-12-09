@@ -135,11 +135,11 @@ class DischargeController extends Controller
 
         $mensagem = match (true) {
             $discharge->status === 'weighing' && $discharge->peso_bruto !== null
-                => '⏳ Camião lançado da Central e a pesar: peso cheio registado. Falta pesar o camião vazio.',
+                => 'Camião lançado da Central e a pesar: peso cheio registado. Falta pesar o camião vazio.',
             $discharge->status === 'weighing'
-                => '⏳ Camião lançado da Central e a pesar: peso vazio registado. Falta pesar o camião cheio.',
+                => 'Camião lançado da Central e a pesar: peso vazio registado. Falta pesar o camião cheio.',
             default
-                => '✅ Camião lançado e concluído (lançado directamente da Central).',
+                => 'Camião lançado e concluído (lançado directamente da Central).',
         };
 
         return redirect()->route('operations.show', $operation)->with('success', $mensagem);
@@ -170,7 +170,7 @@ class DischargeController extends Controller
 
         return $request->wantsJson()
             ? response()->json(['ok' => true, 'status' => 'in_transit'])
-            : back()->with('success', '🚚 Camião em trânsito.');
+            : back()->with('success', 'Camião em trânsito.');
     }
 
     public function show(Request $request, Discharge $discharge)
@@ -270,6 +270,11 @@ class DischargeController extends Controller
                 $discharge->observacoes = $request->observacoes;
             }
 
+            // Opção da edição: registado na central (sem os 4 tempos) — só mostra uma nota cinza na lista
+            if ($request->has('registado_central_enviado')) {
+                $discharge->registado_central = $request->boolean('registado_central');
+            }
+
             if ($editaBalanca) {
                 $this->editarBalanca($request, $discharge);
             }
@@ -278,7 +283,7 @@ class DischargeController extends Controller
         });
 
         return redirect()->route('operations.show', $operation)
-            ->with('success', '✅ Descarga atualizada com sucesso!');
+            ->with('success', 'Descarga atualizada com sucesso!');
     }
 
     /**
@@ -529,13 +534,13 @@ class DischargeController extends Controller
 
         $message = match (true) {
             $discharge->status === 'weighing' && $discharge->peso_bruto !== null
-                => '⏳ Peso cheio registado. Falta pesar o camião vazio.' . ($divergencia ? ' ⚠️ Há divergência nas quantidades.' : ''),
+                => 'Peso cheio registado. Falta pesar o camião vazio.' . ($divergencia ? ' Há divergência nas quantidades.' : ''),
             $discharge->status === 'weighing'
-                => '⏳ Peso vazio registado. Falta pesar o camião cheio.' . ($divergencia ? ' ⚠️ Há divergência nas quantidades.' : ''),
+                => 'Peso vazio registado. Falta pesar o camião cheio.' . ($divergencia ? ' Há divergência nas quantidades.' : ''),
             $divergencia
-                => '⚠️ Confirmado com divergência entre o registado no porto e a balança!',
+                => 'Confirmado com divergência entre o registado no porto e a balança!',
             default
-                => '✅ Descarga confirmada com sucesso!',
+                => 'Descarga confirmada com sucesso!',
         };
 
         return redirect()->route('operations.show', $discharge->operation_id)
@@ -559,7 +564,7 @@ class DischargeController extends Controller
         $discharge->delete(); // discharge_items apagam em cascata
 
         return redirect()->route('operations.show', $discharge->operation_id)
-            ->with('success', '🗑️ Registo eliminado.');
+            ->with('success', 'Registo eliminado.');
     }
 
     /* ───────────────────────── helpers ───────────────────────── */

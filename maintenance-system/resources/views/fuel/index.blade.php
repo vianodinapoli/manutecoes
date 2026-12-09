@@ -191,11 +191,11 @@
                 <div class="empresa-card-litros {{ $zerada ? 'quite' : 'deve' }}">
                     {{ $zerada ? '0L' : number_format($dados['divida'],0,',','.').'L' }}
                 </div>
-                <div class="empresa-card-label">{{ $zerada ? '✓ quite' : 'em dívida' }}</div>
+                <div class="empresa-card-label">{!! $zerada ? '<i class="bi bi-check-lg"></i> quite' : 'em dívida' !!}</div>
                 @foreach($dados['credores'] as $c)
                 <div class="empresa-credor {{ $c['divida'] > 0 ? '' : 'pago' }}">
                     <span>a {{ $c['nome'] }}</span>
-                    <b>{{ $c['divida'] > 0 ? number_format($c['divida'],0,',','.').'L' : '✓' }}</b>
+                    <b>{!! $c['divida'] > 0 ? e(number_format($c['divida'],0,',','.').'L') : '<i class="bi bi-check-lg"></i>' !!}</b>
                 </div>
                 @endforeach
                 @if($dados['acertado'] > 0)
@@ -225,13 +225,13 @@
 
             @php $totalDivida = collect($saldosEmpresas)->sum('divida'); $totalAcertado = collect($saldosEmpresas)->sum('acertado'); @endphp
             <div style="background:linear-gradient(135deg,#1a1a2e,#0d3b2e);border-radius:12px;padding:12px 14px;min-width:150px;max-width:180px;flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;">
-                <div style="position:absolute;right:-10px;bottom:-10px;font-size:3rem;opacity:.06;color:#fff;">⛽</div>
+                <div style="position:absolute;right:-10px;bottom:-10px;font-size:3rem;opacity:.06;color:#fff;"><i class="bi bi-fuel-pump"></i></div>
                 <div style="font-size:.6rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:6px;">Dívida Total</div>
                 <div style="font-family:'JetBrains Mono',monospace;font-size:1.4rem;font-weight:700;color:#fff;line-height:1;">{{ number_format($totalDivida,0,',','.') }}L</div>
                 <div style="font-size:.6rem;color:rgba(255,255,255,.4);margin-top:2px;">{{ count($saldosEmpresas) }} empresa(s)</div>
                 <div style="height:1px;background:rgba(255,255,255,.1);margin:8px 0;"></div>
                 @if($totalAcertado > 0)
-                <div style="font-size:.6rem;color:#62c48e;font-weight:600;">✓ {{ number_format($totalAcertado,0,',','.') }}L já devolvidos</div>
+                <div style="font-size:.6rem;color:#62c48e;font-weight:600;"><i class="bi bi-check-lg"></i> {{ number_format($totalAcertado,0,',','.') }}L já devolvidos</div>
                 @endif
                 <div style="font-size:.6rem;color:rgba(255,255,255,.5);margin-top:4px;">Stock actual:</div>
                 <div style="font-family:'JetBrains Mono',monospace;font-size:.85rem;font-weight:700;color:#62c48e;">{{ number_format($tanques->sum('stock_atual'),0,',','.') }}L</div>
@@ -723,7 +723,7 @@
                             <span id="preview-restante" style="font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:700;color:#198754;"></span>
                             <span style="font-size:.72rem;color:#6c757d;"> restantes</span>
                         </div>
-                        <div id="preview-quite-badge" style="display:none;background:#198754;color:#fff;border-radius:6px;padding:3px 10px;font-size:.65rem;font-weight:700;letter-spacing:1px;">✓ QUITE</div>
+                        <div id="preview-quite-badge" style="display:none;background:#198754;color:#fff;border-radius:6px;padding:3px 10px;font-size:.65rem;font-weight:700;letter-spacing:1px;"><i class="bi bi-check-lg"></i> QUITE</div>
                     </div>
                 </div>
                 <div class="mt-3">

@@ -251,7 +251,7 @@
             @if($requisicao->status === 'FINALIZADA')
                 <span style="font-size:9px;background:#16a34a;padding:2px 10px;border-radius:20px;font-weight:bold;
                              -webkit-print-color-adjust:exact;print-color-adjust:exact;">
-                    ✓ FINALIZADA
+                    {!! \App\Support\Icone::img('check', '#ffffff', 10) !!} FINALIZADA
                 </span>
             @else
                 <span style="font-size:9px;color:rgba(255,255,255,.4);">Pendente de confirmação</span>

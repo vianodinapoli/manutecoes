@@ -26,7 +26,7 @@
 
     {{-- Saudação --}}
     <tr><td style="padding:32px 32px 8px;">
-        <h1 style="margin:0 0 10px;font-size:24px;line-height:1.25;color:#0f172a;">Olá, {{ $nome }} 👋</h1>
+        <h1 style="margin:0 0 10px;font-size:24px;line-height:1.25;color:#0f172a;">Olá, {{ $nome }}</h1>
         <p style="margin:0;font-size:15px;line-height:1.6;color:#475569;">
             Foi criada uma conta para si no SGO{{ $quemCriou ? ' por '.$quemCriou : '' }}.
             Só falta criar a sua palavra-passe para começar.
@@ -76,7 +76,7 @@
             <tr><td style="padding:8px 20px 20px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:10px;font-size:13px;line-height:1.6;color:#475569;">
                     <tr><td style="padding:10px 14px;"><b style="color:#0f172a;">Android (Chrome):</b> menu ⋮ → <i>Instalar app</i></td></tr>
-                    <tr><td style="padding:0 14px 10px;"><b style="color:#0f172a;">iPhone / iPad (Safari):</b> Partilhar ⬆︎ → <i>Adicionar ao ecrã principal</i></td></tr>
+                    <tr><td style="padding:0 14px 10px;"><b style="color:#0f172a;">iPhone / iPad (Safari):</b> Partilhar → <i>Adicionar ao ecrã principal</i></td></tr>
                 </table>
             </td></tr>
         </table>
