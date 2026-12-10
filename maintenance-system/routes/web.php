@@ -261,6 +261,7 @@ Route::middleware('auth')->group(function () {
         Route::get('operations/{operation}/relatorio-cargas', [DischargeOperationController::class, 'reportCargas'])->name('operations.report.cargas');
         Route::patch('operations/{operation}/iniciar',   [DischargeOperationController::class, 'start'])           ->name('operations.start');
         Route::patch('operations/{operation}/arquivar',  [DischargeOperationController::class, 'archiveOperation'])->name('operations.archiveOperation');
+        Route::patch('operations/{operation}/conferencia/{acao}', [DischargeOperationController::class, 'conferencia'])->name('operations.conferencia');
 
         // Camiões (descargas) de cada operação
         Route::resource('discharges', DischargeController::class);

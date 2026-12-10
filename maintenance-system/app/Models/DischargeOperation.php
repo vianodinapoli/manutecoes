@@ -19,6 +19,7 @@ class DischargeOperation extends Model
         'started_at', 'started_by', 'plan_log',
         'transportadoras',
         'metadata', 'observacoes',
+        'conferencia', 'conferencia_inicio_em', 'conferencia_inicio_por', 'conferencia_fim_em', 'conferencia_fim_por',
     ];
 
     protected $casts = [
@@ -29,9 +30,36 @@ class DischargeOperation extends Model
         'plan_log'            => 'array',
         'transportadoras'     => 'array',
         'metadata'            => 'array',
+        'conferencia_inicio_em' => 'datetime',
+        'conferencia_fim_em'    => 'datetime',
     ];
 
     /* ── Relações ── */
+    public function conferenciaIniciadaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'conferencia_inicio_por');
+    }
+
+    public function conferenciaConcluidaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'conferencia_fim_por');
+    }
+
+    /** Para o tablet: null, ou o estado da conferência e quando (hora de Maputo). */
+    public function conferenciaPayload(): ?array
+    {
+        if (! $this->conferencia) {
+            return null;
+        }
+        $fim = $this->conferencia === 'concluida';
+        $em  = $fim ? $this->conferencia_fim_em : $this->conferencia_inicio_em;
+
+        return [
+            'estado' => $this->conferencia,
+            'em'     => $em?->copy()->setTimezone('Africa/Maputo')->format('d/m H:i'),
+        ];
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(DischargeOperationItem::class, 'operation_id')->orderBy('id');

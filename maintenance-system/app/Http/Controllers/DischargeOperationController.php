@@ -477,6 +477,52 @@ class DischargeOperationController extends Controller
             ->with('success', "Operação {$operation->navio} enviada para o arquivo.");
     }
 
+    /**
+     * Conferência no fim da descarga: «iniciar» (faixa azul, «Em conferência»), «concluir» (verde,
+     * «Conferida») ou «cancelar» (volta ao normal). Avisa todos os aparelhos ao iniciar e ao concluir.
+     */
+    public function conferencia(DischargeOperation $operation, string $acao)
+    {
+        abort_unless(in_array($acao, ['iniciar', 'concluir', 'cancelar'], true), 404);
+        if ($operation->isArchived()) {
+            return back()->withErrors(['conferencia' => 'A operação está arquivada.']);
+        }
+
+        $agora = now();
+
+        if ($acao === 'iniciar') {
+            $operation->update([
+                'conferencia' => 'em_curso',
+                'conferencia_inicio_em' => $agora, 'conferencia_inicio_por' => auth()->id(),
+                'conferencia_fim_em' => null, 'conferencia_fim_por' => null,
+            ]);
+            $titulo = "Em conferência: {$operation->navio}";
+            $corpo  = ['A descarga terminou e os números estão a ser conferidos na central'];
+            $msg    = 'Conferência iniciada. Todos foram avisados.';
+        } elseif ($acao === 'concluir') {
+            if ($operation->conferencia !== 'em_curso') {
+                return back()->withErrors(['conferencia' => 'Inicie primeiro a conferência.']);
+            }
+            $operation->update(['conferencia' => 'concluida', 'conferencia_fim_em' => $agora, 'conferencia_fim_por' => auth()->id()]);
+            $titulo = "Conferida: {$operation->navio}";
+            $corpo  = ['Conferida na central', number_format($operation->recebido_ton, 1, ',', '.') . ' t recebidas', 'Números finais'];
+            $msg    = 'Descarga conferida. Todos foram avisados.';
+        } else {
+            $operation->update([
+                'conferencia' => null,
+                'conferencia_inicio_em' => null, 'conferencia_inicio_por' => null,
+                'conferencia_fim_em' => null, 'conferencia_fim_por' => null,
+            ]);
+            return back()->with('success', 'Conferência cancelada.');
+        }
+
+        dispatch(function () use ($operation, $titulo, $corpo) {
+            app(\App\Services\NotificacoesPush::class)->operacao($operation->fresh() ?? $operation, $titulo, $corpo);
+        })->afterResponse();
+
+        return back()->with('success', $msg);
+    }
+
     public function restore(DischargeOperation $operation)
     {
         $operation->update([

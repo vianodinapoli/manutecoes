@@ -135,6 +135,13 @@
 .filter-panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 16px;margin-bottom:12px}
 .filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .fi{display:flex;flex-direction:column;gap:3px}
+.conf-faixa{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:10px;padding:10px 14px;margin:0 0 14px;border:1px solid}
+.conf-azul{background:#eaf2ff;border-color:#b6d0fb;color:#0b4fb3}
+.conf-verde{background:#e8f6ee;border-color:#b7dfc7;color:#146c43}
+.conf-ic{font-size:1.4rem;line-height:1}
+.conf-tit{font-weight:700;font-size:.85rem}
+.conf-txt{font-size:.74rem;opacity:.9}
+.conf-link{color:inherit;font-size:.74rem}
 .rc-nota{display:inline-flex;align-items:center;gap:4px;font-size:.62rem;font-weight:500;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:20px;padding:1px 8px;white-space:nowrap}
 .lc-nota{display:flex;width:fit-content;align-items:center;gap:3px;margin:3px auto 0;font-size:.6rem;font-weight:600;color:#475569;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:20px;padding:1px 7px;white-space:nowrap}
 .fi label{font-size:.58rem;font-weight:500;letter-spacing:.5px;text-transform:uppercase;color:#94a3b8}
@@ -310,6 +317,17 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                     <i class="bi bi-pencil"></i>Editar Operação
                 </button>
 
+                @if(! $operation->conferencia)
+                <form action="{{ route('operations.conferencia', [$operation, 'iniciar']) }}" method="POST" class="m-0">
+                    @csrf @method('PATCH')
+                    <button type="submit" class="btn btn-op" style="background:#eaf2ff;border:1px solid #b6d0fb;color:#0b4fb3;"
+                            data-premir="Iniciar a conferência?" data-premir-tipo="info"
+                            data-premir-texto="Todos recebem um aviso e aparece uma faixa azul «Em conferência» na central e nos tablets, até marcar como conferida.">
+                        <i class="bi bi-clipboard-check"></i>Iniciar conferência
+                    </button>
+                </form>
+                @endif
+
                 <form action="{{ route('operations.archiveOperation', $operation) }}" method="POST" class="m-0">
                     @csrf @method('PATCH')
                     <button type="submit" class="btn btn-outline-dark btn-op"
@@ -335,6 +353,48 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
             @endif
         </div>
     </div>
+
+    {{-- CONFERÊNCIA: azul enquanto se conferem os números, verde quando fica conferida --}}
+    @if($operation->conferencia === 'em_curso')
+    <div class="conf-faixa conf-azul no-print" role="status">
+        <i class="bi bi-clipboard-data conf-ic"></i>
+        <div class="flex-grow-1">
+            <div class="conf-tit">Em conferência</div>
+            <div class="conf-txt">A descarga terminou e os números estão a ser conferidos na central. Desde {{ $operation->conferencia_inicio_em?->copy()->setTimezone('Africa/Maputo')->format('d/m/Y \à\s H:i') }}.</div>
+        </div>
+        @if(!$readonly)
+        <div class="d-flex flex-wrap gap-2">
+            <form action="{{ route('operations.conferencia', [$operation, 'cancelar']) }}" method="POST" class="m-0">
+                @csrf @method('PATCH')
+                <button type="submit" class="btn btn-link btn-sm text-decoration-none conf-link"
+                        data-premir="Cancelar a conferência?" data-premir-tipo="aviso" data-premir-texto="A faixa azul desaparece e ninguém é avisado.">Cancelar</button>
+            </form>
+            <form action="{{ route('operations.conferencia', [$operation, 'concluir']) }}" method="POST" class="m-0">
+                @csrf @method('PATCH')
+                <button type="submit" class="btn btn-primary btn-sm fw-semibold"
+                        data-premir="Marcar como conferida?" data-premir-tipo="info" data-premir-texto="Todos recebem um aviso de que os números da descarga estão conferidos.">
+                    <i class="bi bi-check2-circle me-1"></i>Marcar como conferida
+                </button>
+            </form>
+        </div>
+        @endif
+    </div>
+    @elseif($operation->conferencia === 'concluida')
+    <div class="conf-faixa conf-verde no-print" role="status">
+        <i class="bi bi-patch-check conf-ic"></i>
+        <div class="flex-grow-1">
+            <div class="conf-tit">Conferida</div>
+            <div class="conf-txt">Os números desta descarga foram conferidos na central em {{ $operation->conferencia_fim_em?->copy()->setTimezone('Africa/Maputo')->format('d/m/Y \à\s H:i') }}.</div>
+        </div>
+        @if(!$readonly)
+        <form action="{{ route('operations.conferencia', [$operation, 'iniciar']) }}" method="POST" class="m-0">
+            @csrf @method('PATCH')
+            <button type="submit" class="btn btn-link btn-sm text-decoration-none conf-link"
+                    data-premir="Voltar a conferir?" data-premir-tipo="aviso" data-premir-texto="A faixa volta a azul «Em conferência» e todos são avisados.">Voltar a conferir</button>
+        </form>
+        @endif
+    </div>
+    @endif
 
     {{-- ERROS --}}
     @if($errors->any())

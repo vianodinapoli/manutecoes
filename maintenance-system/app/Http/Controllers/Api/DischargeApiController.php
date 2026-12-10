@@ -247,6 +247,7 @@ class DischargeApiController extends Controller
             'factura'         => $op->factura,
             'data_chegada'    => $op->data_chegada ? $op->data_chegada->format('d/m/Y') : null,
             'status'          => $op->status,
+            'conferencia'     => $op->conferenciaPayload(),
             'esperado_ton'    => (float) $op->quantidade_esperada,
             'recebido_ton'    => round($recebido / 1000, 3),
             'camioes_count'   => $camioes,
