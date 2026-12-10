@@ -142,6 +142,16 @@
 .conf-tit{font-weight:700;font-size:.85rem}
 .conf-txt{font-size:.74rem;opacity:.9}
 .conf-link{color:inherit;font-size:.74rem}
+.conf-prog{display:flex;align-items:center;gap:5px;font-size:.74rem;margin-top:3px}
+.conf-prog .visto-lapis{width:15px;height:15px}
+.visto-lapis{width:16px;height:16px;fill:none;stroke:#334155;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.conf-box{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-right:4px;vertical-align:-6px;border:1.5px dashed #94a3b8;border-radius:5px;background:#fff;padding:0;cursor:pointer}
+.conf-box .visto-lapis{opacity:0;transition:opacity .12s}
+.conf-box:hover{border-color:#2563eb}
+.conf-box.on{border:1.5px solid transparent;background:transparent}
+.conf-box.on .visto-lapis{opacity:1;stroke-dasharray:40;animation:lapis .35s ease-out}
+.conf-box.fixo{cursor:default}
+@keyframes lapis{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
 .rc-nota{display:inline-flex;align-items:center;gap:4px;font-size:.62rem;font-weight:500;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:20px;padding:1px 8px;white-space:nowrap}
 .lc-nota{display:flex;width:fit-content;align-items:center;gap:3px;margin:3px auto 0;font-size:.6rem;font-weight:600;color:#475569;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:20px;padding:1px 7px;white-space:nowrap}
 .fi label{font-size:.58rem;font-weight:500;letter-spacing:.5px;text-transform:uppercase;color:#94a3b8}
@@ -355,12 +365,17 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
     </div>
 
     {{-- CONFERÊNCIA: azul enquanto se conferem os números, verde quando fica conferida --}}
+    @php
+        $confTotal = $operation->conferencia ? $operation->discharges()->count() : 0;
+        $confFeitos = $operation->conferencia ? $operation->discharges()->whereNotNull('conferido_em')->count() : 0;
+    @endphp
     @if($operation->conferencia === 'em_curso')
     <div class="conf-faixa conf-azul no-print" role="status">
         <i class="bi bi-clipboard-data conf-ic"></i>
         <div class="flex-grow-1">
             <div class="conf-tit">Em conferência</div>
             <div class="conf-txt">A descarga terminou e os números estão a ser conferidos na central. Desde {{ $operation->conferencia_inicio_em?->copy()->setTimezone('Africa/Maputo')->format('d/m/Y \à\s H:i') }}.</div>
+            <div class="conf-prog"><svg class="visto-lapis" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5c1.6 1.2 3 2.8 4.3 4.6 3-5.6 6.9-10 12.7-13.6"/></svg><b id="confFeitos">{{ $confFeitos }}</b> de <b id="confTotal">{{ $confTotal }}</b> camiões conferidos<span class="d-none d-md-inline"> · marque cada um na tabela, na coluna Nº</span></div>
         </div>
         @if(!$readonly)
         <div class="d-flex flex-wrap gap-2">
@@ -372,7 +387,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
             <form action="{{ route('operations.conferencia', [$operation, 'concluir']) }}" method="POST" class="m-0">
                 @csrf @method('PATCH')
                 <button type="submit" class="btn btn-primary btn-sm fw-semibold"
-                        data-premir="Marcar como conferida?" data-premir-tipo="info" data-premir-texto="Todos recebem um aviso de que os números da descarga estão conferidos.">
+                        data-premir="Marcar como conferida?" data-premir-tipo="info" data-premir-texto="{{ $confFeitos < $confTotal ? 'Ainda faltam '.($confTotal - $confFeitos).' camiões por marcar. ' : '' }}Todos recebem um aviso de que os números da descarga estão conferidos.">
                     <i class="bi bi-check2-circle me-1"></i>Marcar como conferida
                 </button>
             </form>
@@ -384,7 +399,7 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
         <i class="bi bi-patch-check conf-ic"></i>
         <div class="flex-grow-1">
             <div class="conf-tit">Conferida</div>
-            <div class="conf-txt">Os números desta descarga foram conferidos na central em {{ $operation->conferencia_fim_em?->copy()->setTimezone('Africa/Maputo')->format('d/m/Y \à\s H:i') }}.</div>
+            <div class="conf-txt">Os números desta descarga foram conferidos na central em {{ $operation->conferencia_fim_em?->copy()->setTimezone('Africa/Maputo')->format('d/m/Y \à\s H:i') }}. {{ $confFeitos }} de {{ $confTotal }} camiões marcados.</div>
         </div>
         @if(!$readonly)
         <form action="{{ route('operations.conferencia', [$operation, 'iniciar']) }}" method="POST" class="m-0">
@@ -755,6 +770,12 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
 
                     {{-- Nº / Data --}}
                     <td data-order="{{ $d->id }}">
+                        @if($operation->conferencia === 'em_curso' && ! $readonly)
+                        <button type="button" class="conf-box {{ $d->conferido_em ? 'on' : '' }}" data-url="{{ route('discharges.conferido', $d) }}"
+                                title="{{ $d->conferido_em ? 'Conferido. Clique para desmarcar' : 'Marcar como conferido' }}" aria-pressed="{{ $d->conferido_em ? 'true' : 'false' }}" aria-label="Conferido #{{ $d->id }}"><svg class="visto-lapis" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5c1.6 1.2 3 2.8 4.3 4.6 3-5.6 6.9-10 12.7-13.6"/></svg></button>
+                        @elseif($d->conferido_em)
+                        <span class="conf-box on fixo" title="Conferido em {{ $d->conferido_em->copy()->setTimezone('Africa/Maputo')->format('d/m H:i') }}"><svg class="visto-lapis" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5c1.6 1.2 3 2.8 4.3 4.6 3-5.6 6.9-10 12.7-13.6"/></svg></span>
+                        @endif
                         <span class="c-id">#{{ $d->id }}</span>
                         <div class="c-sub">{{ $dataD->format('d/m/Y') }}</div>
                     </td>
@@ -1174,6 +1195,23 @@ let _ultimoSinal = null;
 function esc(s){
     return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+document.addEventListener('click', async function(e){
+    const b = e.target.closest('.conf-box[data-url]');
+    if (!b || b.dataset.ocupado) return;
+    b.dataset.ocupado = '1';
+    try {
+        const r = await fetch(b.dataset.url, { method:'PATCH', headers:{ 'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content, 'Accept':'application/json' } });
+        const j = await r.json();
+        if (!r.ok) { alert(j.erro || 'Não foi possível marcar.'); return; }
+        b.classList.toggle('on', j.conferido);
+        b.setAttribute('aria-pressed', j.conferido ? 'true' : 'false');
+        b.title = j.conferido ? 'Conferido. Clique para desmarcar' : 'Marcar como conferido';
+        const f = document.getElementById('confFeitos'); if (f) f.textContent = j.conferidos;
+        const t = document.getElementById('confTotal'); if (t) t.textContent = j.total;
+    } catch (_) { alert('Sem ligação. Tente outra vez.'); }
+    finally { delete b.dataset.ocupado; }
+});
 
 $(document).ready(function(){
     dtTable = $('#dTable').DataTable({

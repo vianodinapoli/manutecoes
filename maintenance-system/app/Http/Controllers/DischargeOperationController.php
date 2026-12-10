@@ -523,6 +523,27 @@ class DischargeOperationController extends Controller
         return back()->with('success', $msg);
     }
 
+    /** Visto de um camião durante a conferência (marca/desmarca). Devolve quantos já estão conferidos. */
+    public function conferido(\App\Models\Discharge $discharge)
+    {
+        $op = $discharge->operation;
+        if (! $op || $op->conferencia !== 'em_curso') {
+            return response()->json(['erro' => 'Inicie primeiro a conferência da operação.'], 422);
+        }
+
+        $marcar = $discharge->conferido_em === null;
+        $discharge->forceFill([
+            'conferido_em'  => $marcar ? now() : null,
+            'conferido_por' => $marcar ? auth()->id() : null,
+        ])->saveQuietly();
+
+        return response()->json([
+            'conferido'  => $marcar,
+            'conferidos' => $op->discharges()->whereNotNull('conferido_em')->count(),
+            'total'      => $op->discharges()->count(),
+        ]);
+    }
+
     public function restore(DischargeOperation $operation)
     {
         $operation->update([

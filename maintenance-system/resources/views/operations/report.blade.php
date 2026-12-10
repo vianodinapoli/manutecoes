@@ -298,6 +298,9 @@
             <span>Ciclo médio ①→④: <b>{{ $resumo['ciclo_medio'] !== null ? $resumo['ciclo_medio'] . ' min' : '—' }}</b></span>
             <span>Líquido médio por camião: <b>{{ $resumo['liquido_medio'] !== null ? $n($resumo['liquido_medio']) . ' kg' : '—' }}</b></span>
             <span>Editados depois do registo: <b>{{ $resumo['editados'] }}</b></span>
+            @if($operation->conferencia)
+            <span>Conferência: <b>{{ $operation->conferencia === 'concluida' ? 'conferida em ' . $operation->conferencia_fim_em?->copy()->setTimezone('Africa/Maputo')->format('d/m/Y H:i') : 'em curso' }}</b> · {!! \App\Support\Icone::visto(11) !!} <b>{{ $discharges->whereNotNull('conferido_em')->count() }}</b> de {{ $discharges->count() }} camiões conferidos</span>
+            @endif
         </div>
     </div>
 
@@ -414,7 +417,7 @@
                     $tpExtra = in_array(mb_strtolower($d->transportadora), $extras, true);
                 @endphp
                 <tr class="{{ $dv ? 'div' : '' }}">
-                    <td class="nw"><b>#{{ $d->id }}</b><br>{{ $d->data->format('d/m/Y') }}</td>
+                    <td class="nw">@if($d->conferido_em){!! \App\Support\Icone::visto(13) !!} @endif<b>#{{ $d->id }}</b><br>{{ $d->data->format('d/m/Y') }}</td>
                     <td class="nw"><b>{{ $d->numero_guia }}</b>@if($d->ticket_balanca)<br><span class="mut">Ticket {{ $d->ticket_balanca }}</span>@endif</td>
                     <td>{{ $d->motorista }}<br><span class="mut">{{ $d->matricula }}@if($d->tipo_atrelado) · {{ strtoupper($d->tipo_atrelado) }}@endif</span>
                         @if($d->localTexto())<br><span class="mut">Local: {{ $d->localTexto() }}</span>@endif</td>

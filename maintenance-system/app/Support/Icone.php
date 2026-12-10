@@ -18,6 +18,20 @@ class Icone
         'pin'      => 'M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10m0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6',
     ];
 
+    /** Visto «a lápis» (traço desenhado), para os camiões conferidos. */
+    public static function visto(int $px = 12, string $cor = '#334155'): HtmlString
+    {
+        $svg = sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="%1$d" height="%1$d" viewBox="0 0 24 24"><path d="M3.5 13.5c1.6 1.2 3 2.8 4.3 4.6 3-5.6 6.9-10 12.7-13.6" fill="none" stroke="%2$s" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+            $px, $cor
+        );
+
+        return new HtmlString(sprintf(
+            '<img src="data:image/svg+xml;base64,%s" width="%d" height="%d" alt="Conferido" title="Conferido" style="vertical-align:-2px">',
+            base64_encode($svg), $px, $px
+        ));
+    }
+
     public static function img(string $nome, string $cor = '#0f172a', int $px = 10): HtmlString
     {
         $svg = sprintf(
