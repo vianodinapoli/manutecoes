@@ -16,6 +16,17 @@
     .op-card.planned{border-style:dashed;background:#fbfcfe}
     .op-card.alert-warn{border:2px solid #f59e0b;background:#fffbeb}
     .op-card.alert-danger{border:2px solid #dc3545;background:#fef2f2}
+    /* Conferência: cartão com borda azul e tira no topo; aviso no topo da página */
+    .op-card.conf-em{border:2px solid #3b82f6;background:#f5f9ff}
+    .conf-tira{display:flex;align-items:center;gap:7px;margin:-14px -16px 12px;padding:8px 16px;border-radius:10px 10px 0 0;font-size:.76rem;font-weight:700}
+    .conf-tira-azul{background:#2563eb;color:#fff}
+    .conf-tira-verde{background:#e6f4ec;color:#146c43}
+    .conf-tira small{font-weight:500;opacity:.9}
+    .conf-ponto{width:8px;height:8px;border-radius:50%;background:#fff;animation:conf-pisca 1.4s infinite}
+    @keyframes conf-pisca{0%,100%{opacity:1}50%{opacity:.25}}
+    .conf-aviso{display:flex;align-items:center;gap:12px;background:#eaf2ff;border:1px solid #b6d0fb;color:#0b4fb3;border-radius:12px;padding:12px 16px;margin-bottom:16px}
+    .conf-aviso .bi{font-size:1.5rem}
+    .conf-aviso a{color:#0b4fb3;font-weight:700}
     .op-navio{font-size:.92rem;font-weight:800;color:#1e293b;line-height:1.25;text-decoration:none;word-break:break-word}
     .op-navio:hover{color:#0d6efd}
     .op-empresa{font-size:.74rem;color:#64748b}
@@ -104,6 +115,18 @@
     <x-auto-refresh :segundos="60" :verificar="route('operations.sinal')" :verificar-segundos="2" />
 
     <div id="conteudo-atualizavel">
+        @php $emConferencia = $operations->where('conferencia', 'em_curso'); @endphp
+        @if($emConferencia->isNotEmpty())
+        <div class="conf-aviso" role="status">
+            <i class="bi bi-clipboard-data"></i>
+            <div>
+                <div class="fw-bold">Em conferência:
+                    @foreach($emConferencia as $c)<a href="{{ route('operations.show', $c) }}">{{ $c->navio }}</a>@if(! $loop->last), @endif @endforeach
+                </div>
+                <div style="font-size:.78rem">{{ $emConferencia->count() === 1 ? 'A descarga terminou e os números estão a ser conferidos na central.' : 'As descargas terminaram e os números estão a ser conferidos na central.' }}</div>
+            </div>
+        </div>
+        @endif
         <div class="row g-3">
             @forelse($operations as $op)
             @php
@@ -124,8 +147,14 @@
                 $nCamioes = (int) $op->discharges_count;
             @endphp
             <div class="col-12 col-md-6 col-xl-4">
-                <div class="op-card {{ $op->isPlanned() ? 'planned' : '' }} {{ $nivel ? 'alert-'.$nivel : '' }}"
+                <div class="op-card {{ $op->isPlanned() ? 'planned' : '' }} {{ $op->conferencia === 'em_curso' ? 'conf-em' : ($nivel ? 'alert-'.$nivel : '') }}"
                      @if($desde) data-desde="{{ $desde->timestamp * 1000 }}" @endif>
+
+                    @if($op->conferencia === 'em_curso')
+                        <div class="conf-tira conf-tira-azul"><span class="conf-ponto"></span><i class="bi bi-clipboard-data"></i>Em conferência <small>· números a ser conferidos na central</small></div>
+                    @elseif($op->conferencia === 'concluida')
+                        <div class="conf-tira conf-tira-verde"><i class="bi bi-patch-check"></i>Conferida na central</div>
+                    @endif
 
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div class="min-w-0">
