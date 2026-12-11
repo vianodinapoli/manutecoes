@@ -53,6 +53,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Operações e descargas (mesma permissão que as páginas web)
     Route::middleware('can:acesso discharges')->group(function () {
         Route::get('/operations', [DischargeApiController::class, 'operations']);
+        Route::get('/operations-arquivadas', [\App\Http\Controllers\Api\OperacaoArquivadaApiController::class, 'index']);
+        Route::get('/operations-arquivadas/{operation}', [\App\Http\Controllers\Api\OperacaoArquivadaApiController::class, 'show']);
         Route::get('/operations/{operation}', [DischargeApiController::class, 'operation']);
         Route::get('/discharges/verificar-guia', [DischargeApiController::class, 'verificarGuia']);
         Route::get('/motoristas/sugestoes', [DischargeApiController::class, 'sugestoesMotorista']);

@@ -114,6 +114,11 @@
         .rel-perg-tit { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 6px; padding-right: 20px; }
         .rel-op { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; font-size: 12px; color: #64748b; line-height: 1.4; }
         .rel-op:hover { background: #f8fafc; }
+        .rel-perg-sub { font-size: 12px; color: #64748b; margin: -4px 0 10px; }
+        .rel-ops { max-height: 58vh; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
+        .rel-ops .rel-op { padding: 8px 10px; margin-bottom: 6px; }
+        .rel-todas { font-size: 11.5px; color: #94a3b8; margin: 4px 0 2px; }
+        .rel-todas button { background: none; border: 0; padding: 0; color: #1a56db; font-size: 11.5px; cursor: pointer; }
         .rel-op input { width: 17px; height: 17px; margin-top: 1px; accent-color: #1a56db; flex-shrink: 0; }
         .rel-op b { display: block; font-size: 13px; color: #0f172a; margin-bottom: 1px; }
         .rel-perg-bts { margin-top: 14px; }
@@ -169,10 +174,14 @@
 <div id="relPergunta" class="rel-perg" hidden>
     <div class="rel-perg-caixa" role="dialog" aria-modal="true" aria-labelledby="relPergTit">
         <div id="relPergTit" class="rel-perg-tit">O que quer incluir no relatório?</div>
-        <label class="rel-op"><input type="checkbox" id="relOpTempos" @checked($comTempos)>
-            <span><b>Os 4 tempos de cada camião</b>A hora de cada tempo (carregado, saiu do porto, chegou à balança, saiu da descarga), quem marcou e os minutos entre eles.</span></label>
-        <label class="rel-op"><input type="checkbox" id="relOpLegenda" @checked($comLegenda)>
-            <span><b>A legenda</b>O que quer dizer cada termo do relatório (estimado, líquido, divergência, cores dos atrasos, estados…).</span></label>
+        <div class="rel-perg-sub">A identificação da operação aparece sempre. Escolha as outras secções:</div>
+        <div class="rel-ops">
+        @foreach(\App\Http\Controllers\DischargeOperationController::SECOES_RELATORIO as $k => [$tit, $desc])
+            <label class="rel-op"><input type="checkbox" class="rel-sec" value="{{ $k }}" @checked($secoes[$k])>
+                <span><b>{{ $tit }}</b>{{ $desc }}</span></label>
+        @endforeach
+        </div>
+        <div class="rel-todas"><button type="button" onclick="relTodas(true)">Marcar todas</button> · <button type="button" onclick="relTodas(false)">Desmarcar todas</button></div>
         <div class="rel-perg-bts">
             <button type="button" class="nao" onclick="relFechar()">Cancelar</button>
             <button type="button" class="sim" id="relGerarBt" onclick="relGerar()">Gerar</button>
@@ -182,22 +191,23 @@
 </div>
 <script>
     var relFormato = 'pdf';
-    var relActual = { tempos: {{ $comTempos ? 'true' : 'false' }}, legenda: {{ $comLegenda ? 'true' : 'false' }} };
+    var relActual = @json($secoes);
     function relPerguntar(f) {
         relFormato = f;
         document.getElementById('relGerarBt').textContent = f === 'xlsx' ? 'Exportar Excel' : 'Imprimir / Guardar PDF';
         document.getElementById('relPergunta').hidden = false;
     }
     function relFechar() { document.getElementById('relPergunta').hidden = true; }
+    function relTodas(v) { document.querySelectorAll('.rel-sec').forEach(function (c) { c.checked = v; }); }
     function relGerar() {
-        var tempos = document.getElementById('relOpTempos').checked;
-        var legenda = document.getElementById('relOpLegenda').checked;
+        var u = new URL(location.href), igual = true;
+        document.querySelectorAll('.rel-sec').forEach(function (c) {
+            u.searchParams.set(c.value, c.checked ? '1' : '0');
+            if (c.checked !== relActual[c.value]) igual = false;
+        });
         relFechar();
-        var u = new URL(location.href);
-        u.searchParams.set('tempos', tempos ? '1' : '0');
-        u.searchParams.set('legenda', legenda ? '1' : '0');
         if (relFormato === 'xlsx') { u.searchParams.set('formato', 'xlsx'); u.searchParams.delete('imprimir'); location.href = u; return; }
-        if (tempos === relActual.tempos && legenda === relActual.legenda) { window.print(); return; }
+        if (igual) { window.print(); return; }
         u.searchParams.set('imprimir', '1');
         location.href = u;
     }
@@ -230,7 +240,8 @@
         </div>
     </div>
 
-    {{-- 1. IDENTIFICAÇÃO --}}
+    {{-- 1. IDENTIFICAÇÃO (sempre); as outras secções só se escolhidas ao gerar --}}
+    @php $ns = 1; @endphp
     <div class="sec">
         <h2><span>1</span>Identificação da operação</h2>
         <div class="ficha">
@@ -266,8 +277,9 @@
     </div>
 
     {{-- 2. RESUMO --}}
+    @if($secoes['resumo']) @php $ns++; @endphp
     <div class="sec">
-        <h2><span>2</span>Resumo executivo</h2>
+        <h2><span>{{ $ns }}</span>Resumo executivo</h2>
         <div class="cards">
             <div class="card" style="--c:#1a56db;"><div class="l">Esperado</div><div class="v">{{ $n($resumo['esperado_ton'], 1) }} t</div><div class="s">segundo o plano</div></div>
             <div class="card" style="--c:#6f42c1;"><div class="l">Lançado no porto</div><div class="v">{{ $n($resumo['porto_ton'], 1) }} t</div><div class="s">{{ $resumo['lancado_pct'] }}% do plano (estimado)</div></div>
@@ -303,10 +315,12 @@
             @endif
         </div>
     </div>
+    @endif
 
     {{-- 3. PLANO VS REALIZADO --}}
+    @if($secoes['produtos']) @php $ns++; @endphp
     <div class="sec">
-        <h2><span>3</span>Plano vs. realizado, por produto</h2>
+        <h2><span>{{ $ns }}</span>Plano vs. realizado, por produto</h2>
         <table>
             <thead>
                 <tr>
@@ -344,10 +358,12 @@
         </table>
         <div class="nota">“Balança (t)” usa a quantidade confirmada × peso por saco; o peso líquido real da pesagem está no resumo e no detalhe dos camiões.</div>
     </div>
+    @endif
 
     {{-- 4. TRANSPORTADORAS --}}
+    @if($secoes['transportadoras']) @php $ns++; @endphp
     <div class="sec">
-        <h2><span>4</span>Transportadoras</h2>
+        <h2><span>{{ $ns }}</span>Transportadoras</h2>
         <table>
             <thead>
                 <tr>
@@ -396,10 +412,12 @@
             <div class="nota">Previstas na operação sem camiões: {{ $semCamioes->implode(', ') }}.</div>
         @endif
     </div>
+    @endif
 
     {{-- 5. DETALHE DOS CAMIÕES --}}
+    @if($secoes['camioes']) @php $ns++; @endphp
     <div>
-        <h2><span>5</span>Detalhe dos camiões ({{ $discharges->count() }})</h2>
+        <h2><span>{{ $ns }}</span>Detalhe dos camiões ({{ $discharges->count() }})</h2>
         <table>
             <thead>
                 <tr>
@@ -470,13 +488,13 @@
         </table>
         <div class="nota">“Dif. (kg)” = peso líquido da balança − peso estimado no porto, só nos camiões confirmados. Linhas a amarelo têm divergência entre o registado no porto e a balança.</div>
     </div>
+    @endif
 
     {{-- 6. OS 4 TEMPOS (só se pedido ao gerar o relatório) --}}
-    @php $o = $comTempos ? 1 : 0; @endphp
-    @if($comTempos)
+    @if($comTempos) @php $ns++; @endphp
     @php $mins = fn ($a, $b) => $a && $b ? (int) $a->diffInMinutes($b) : null; $hm = fn ($t) => $t ? $t->copy()->timezone('Africa/Maputo')->format('d/m H:i') : '—'; @endphp
     <div>
-        <h2><span>6</span>Os 4 tempos de cada camião</h2>
+        <h2><span>{{ $ns }}</span>Os 4 tempos de cada camião</h2>
         <table>
             <thead>
                 <tr>
@@ -517,8 +535,9 @@
         $comObs  = $discharges->filter(fn ($d) => filled($d->observacoes));
         $comAtraso = $discharges->filter(fn ($d) => $d->atrasoJustificado() || $d->atrasoSemJustificacao());
     @endphp
+    @if($secoes['divergencias']) @php $ns++; @endphp
     <div class="sec">
-        <h2><span>{{ 6 + $o }}</span>Divergências, atrasos e observações</h2>
+        <h2><span>{{ $ns }}</span>Divergências, atrasos e observações</h2>
         @if($motivosAtraso->isNotEmpty() || $semJustificar->isNotEmpty())
             <div style="margin-bottom:6px;font-size:10.5px;">
                 <b>Atrasos (sinal vermelho):</b> {{ $motivosAtraso->count() }} justificado(s)
@@ -563,21 +582,24 @@
             </table>
         @endif
     </div>
+    @endif
 
     {{-- 8. HISTÓRICO --}}
+    @if($secoes['historico']) @php $ns++; @endphp
     <div class="sec">
-        <h2><span>{{ 7 + $o }}</span>Histórico da operação</h2>
+        <h2><span>{{ $ns }}</span>Histórico da operação</h2>
         <ul class="tl">
             @foreach($historico as $h)
                 <li><span class="w">{{ $mz($h['quando']) }}</span>{{ $h['texto'] }}</li>
             @endforeach
         </ul>
     </div>
+    @endif
 
     {{-- 9. LEGENDA (só se pedida ao gerar o relatório) --}}
-    @if($comLegenda)
+    @if($comLegenda) @php $ns++; @endphp
     <div class="sec">
-        <h2><span>{{ 8 + $o }}</span>Legenda</h2>
+        <h2><span>{{ $ns }}</span>Legenda</h2>
         <div class="leg">
             @foreach(\App\Exports\RelatorioOperacaoXlsx::legendaItens() as [$termo, $sig])
                 <div><b>{{ $termo }}:</b> {{ $sig }}</div>

@@ -17,23 +17,23 @@ final class RelatorioOperacaoXlsx
 
         $nomes = $d['nomesEtapas'] ?? collect();
 
-        self::resumo($x, $op, $d['resumo'], $d['utilizador'] ?? '—');
-        self::produtos($x, $d['porProduto']);
-        self::transportadoras($x, $d['porTransp'], $d['semCamioes']);
-        self::camioes($x, $d['discharges'], $op);
-        if (! empty($d['comTempos'])) {
-            self::tempos($x, $d['discharges'], $nomes);
-        }
-        self::atrasos($x, $d['discharges']);
-        self::historico($x, $d['historico']);
-        if (! empty($d['comLegenda'])) {
-            self::legenda($x);
-        }
+        // Secções escolhidas no relatório; sem escolha, as de sempre
+        $sec = ($d['secoes'] ?? []) + ['resumo' => true, 'produtos' => true, 'transportadoras' => true, 'camioes' => true,
+            'tempos' => ! empty($d['comTempos']), 'divergencias' => true, 'historico' => true, 'legenda' => ! empty($d['comLegenda'])];
+
+        self::resumo($x, $op, $d['resumo'], $d['utilizador'] ?? '—', $sec['resumo']);
+        if ($sec['produtos']) self::produtos($x, $d['porProduto']);
+        if ($sec['transportadoras']) self::transportadoras($x, $d['porTransp'], $d['semCamioes']);
+        if ($sec['camioes']) self::camioes($x, $d['discharges'], $op);
+        if ($sec['tempos']) self::tempos($x, $d['discharges'], $nomes);
+        if ($sec['divergencias']) self::atrasos($x, $d['discharges']);
+        if ($sec['historico']) self::historico($x, $d['historico']);
+        if ($sec['legenda']) self::legenda($x);
 
         return XlsxHelper::descarregar($x, XlsxHelper::nome('Relatorio', $op->navio));
     }
 
-    private static function resumo(Spreadsheet $x, $op, array $r, string $utilizador): void
+    private static function resumo(Spreadsheet $x, $op, array $r, string $utilizador, bool $comResumo = true): void
     {
         $s = XlsxHelper::folha($x, 'Resumo', true);
         $sub = trim($op->empresa . ($op->bl ? ' · BL ' . $op->bl : '') . ($op->factura ? ' · Factura ' . $op->factura : ''));
@@ -69,6 +69,11 @@ final class RelatorioOperacaoXlsx
         }
         foreach (($op->metadata ?? []) as $k => $v) {
             $l = XlsxHelper::par($s, $l, (string) $k, is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE));
+        }
+
+        if (! $comResumo) {
+            XlsxHelper::larguras($s, [46, 50]);
+            return;
         }
 
         $l++;
