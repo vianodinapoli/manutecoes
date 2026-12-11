@@ -283,9 +283,121 @@
         <div class="nota">A barra mostra normal (azul), link (vermelho) e sem tipo (cinza) em relação à transportadora com mais cargas. “Peso líquido” soma só as cargas já confirmadas na balança.</div>
     </div>
 
-    {{-- 4. DETALHE --}}
+    {{-- 5. VIAGENS POR MOTORISTA --}}
+    <div class="sec">
+        <h2><span>5</span>Viagens por motorista ({{ $porMotorista->count() }})</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:28px;" class="c">#</th>
+                    <th>Motorista</th>
+                    <th class="c">Viagens</th>
+                    <th style="width:120px;"></th>
+                    <th class="c">Normal</th>
+                    <th class="c">Link</th>
+                    <th>Camiões usados</th>
+                    <th>Transportadora</th>
+                    <th class="r">Sacos</th>
+                    <th class="r">Peso líquido (kg)</th>
+                    <th class="nw">1.ª → última</th>
+                </tr>
+            </thead>
+            <tbody>
+                @php $maxV = max(1, $porMotorista->max('viagens') ?? 1); @endphp
+                @forelse($porMotorista as $v)
+                <tr>
+                    <td class="c mut">{{ $loop->iteration }}</td>
+                    <td class="nw"><b>{{ $v['nome'] }}</b></td>
+                    <td class="c big">{{ $v['viagens'] }}</td>
+                    <td><div class="stack"><i class="sn" style="width:{{ $v['viagens'] / $maxV * 100 }}%"></i></div></td>
+                    <td class="c {{ $v['normal'] ? 'cn' : 'mut' }}">{{ $v['normal'] }}</td>
+                    <td class="c {{ $v['link'] ? 'cl' : 'mut' }}">{{ $v['link'] }}</td>
+                    <td>{{ implode(', ', $v['camioes']) ?: '—' }}</td>
+                    <td>{{ implode(', ', $v['transp']) ?: '—' }}</td>
+                    <td class="r">{{ $n($v['sacos']) }}</td>
+                    <td class="r">{{ $v['liquido_kg'] ? $n($v['liquido_kg']) : '—' }}</td>
+                    <td class="nw">{{ $v['primeira'] ? \Carbon\Carbon::parse($v['primeira'])->format('d/m') : '—' }}@if($v['ultima'] && $v['ultima'] != $v['primeira']) → {{ \Carbon\Carbon::parse($v['ultima'])->format('d/m') }}@endif</td>
+                </tr>
+                @empty
+                <tr><td colspan="11" class="c mut">Nenhuma carga corresponde aos filtros escolhidos.</td></tr>
+                @endforelse
+            </tbody>
+            @if($porMotorista->isNotEmpty())
+            <tfoot>
+                <tr>
+                    <td></td>
+                    <td>Total</td>
+                    <td class="c big">{{ $resumo['cargas'] }}</td>
+                    <td colspan="5"></td>
+                    <td class="r">{{ $n($resumo['sacos']) }}</td>
+                    <td class="r">{{ $n($resumo['liquido_kg']) }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            @endif
+        </table>
+    </div>
+
+    {{-- 6. VIAGENS POR CAMIÃO --}}
+    <div class="sec">
+        <h2><span>6</span>Viagens por camião ({{ $porCamiao->count() }})</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:28px;" class="c">#</th>
+                    <th>Matrícula</th>
+                    <th class="c">Viagens</th>
+                    <th style="width:120px;"></th>
+                    <th class="c">Normal</th>
+                    <th class="c">Link</th>
+                    <th>Motoristas</th>
+                    <th>Transportadora</th>
+                    <th class="r">Sacos</th>
+                    <th class="r">Peso líquido (kg)</th>
+                    <th class="nw">1.ª → última</th>
+                </tr>
+            </thead>
+            <tbody>
+                @php $maxV = max(1, $porCamiao->max('viagens') ?? 1); @endphp
+                @forelse($porCamiao as $v)
+                <tr>
+                    <td class="c mut">{{ $loop->iteration }}</td>
+                    <td class="nw"><b>{{ $v['matricula'] }}</b></td>
+                    <td class="c big">{{ $v['viagens'] }}</td>
+                    <td><div class="stack"><i class="sn" style="width:{{ $v['viagens'] / $maxV * 100 }}%"></i></div></td>
+                    <td class="c {{ $v['normal'] ? 'cn' : 'mut' }}">{{ $v['normal'] }}</td>
+                    <td class="c {{ $v['link'] ? 'cl' : 'mut' }}">{{ $v['link'] }}</td>
+                    <td>{{ implode(', ', $v['motoristas']) ?: '—' }}</td>
+                    <td>{{ implode(', ', $v['transp']) ?: '—' }}</td>
+                    <td class="r">{{ $n($v['sacos']) }}</td>
+                    <td class="r">{{ $v['liquido_kg'] ? $n($v['liquido_kg']) : '—' }}</td>
+                    <td class="nw">{{ $v['primeira'] ? \Carbon\Carbon::parse($v['primeira'])->format('d/m') : '—' }}@if($v['ultima'] && $v['ultima'] != $v['primeira']) → {{ \Carbon\Carbon::parse($v['ultima'])->format('d/m') }}@endif</td>
+                </tr>
+                @empty
+                <tr><td colspan="11" class="c mut">Nenhuma carga corresponde aos filtros escolhidos.</td></tr>
+                @endforelse
+            </tbody>
+            @if($porCamiao->isNotEmpty())
+            <tfoot>
+                <tr>
+                    <td></td>
+                    <td>Total</td>
+                    <td class="c big">{{ $resumo['cargas'] }}</td>
+                    <td colspan="5"></td>
+                    <td class="r">{{ $n($resumo['sacos']) }}</td>
+                    <td class="r">{{ $n($resumo['liquido_kg']) }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            @endif
+        </table>
+    </div>
+
+    <div class="nota" style="margin-top:-8px;">O mesmo nome ou matrícula escrito de formas diferentes (espaços, hífenes, maiúsculas) conta como um só. “Peso líquido” soma só as cargas já confirmadas na balança.</div>
+
+    {{-- 7. DETALHE --}}
     <div>
-        <h2><span>5</span>Detalhe das cargas ({{ $discharges->count() }})</h2>
+        <h2><span>7</span>Detalhe das cargas ({{ $discharges->count() }})</h2>
         <table>
             <thead>
                 <tr>

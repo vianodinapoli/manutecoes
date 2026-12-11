@@ -263,6 +263,35 @@ class DischargeOperationController extends Controller
             ->sortByDesc('cargas')
             ->values();
 
+        // ── Viagens por motorista e por camião (mesmo nome/matrícula escritos de formas diferentes contam juntos) ──
+        $maisFrequente = fn ($g, $campo) => $g->countBy(fn ($d) => trim((string) $d->{$campo}))->sortDesc()->keys()->first();
+        $viagens = function ($g) use ($maisFrequente) {
+            return [
+                'viagens'     => $g->count(),
+                'normal'      => $g->where('tipo_atrelado', 'normal')->count(),
+                'link'        => $g->where('tipo_atrelado', 'link')->count(),
+                'sacos'       => (int) $g->sum('total_sacos'),
+                'liquido_kg'  => (float) $g->where('status', 'confirmed')->sum('peso_liquido'),
+                'transp'      => $g->map(fn ($d) => trim((string) $d->transportadora))->filter()->unique(fn ($t) => mb_strtolower($t))->values()->all(),
+                'primeira'    => $g->min('data'),
+                'ultima'      => $g->max('data'),
+            ];
+        };
+        $porMotorista = $rows
+            ->groupBy(fn ($d) => mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) $d->motorista))) ?: '—')
+            ->map(fn ($g) => ['nome' => $maisFrequente($g, 'motorista') ?: '—']
+                + $viagens($g)
+                + ['camioes' => $g->map(fn ($d) => trim((string) $d->matricula))->filter()->unique(fn ($m) => \App\Models\Discharge::chaveMatricula($m))->values()->all()])
+            ->sortBy([['viagens', 'desc'], ['nome', 'asc']])
+            ->values();
+        $porCamiao = $rows
+            ->groupBy(fn ($d) => \App\Models\Discharge::chaveMatricula((string) $d->matricula) ?: '—')
+            ->map(fn ($g) => ['matricula' => $maisFrequente($g, 'matricula') ?: '—']
+                + $viagens($g)
+                + ['motoristas' => $g->map(fn ($d) => trim((string) $d->motorista))->filter()->unique(fn ($m) => mb_strtoupper(preg_replace('/\s+/', ' ', $m)))->values()->all()])
+            ->sortBy([['viagens', 'desc'], ['matricula', 'asc']])
+            ->values();
+
         $resumo = [
             'cargas'         => $rows->count(),
             'normal'         => $rows->where('tipo_atrelado', 'normal')->count(),
@@ -299,6 +328,8 @@ class DischargeOperationController extends Controller
             'operation'  => $operation,
             'discharges' => $rows,
             'porTransp'  => $porTransp,
+            'porMotorista' => $porMotorista,
+            'porCamiao'  => $porCamiao,
             'resumo'     => $resumo,
             'criterios'  => $criterios,
             'limite'     => $limite,
