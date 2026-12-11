@@ -55,7 +55,23 @@
     .op-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;
              margin-top:auto;padding-top:10px}
     .op-open{font-size:.76rem;font-weight:600;color:#0d6efd;display:inline-flex;align-items:center;gap:5px}
-    .op-del{position:relative;z-index:2;margin:0}   /* acima do link que cobre o cartão */
+    .op-del{position:relative;z-index:2;margin:0}
+    /* ── Arquivadas ── */
+    .arq-titulo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:28px 0 10px}
+    .arq-titulo h2{font-size:.95rem;font-weight:700;color:#475569;margin:0;display:flex;align-items:center;gap:8px}
+    .arq-titulo a{font-size:.76rem;font-weight:600;color:#0d6efd;text-decoration:none}
+    .arq-card{background:#fff;border-color:#e2e8f0}
+    .arq-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-14px -16px 12px;padding:7px 16px;
+              background:#f8fafc;border-bottom:1px solid #eef1f5;border-radius:12px 12px 0 0;font-size:.7rem;font-weight:600;color:#64748b}
+    .arq-topo i{margin-right:5px}
+    .arq-conf{color:#198754;background:#e8f5ee;border-radius:20px;padding:1px 8px}
+    .arq-rot{font-size:.62rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#94a3b8}
+    .arq-num{font-size:1.35rem;font-weight:800;color:#0f172a;line-height:1.1}
+    .arq-num small{font-size:.75rem;color:#94a3b8;font-weight:600}
+    .arq-pct{font-size:.72rem;color:#64748b}
+    .arq-pct b{font-size:.95rem;color:#334155}
+    .arq-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:12px}
+    .arq-acoes .btn{border-radius:8px;font-size:.74rem;font-weight:600;display:inline-flex;align-items:center;gap:5px;min-height:32px}   /* acima do link que cobre o cartão */
     .op-del .btn{border-radius:8px;font-size:.74rem;font-weight:600;min-height:32px;padding:.25rem .6rem}
 
     /* ── Modais sem zoom ao tocar (o deslizar está em x-modais-rolar) ──────── */
@@ -245,6 +261,59 @@
             @endforelse
         </div>
     </div>
+
+    {{-- Arquivadas: as mais recentes, com o resumo e os relatórios à mão --}}
+    @if($arquivadas->isNotEmpty())
+    <div class="arq-titulo">
+        <h2><i class="bi bi-archive"></i>Operações arquivadas</h2>
+        @if($maisArquivadas)
+            @can('acesso arquivo')<a href="{{ route('operations.archive') }}">Ver todas no Arquivo <i class="bi bi-arrow-right"></i></a>@endcan
+        @endif
+    </div>
+    <div class="row g-3">
+        @foreach($arquivadas as $op)
+        @php
+            $recebido = round(((float) $op->liquido_kg) / 1000, 1);
+            $esperado = (float) $op->quantidade_esperada;
+            $pctReal = $esperado > 0 ? round($recebido / $esperado * 100, 1) : 0;
+            $nCamioes = (int) $op->discharges_count;
+        @endphp
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="op-card arq-card">
+                <div class="arq-topo">
+                    <span><i class="bi bi-archive"></i>Arquivada em {{ $op->archived_at?->timezone('Africa/Maputo')->format('d/m/Y') }}@if($op->archivedBy) · {{ $op->archivedBy->name }}@endif</span>
+                    @if($op->conferencia === 'concluida')<span class="arq-conf"><i class="bi bi-patch-check"></i>Conferida</span>@endif
+                </div>
+                <div class="min-w-0">
+                    <a href="{{ route('operations.show', $op) }}" class="op-navio">{{ $op->navio }}</a>
+                    <div class="op-empresa">{{ $op->empresa }}@if($op->bl) · BL {{ $op->bl }}@endif</div>
+                </div>
+                <div class="d-flex justify-content-between align-items-end mt-2">
+                    <div>
+                        <div class="arq-rot">Recebido</div>
+                        <div class="arq-num">{{ number_format($recebido, 1, ',', '.') }} <small>t</small></div>
+                    </div>
+                    <div class="text-end arq-pct">
+                        <b class="{{ $pctReal >= 100 ? 'text-success' : '' }}">{{ number_format($pctReal, 1, ',', '.') }}%</b>
+                        <div>de {{ number_format($esperado, 1, ',', '.') }} t · {{ $nCamioes }} {{ $nCamioes === 1 ? 'camião' : 'camiões' }}</div>
+                    </div>
+                </div>
+                <div class="op-bar {{ $pctReal >= 100 ? 'done' : '' }}" aria-hidden="true"><div style="width:{{ min(100, $pctReal) }}%"></div></div>
+                @if($op->items->isNotEmpty())
+                <div class="mt-1">
+                    @foreach($op->items as $it)<span class="prod-chip"><i class="bi bi-box-seam me-1"></i>{{ $it->nome }}</span>@endforeach
+                </div>
+                @endif
+                <div class="arq-acoes">
+                    <a href="{{ route('operations.show', $op) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i>Abrir</a>
+                    <a href="{{ route('operations.report', $op) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Relatório completo: escolhe as secções ao imprimir ou exportar"><i class="bi bi-file-earmark-text"></i>Relatório</a>
+                    <a href="{{ route('operations.report.cargas', $op) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Cargas por transportadora e viagens por motorista e por camião"><i class="bi bi-truck"></i>Cargas e viagens</a>
+                </div>
+            </div>
+        </div>
+        @endforeach
+    </div>
+    @endif
 </div>
 
 @include('operations._modal')

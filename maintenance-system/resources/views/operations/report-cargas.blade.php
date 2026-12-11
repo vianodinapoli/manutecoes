@@ -102,6 +102,27 @@
             .toolbar { display: none !important; }
             .page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
         }
+        .rel-perg { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .rel-perg[hidden] { display: none; }
+        .rel-perg-caixa { position: relative; background: #fff; border-radius: 14px; padding: 22px 22px 18px; max-width: 430px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+        .rel-perg-tit { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 6px; padding-right: 20px; }
+        .rel-op { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; font-size: 12px; color: #64748b; line-height: 1.4; }
+        .rel-op:hover { background: #f8fafc; }
+        .rel-perg-sub { font-size: 12px; color: #64748b; margin: -4px 0 10px; }
+        .rel-ops { max-height: 58vh; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
+        .rel-ops .rel-op { padding: 8px 10px; margin-bottom: 6px; }
+        .rel-todas { font-size: 11.5px; color: #94a3b8; margin: 4px 0 2px; }
+        .rel-todas button { background: none; border: 0; padding: 0; color: #1a56db; font-size: 11.5px; cursor: pointer; }
+        .rel-op input { width: 17px; height: 17px; margin-top: 1px; accent-color: #1a56db; flex-shrink: 0; }
+        .rel-op b { display: block; font-size: 13px; color: #0f172a; margin-bottom: 1px; }
+        .rel-perg-bts { margin-top: 14px; }
+        .rel-perg-caixa p { font-size: 12.5px; color: #475569; margin: 0 0 16px; line-height: 1.45; }
+        .rel-perg-bts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+        .rel-perg-bts button { font: inherit; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+        .rel-perg-bts .sim { background: #1a56db; border-color: #1a56db; color: #fff; }
+        .rel-perg-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; line-height: 1; color: #94a3b8; cursor: pointer; }
+        @media print { .rel-perg { display: none !important; } }
+        [data-sec][hidden], [data-sec-nota][hidden] { display: none !important; }
     </style>
 </head>
 <body>
@@ -110,9 +131,57 @@
     <a href="{{ route('operations.show', $operation) }}">← Voltar à operação</a>
     <div>
         <span style="font-size:11px;opacity:.7;margin-right:12px;">Para guardar em PDF, escolha “Guardar como PDF” no destino da impressão</span>
-        <button class="primary" onclick="window.print()">Imprimir / Guardar PDF</button>
+        <button class="primary" onclick="relPerguntar()">Imprimir / Guardar PDF</button>
     </div>
 </div>
+
+{{-- Pergunta antes de imprimir: que secções entram (escolha só neste ecrã) --}}
+<div id="relPergunta" class="rel-perg" hidden>
+    <div class="rel-perg-caixa" role="dialog" aria-modal="true" aria-labelledby="relPergTit">
+        <div id="relPergTit" class="rel-perg-tit">O que quer incluir no relatório?</div>
+        <div class="rel-perg-sub">Escolha as secções. O cabeçalho e as assinaturas aparecem sempre.</div>
+        <div class="rel-ops">
+        @foreach([
+            'criterios'  => ['Critérios deste relatório', 'Filtros usados e a regra do atrelado.'],
+            'resumo'     => ['Resumo', 'Total de cargas, normal/link, sacos e cargas a rever.'],
+            'plano'      => ['Plano por produto', 'Plano, lançado e confirmado de cada produto.'],
+            'transp'     => ['Por transportadora', 'Cargas, atrelados, sacos e pesos por transportadora.'],
+            'motoristas' => ['Viagens por motorista', 'Quantas viagens fez cada motorista e com que camiões.'],
+            'camioes'    => ['Viagens por camião', 'Quantas viagens fez cada matrícula e com que motoristas.'],
+            'detalhe'    => ['Detalhe das cargas', 'Uma linha por carga.'],
+        ] as $k => [$tit, $desc])
+            <label class="rel-op"><input type="checkbox" class="rel-sec" value="{{ $k }}" checked>
+                <span><b>{{ $tit }}</b>{{ $desc }}</span></label>
+        @endforeach
+        </div>
+        <div class="rel-todas"><button type="button" onclick="relTodas(true)">Marcar todas</button> · <button type="button" onclick="relTodas(false)">Desmarcar todas</button></div>
+        <div class="rel-perg-bts">
+            <button type="button" class="nao" onclick="relFechar()">Cancelar</button>
+            <button type="button" class="sim" onclick="relGerar()">Imprimir / Guardar PDF</button>
+        </div>
+        <button type="button" class="rel-perg-x" aria-label="Fechar" onclick="relFechar()">×</button>
+    </div>
+</div>
+<script>
+    function relPerguntar() { document.getElementById('relPergunta').hidden = false; }
+    function relFechar() { document.getElementById('relPergunta').hidden = true; }
+    function relTodas(v) { document.querySelectorAll('.rel-sec').forEach(function (c) { c.checked = v; }); }
+    function relAplicar() {
+        var ver = {};
+        document.querySelectorAll('.rel-sec').forEach(function (c) { ver[c.value] = c.checked; });
+        var n = 0;
+        document.querySelectorAll('[data-sec]').forEach(function (s) {
+            var on = ver[s.dataset.sec] !== false;
+            s.hidden = !on;
+            if (on) { n++; var e = s.querySelector('.sec-n'); if (e) e.textContent = n; }
+        });
+        document.querySelectorAll('[data-sec-nota]').forEach(function (s) {
+            s.hidden = !s.dataset.secNota.split(' ').some(function (k) { return ver[k] !== false; });
+        });
+    }
+    function relGerar() { relAplicar(); relFechar(); setTimeout(function () { window.print(); }, 100); }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') relFechar(); });
+</script>
 
 <div class="page">
 
@@ -131,8 +200,8 @@
     </div>
 
     {{-- 1. CRITÉRIOS --}}
-    <div class="sec">
-        <h2><span>1</span>Critérios deste relatório</h2>
+    <div data-sec="criterios" class="sec">
+        <h2><span class="sec-n">1</span>Critérios deste relatório</h2>
         <div class="crit">
             @forelse($criterios as $c)
                 <span class="chip">{{ $c }}</span>
@@ -149,8 +218,8 @@
     </div>
 
     {{-- 2. RESUMO --}}
-    <div class="sec">
-        <h2><span>2</span>Resumo</h2>
+    <div data-sec="resumo" class="sec">
+        <h2><span class="sec-n">2</span>Resumo</h2>
         <div class="cards">
             <div class="card" style="--c:#1e293b;"><div class="l">Total de cargas</div><div class="v">{{ $resumo['cargas'] }}</div><div class="s">{{ $resumo['transportadoras'] }} transportadora(s)</div></div>
             <div class="card" style="--c:#1a56db;"><div class="l">Atrelado normal</div><div class="v cn">{{ $resumo['normal'] }}</div><div class="s">até {{ $limite }} sacos</div></div>
@@ -173,8 +242,8 @@
         $faltaT   = round($esperado - $recebido, 3);
         $pctOp    = $esperado > 0 ? round($recebido / $esperado * 100, 1) : 0;
     @endphp
-    <div class="sec">
-        <h2><span>3</span>Plano por produto</h2>
+    <div data-sec="plano" class="sec">
+        <h2><span class="sec-n">3</span>Plano por produto</h2>
         <table>
             <thead>
                 <tr>
@@ -216,8 +285,8 @@
     </div>
 
     {{-- 3. POR TRANSPORTADORA --}}
-    <div class="sec">
-        <h2><span>4</span>Por transportadora</h2>
+    <div data-sec="transp" class="sec">
+        <h2><span class="sec-n">4</span>Por transportadora</h2>
         <table>
             <thead>
                 <tr>
@@ -284,8 +353,8 @@
     </div>
 
     {{-- 5. VIAGENS POR MOTORISTA --}}
-    <div class="sec">
-        <h2><span>5</span>Viagens por motorista ({{ $porMotorista->count() }})</h2>
+    <div data-sec="motoristas" class="sec">
+        <h2><span class="sec-n">5</span>Viagens por motorista ({{ $porMotorista->count() }})</h2>
         <table>
             <thead>
                 <tr>
@@ -339,8 +408,8 @@
     </div>
 
     {{-- 6. VIAGENS POR CAMIÃO --}}
-    <div class="sec">
-        <h2><span>6</span>Viagens por camião ({{ $porCamiao->count() }})</h2>
+    <div data-sec="camioes" class="sec">
+        <h2><span class="sec-n">6</span>Viagens por camião ({{ $porCamiao->count() }})</h2>
         <table>
             <thead>
                 <tr>
@@ -393,11 +462,11 @@
         </table>
     </div>
 
-    <div class="nota" style="margin-top:-8px;">O mesmo nome ou matrícula escrito de formas diferentes (espaços, hífenes, maiúsculas) conta como um só. “Peso líquido” soma só as cargas já confirmadas na balança.</div>
+    <div class="nota" data-sec-nota="motoristas camioes" style="margin-top:-8px;">O mesmo nome ou matrícula escrito de formas diferentes (espaços, hífenes, maiúsculas) conta como um só. “Peso líquido” soma só as cargas já confirmadas na balança.</div>
 
     {{-- 7. DETALHE --}}
-    <div>
-        <h2><span>7</span>Detalhe das cargas ({{ $discharges->count() }})</h2>
+    <div data-sec="detalhe">
+        <h2><span class="sec-n">7</span>Detalhe das cargas ({{ $discharges->count() }})</h2>
         <table>
             <thead>
                 <tr>

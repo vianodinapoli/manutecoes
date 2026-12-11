@@ -44,8 +44,21 @@ class DischargeOperationController extends Controller
             $op->pendente_desde = $ts ? Carbon::createFromTimestamp($ts) : null;
         });
 
-        return view('operations.index', compact('operations'));
+        // Arquivadas: as mais recentes em cards por baixo das em curso (todas estão no Arquivo)
+        $arquivadas = DischargeOperation::archived()
+            ->with(['items', 'archivedBy'])
+            ->withCount('discharges')
+            ->withSum(['discharges as liquido_kg' => fn ($q) => $q->where('status', 'confirmed')], 'peso_liquido')
+            ->orderByDesc('archived_at')->orderByDesc('id')
+            ->limit(self::ARQUIVADAS_NA_LISTA + 1)
+            ->get();
+        $maisArquivadas = $arquivadas->count() > self::ARQUIVADAS_NA_LISTA;
+        $arquivadas = $arquivadas->take(self::ARQUIVADAS_NA_LISTA);
+
+        return view('operations.index', compact('operations', 'arquivadas', 'maisArquivadas'));
     }
+
+    private const ARQUIVADAS_NA_LISTA = 6;
 
     /** Arquivo */
     public function archive()
