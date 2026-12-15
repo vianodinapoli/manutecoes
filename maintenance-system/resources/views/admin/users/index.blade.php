@@ -65,8 +65,12 @@
     .us-avw { position:relative; flex-shrink:0; }
     .us-on { position:absolute; right:-3px; bottom:-3px; width:12px; height:12px; border-radius:50%; background:#22c55e; border:2px solid #fff; box-shadow:0 0 0 0 rgba(34,197,94,.6); animation:usPulso 2s infinite; }
     @keyframes usPulso { 0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)} 70%{box-shadow:0 0 0 6px rgba(34,197,94,0)} 100%{box-shadow:0 0 0 0 rgba(34,197,94,0)} }
-    .us-acesso { font-size:.68rem; color:#94a3b8; margin-top:1px; }
-    .us-acesso.on { color:#16a34a; font-weight:600; }
+    .us-orig { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:2px; }
+    .us-o { display:inline-flex; align-items:center; gap:4px; font-size:.68rem; color:#94a3b8; white-space:nowrap; }
+    .us-o i { font-size:.8rem; color:#64748b; }
+    .us-o.on { color:#16a34a; font-weight:600; }
+    .us-o.on i { color:#16a34a; }
+    .us-o.nunca { opacity:.45; }
     .us-pill .us-pdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; margin-right:4px; vertical-align:1px; }
     .us-dep b { display:block; font-size:.8rem; line-height:1.25; color:#334155; font-weight:600; }
     .us-dep span { font-size:.74rem; color:#94a3b8; }
@@ -266,11 +270,21 @@
                         <div class="us-nome">{{ $user->name }} @if($isSelf)<span class="us-voce">Você</span>@endif</div>
                         <div class="us-email" title="{{ $user->email }}">{{ $user->email }}</div>
                         <div class="us-desde">Desde {{ $user->created_at->format('d/m/Y') }}</div>
-                        <div class="us-acesso {{ $online ? 'on' : '' }}" title="{{ $user->ultimo_acesso ? $user->ultimo_acesso->timezone('Africa/Maputo')->format('d/m/Y H:i') : '' }}">
-                            @if($online) Online agora
-                            @elseif($user->ultimo_acesso) Visto {{ $user->ultimo_acesso->locale('pt')->diffForHumans() }}
-                            @else Sem acessos registados
-                            @endif
+                        @php
+                            // Por onde entrou: app (tablet/telefone) e central (computador)
+                            $origens = [
+                                ['bi-phone', 'App (app.femoperacoes.com)', $user->ultimo_acesso_app],
+                                ['bi-laptop', 'Central (femoperacoes.com)', $user->ultimo_acesso_central],
+                            ];
+                        @endphp
+                        <div class="us-orig">
+                            @foreach($origens as [$icone, $nomeOrigem, $em])
+                                @php $agora = $em && $em->gt(now()->subMinutes(\App\Http\Middleware\RegistarAcesso::ONLINE_MINUTOS)); @endphp
+                                <span class="us-o {{ $agora ? 'on' : '' }} {{ $em ? '' : 'nunca' }}"
+                                      title="{{ $nomeOrigem }}: {{ $em ? ($agora ? 'online agora' : 'último acesso '.$em->timezone('Africa/Maputo')->format('d/m/Y H:i')) : 'nunca entrou' }}">
+                                    <i class="bi {{ $icone }}"></i>{{ $em ? ($agora ? 'agora' : $em->locale('pt')->shortRelativeToNowDiffForHumans()) : '—' }}
+                                </span>
+                            @endforeach
                         </div>
                     </div>
                 </div>
