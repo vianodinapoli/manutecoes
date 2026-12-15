@@ -35,6 +35,12 @@ class VerificarAtrasos
             if (Cache::add('lembrete-pedidos-internos', 1, 300)) {
                 app(\App\Services\LembretePedidosInternos::class)->enviarSeForHora();
             }
+            // Tokens da app sem uso há mais de 30 dias: já não valem, apagam-se uma vez por dia
+            if (Cache::add('limpar-tokens-app', 1, 86400)) {
+                \Laravel\Sanctum\PersonalAccessToken::query()
+                    ->whereRaw('coalesce(last_used_at, created_at) < ?', [now()->subDays(\App\Providers\AppServiceProvider::TOKEN_DIAS_SEM_USO)])
+                    ->delete();
+            }
         } catch (Throwable) {
             // a resposta já foi enviada: um problema aqui não pode afectar ninguém
         }

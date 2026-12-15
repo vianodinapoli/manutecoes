@@ -23,7 +23,9 @@ rsync -rlptz --delete \
 echo "→ A actualizar no servidor…"
 ssh "$SERVIDOR" "set -e
 cd $PASTA
-cp database/database.sqlite /root/database.antes-deploy-\$(date +%Y%m%d-%H%M).sqlite
+# Cópia fiel mesmo em modo WAL (.backup), feita como nginx para os ficheiros -wal/-shm continuarem dele
+sudo -u nginx sqlite3 database/database.sqlite \".backup '/tmp/sgo-antes-deploy.sqlite'\"
+mv /tmp/sgo-antes-deploy.sqlite /root/database.antes-deploy-\$(date +%Y%m%d-%H%M).sqlite
 ls -1t /root/database.antes-deploy-*.sqlite | tail -n +21 | xargs -r rm --
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --no-progress -q
 chown -R nginx:nginx $PASTA

@@ -157,9 +157,20 @@ class BackupBaseDados
 
     private function trocar(string $de, string $para): void
     {
-        @unlink($para . '-journal'); // um registo pendente da base antiga estragaria a nova
+        // Em modo WAL, passa para o ficheiro principal o que ainda está no -wal da base antiga
+        try {
+            $pdo = new PDO('sqlite:' . $para);
+            $pdo->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        } catch (Throwable) {
+        } finally {
+            $pdo = null;
+        }
         if (! @rename($de, $para) && ! @copy($de, $para)) {
             throw new \RuntimeException('o ficheiro da base de dados está em uso.');
+        }
+        // Registos pendentes da base antiga estragariam a nova
+        foreach (['-journal', '-wal', '-shm'] as $sufixo) {
+            @unlink($para . $sufixo);
         }
     }
 }
