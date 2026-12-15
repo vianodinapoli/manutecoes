@@ -106,14 +106,16 @@ class PresencaVisitantesTest extends TestCase
         // 3) Não se pode dar o mesmo cartão a outro enquanto está em uso
         $this->postJson('/api/presencas/visitas', ['cartao' => $c->token, 'nome' => 'Outro', 'motivo' => 'x'])->assertStatus(422);
 
-        // 4) A câmara lê outra vez logo a seguir: não conta como saída
-        $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:' . $c->token])->assertJsonPath('accao', 'repetida');
+        // 4) Ler o cartão em uso só mostra a visita, mesmo horas depois: não dá saída sozinho
+        $this->travel(2)->hours();
+        $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:' . $c->token])
+            ->assertJsonPath('accao', 'em_uso')->assertJsonPath('visita.id', $v->id)->assertJsonPath('visita.visitado', 'Chefe');
         $this->assertNull($v->fresh()->saida_em);
 
-        // 5) Mais tarde, ao sair: regista a saída e o cartão fica livre
-        $this->travel(2)->hours();
-        $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:' . $c->token])->assertJsonPath('accao', 'saida');
-        $this->assertNotNull($v->fresh()->saida_em);
+        // 5) Botão «Dar saída»: regista a saída e o cartão fica livre
+        $this->postJson("/api/presencas/visitas/{$v->id}/saida")->assertOk()
+            ->assertJsonPath('accao', 'saida')->assertJsonPath('visita.duracao', '2 h 00');
+        $this->assertSame($this->porteiro->id, $v->fresh()->saida_por);
         $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:' . $c->token])->assertJsonPath('accao', 'livre');
     }
 

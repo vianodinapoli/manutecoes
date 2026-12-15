@@ -58,7 +58,7 @@ class PresencaApiController extends Controller
         return response()->json($this->presencas->resposta($p, $res));
     }
 
-    /** Cartão de visitante: livre → o tablet pede os dados; em uso → regista a saída e liberta-o. */
+    /** Cartão de visitante: livre → o tablet pede os dados; em uso → mostra a visita (a saída é com o botão). */
     private function lerVisitante(string $token, Request $request): JsonResponse
     {
         $c = PresencaVisitanteCartao::where('token', $token)->first();
@@ -66,9 +66,22 @@ class PresencaApiController extends Controller
             return response()->json(['message' => 'Cartão de visitante desconhecido. Não pertence à sequência criada na central.'], 404);
         }
 
-        $res = $this->visitantes->ler($c, $request->user()->id);
+        $res = $this->visitantes->ler($c);
 
         return response()->json($this->visitantes->resposta($c, $res['accao'], $res['visita']));
+    }
+
+    /** Botão «Dar saída» no tablet: regista a saída e o cartão volta a ficar livre. */
+    public function saidaVisitante(Request $request, PresencaVisita $visita): JsonResponse
+    {
+        $this->visitantes->fecharVisita($visita, $request->user()->id);
+        $visita->loadMissing('cartao');
+
+        return response()->json($this->visitantes->resposta(
+            $visita->cartao ?? new PresencaVisitanteCartao(['codigo' => $visita->cartao_codigo, 'token' => '']),
+            'saida',
+            $visita->fresh(),
+        ));
     }
 
     /** Atribuir um cartão de visitante livre, a quem chegou agora. Avisa logo a pessoa visitada. */

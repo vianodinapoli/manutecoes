@@ -33,25 +33,14 @@ class Visitantes
     }
 
     /**
-     * Leitura no tablet. Devolve ['accao' => livre|saida|repetida, 'visita' => ?PresencaVisita].
-     * "repetida": o cartão foi atribuído há instantes (a câmara leu-o outra vez), não conta como saída.
+     * Leitura no tablet. Só consulta: devolve ['accao' => livre|em_uso, 'visita' => ?PresencaVisita].
+     * A saída regista-se depois, com o botão «Dar saída» no tablet.
      */
-    public function ler(PresencaVisitanteCartao $c, ?int $userId): array
+    public function ler(PresencaVisitanteCartao $c): array
     {
-        return DB::transaction(function () use ($c, $userId) {
-            $v = PresencaVisita::where('cartao_id', $c->id)->whereNull('saida_em')->lockForUpdate()->latest('entrada_em')->first();
+        $v = PresencaVisita::where('cartao_id', $c->id)->whereNull('saida_em')->latest('entrada_em')->first();
 
-            if (! $v) {
-                return ['accao' => 'livre', 'visita' => null];
-            }
-            if ($v->entrada_em->gt(now()->subSeconds(Presencas::REPETIDA_SEG))) {
-                return ['accao' => 'repetida', 'visita' => $v];
-            }
-
-            $this->fecharVisita($v, $userId);
-
-            return ['accao' => 'saida', 'visita' => $v];
-        });
+        return ['accao' => $v ? 'em_uso' : 'livre', 'visita' => $v];
     }
 
     /** Atribui um cartão livre a um visitante. Recusa se o cartão já estiver com alguém. */
