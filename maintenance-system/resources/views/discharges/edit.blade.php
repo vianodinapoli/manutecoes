@@ -93,11 +93,11 @@
             <div class="btn-group w-100" role="group">
                 <input type="radio" class="btn-check" name="tipo_atrelado" id="ed_atr_normal" value="normal"
                        autocomplete="off" required onchange="edCalc()" {{ $atr_ed === 'normal' ? 'checked' : '' }}>
-                <label class="btn btn-outline-primary" for="ed_atr_normal">Normal <small>(até 24)</small></label>
+                <label class="btn btn-outline-primary" for="ed_atr_normal">Normal <small>(até {{ $operation->limiteAtreladoTexto() }})</small></label>
 
                 <input type="radio" class="btn-check" name="tipo_atrelado" id="ed_atr_link" value="link"
                        autocomplete="off" onchange="edCalc()" {{ $atr_ed === 'link' ? 'checked' : '' }}>
-                <label class="btn btn-outline-danger" for="ed_atr_link">Link <small>(mais de 24)</small></label>
+                <label class="btn btn-outline-danger" for="ed_atr_link">Link <small>(mais de {{ $operation->limiteAtreladoTexto() }})</small></label>
             </div>
             @error('tipo_atrelado')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
             <div id="ed_atr_aviso" class="mt-1"
@@ -330,7 +330,7 @@ function edCalc() {
         }
     });
     document.getElementById('ed_total_sacos').value = sacos;
-    edAtreladoAviso(sacos);
+    edAtreladoAviso(kg);
     document.getElementById('ed_total_peso').value  = kg.toLocaleString('pt-MZ');
     window._edExcede = excede || kg <= 0;
     edBotao();
@@ -382,18 +382,23 @@ function edMatAtrelados() {
     document.getElementById('ed_matatr_2_wrap').style.display = tipo === 'link' ? '' : 'none';
     document.getElementById('ed_matatr_1_lbl').textContent = tipo === 'link' ? 'Matrícula do 1.º atrelado' : 'Matrícula do atrelado';
 }
-function edAtreladoAviso(sacos) {
+// Limite da operação (definido na central): normal até este peso estimado, link acima.
+const ED_LIMITE_T = {{ $operation->limiteAtreladoT() }};
+function edAtreladoAviso(kg) {
     edMatAtrelados();
     const sel = document.querySelector('input[name=tipo_atrelado]:checked');
     const av  = document.getElementById('ed_atr_aviso');
-    if (!sel || sacos <= 0) { av.style.display = 'none'; return; }
+    if (!sel || kg <= 0) { av.style.display = 'none'; return; }
 
+    const t      = kg / 1000;
+    const lim    = ED_LIMITE_T;
+    const fmt    = v => v.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
     const normal = sel.value === 'normal';
-    const incons = (normal && sacos > 24) || (!normal && sacos <= 24);
+    const incons = (normal && t > lim + 0.0005) || (!normal && t <= lim + 0.0005);
     av.style.display = incons ? 'block' : 'none';
     av.textContent = normal
-        ? sacos + ' sacos é mais do que um atrelado normal (24). Confirme o tipo.'
-        : sacos + ' sacos não passa de 24. É mesmo um atrelado link?';
+        ? fmt(t) + ' t é mais do que um atrelado normal (até ' + fmt(lim) + ' t). Confirme o tipo.'
+        : fmt(t) + ' t não passa de ' + fmt(lim) + ' t. É mesmo um atrelado link?';
 }
 edTranspChange();
 </script>

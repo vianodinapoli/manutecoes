@@ -68,7 +68,17 @@
                                     <input type="date" name="data_chegada" id="op_data_chegada" class="form-control">
                                 </div>
                             </div>
-                            <div class="col-12">
+                            <div class="col-md-4">
+                                <label class="form-label op-lbl" for="op_limite_atrelado_t">Atrelado normal até</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-truck"></i></span>
+                                    <input type="number" name="limite_atrelado_t" id="op_limite_atrelado_t" class="form-control"
+                                           min="1" max="100" step="0.1" inputmode="decimal" placeholder="{{ \App\Models\DischargeOperation::LIMITE_ATRELADO_T_PADRAO }}">
+                                    <span class="input-group-text">t</span>
+                                </div>
+                                <div class="form-text">Peso estimado (sacos × kg do plano). Acima disto é <b>link</b>; aparece no tablet e nos relatórios.</div>
+                            </div>
+                            <div class="col-md-8">
                                 <label class="form-label op-lbl" for="op_observacoes">Observações</label>
                                 <div class="input-group">
                                     <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
@@ -421,7 +431,7 @@
         renderTransp();
 
         resetLocais();
-        const campos = ['navio','empresa','bl','factura','data_chegada','observacoes'];
+        const campos = ['navio','empresa','bl','factura','data_chegada','limite_atrelado_t','observacoes'];
 
         if (op) {
             document.getElementById('opTitulo').textContent = 'Editar Operação';
@@ -448,6 +458,7 @@
             document.getElementById('opTitulo').textContent = 'Nova Operação';
             f.action = OP_STORE_URL;
             document.getElementById('opMethod').disabled = true;
+            document.getElementById('op_limite_atrelado_t').value = '{{ \App\Models\DischargeOperation::LIMITE_ATRELADO_T_PADRAO }}';
             addItemRow({ nome: 'Alta',  unidade: 'saco', peso_unitario_kg: 1200 });
             addItemRow({ nome: 'Baixa', unidade: 'saco', peso_unitario_kg: 1000 });
             addMetaRow();

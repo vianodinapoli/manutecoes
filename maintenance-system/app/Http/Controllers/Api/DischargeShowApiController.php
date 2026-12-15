@@ -75,7 +75,9 @@ class DischargeShowApiController extends Controller
             'matricula_atrelado_1'=> $discharge->matricula_atrelado_1,
             'matricula_atrelado_2'=> $discharge->matricula_atrelado_2,
             'atrelado_aviso'      => $discharge->atreladoInconsistente()
-                                        ? 'não bate com os ' . (int) $discharge->total_sacos . ' sacos'
+                                        ? 'não bate com ' . number_format((float) $discharge->peso_total_estimado / 1000, 1, ',', '.')
+                                          . ' t estimadas (' . ($discharge->tipo_atrelado === 'normal' ? 'normal até ' : 'link acima de ')
+                                          . ($discharge->operation?->limiteAtreladoTexto() ?? '') . ')'
                                         : null,
             'assinatura'          => $sig ? [
                 'imagem' => $sig->imagem,

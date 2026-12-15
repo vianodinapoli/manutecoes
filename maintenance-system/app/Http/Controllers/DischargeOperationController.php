@@ -311,7 +311,7 @@ class DischargeOperationController extends Controller
             'link'           => $rows->where('tipo_atrelado', 'link')->count(),
             'nd'             => $rows->whereNull('tipo_atrelado')->count(),
             'transportadoras'=> $porTransp->count(),
-            'inconsistentes' => $rows->filter(fn ($d) => $d->atreladoInconsistente())->count(),
+            'inconsistentes' => $rows->filter(fn ($d) => $d->atreladoInconsistente($operation->limiteAtreladoT()))->count(),
             'sacos'          => (int) $rows->sum('total_sacos'),
             'estimado_kg'    => (float) $rows->sum('peso_total_estimado'),
             'liquido_kg'     => (float) $rows->where('status', 'confirmed')->sum('peso_liquido'),
@@ -328,7 +328,7 @@ class DischargeOperationController extends Controller
         if (! empty($f['dv']))  { $criterios[] = 'Divergência: ' . ($f['dv'] === 'sim' ? 'com' : 'sem'); }
         if (! empty($f['at']))  { $criterios[] = 'Atrelado: ' . (['normal' => 'normal', 'link' => 'link', 'nd' => 'não definido'][$f['at']] ?? $f['at']); }
 
-        $limite = \App\Models\Discharge::LIMITE_ATRELADO_NORMAL;
+        $limite = $operation->limiteAtreladoTexto();
 
         // Plano por produto: as mesmas contas da página da operação (toda a operação, sem filtros)
         $planItems = $operation->items()
@@ -558,6 +558,7 @@ class DischargeOperationController extends Controller
             'factura'           => 'nullable|string|max:100',
             'empresa'           => 'required|string|max:150',
             'data_chegada'      => 'nullable|date',
+            'limite_atrelado_t' => 'nullable|numeric|min:1|max:100',
             'observacoes'       => 'nullable|string|max:2000',
             'metadata_keys'     => 'nullable|array',
             'metadata_keys.*'   => 'nullable|string|max:60',
@@ -600,8 +601,14 @@ class DischargeOperationController extends Controller
             'items.*.peso_unitario_kg.required_if' => 'Indique o peso por saco (kg) de cada produto em sacos.',
             'navio.required'                     => 'Indique o nome do navio.',
             'empresa.required'                   => 'Indique a empresa.',
+            'limite_atrelado_t.min'              => 'O limite do atrelado normal tem de ser de pelo menos 1 t.',
+            'limite_atrelado_t.max'              => 'O limite do atrelado normal não pode passar de 100 t.',
             'motivo_alteracao.required'          => 'Indique o motivo da alteração ao plano.',
         ]);
+
+        $data['limite_atrelado_t'] = isset($data['limite_atrelado_t']) && $data['limite_atrelado_t'] !== ''
+            ? round((float) $data['limite_atrelado_t'], 2)
+            : \App\Models\DischargeOperation::LIMITE_ATRELADO_T_PADRAO;
 
         // metadata (pares chave/valor)
         $meta = [];

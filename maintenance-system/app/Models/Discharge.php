@@ -250,9 +250,6 @@ class Discharge extends Model
         }
     }
 
-    /** Limite de sacos de um atrelado normal. Acima disto é "link". */
-    public const LIMITE_ATRELADO_NORMAL = 24;
-
     /** Matrícula normalizada para comparar camiões: sem espaços, hífenes nem pontos, em maiúsculas. */
     public static function chaveMatricula(?string $m): string
     {
@@ -280,13 +277,19 @@ class Discharge extends Model
         return $m !== '' ? $m : null;
     }
 
-    /** O tipo escolhido não bate certo com o nº de sacos (aviso, não bloqueia). */
-    public function atreladoInconsistente(): bool
+    /**
+     * O tipo escolhido não bate certo com o peso estimado (sacos × kg do plano), comparado com
+     * o limite da operação (aviso, não bloqueia). Normal acima do limite, ou link até ao limite.
+     */
+    public function atreladoInconsistente(?float $limiteT = null): bool
     {
-        $sacos = (int) $this->total_sacos;
+        $kg = (float) $this->peso_total_estimado;
+        if ($kg <= 0 || ! in_array($this->tipo_atrelado, ['normal', 'link'], true)) {
+            return false;
+        }
+        $limiteKg = ($limiteT ?? $this->operation?->limiteAtreladoT() ?? DischargeOperation::LIMITE_ATRELADO_T_PADRAO) * 1000;
 
-        return ($this->tipo_atrelado === 'normal' && $sacos > self::LIMITE_ATRELADO_NORMAL)
-            || ($this->tipo_atrelado === 'link' && $sacos > 0 && $sacos <= self::LIMITE_ATRELADO_NORMAL);
+        return $this->tipo_atrelado === 'normal' ? $kg > $limiteKg + 0.5 : $kg <= $limiteKg + 0.5;
     }
 
     /**

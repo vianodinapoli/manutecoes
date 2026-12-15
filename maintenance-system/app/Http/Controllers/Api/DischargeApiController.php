@@ -286,6 +286,8 @@ class DischargeApiController extends Controller
             'status'          => $op->status,
             'conferencia'     => $op->conferenciaPayload(),
             'esperado_ton'    => (float) $op->quantidade_esperada,
+            // normal até este peso estimado (t); acima é link. Definido na central, por operação.
+            'limite_atrelado_t' => $op->limiteAtreladoT(),
             'recebido_ton'    => round($recebido / 1000, 3),
             'camioes_count'   => $camioes,
             'camioes_distintos' => \App\Models\Discharge::camioesDistintos($op->discharges()->get(['id', 'matricula'])),

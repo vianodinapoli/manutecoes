@@ -250,6 +250,7 @@
             <div><div class="l">BL</div><div class="v">{{ $operation->bl ?: '—' }}</div></div>
             <div><div class="l">Factura</div><div class="v">{{ $operation->factura ?: '—' }}</div></div>
             <div><div class="l">Data de chegada</div><div class="v">{{ $operation->data_chegada?->format('d/m/Y') ?? '—' }}</div></div>
+            <div><div class="l">Atrelado normal até</div><div class="v">{{ $operation->limiteAtreladoTexto() }} <span class="mut">(acima: link)</span></div></div>
             <div><div class="l">Início da descarga</div><div class="v">{{ $mz($operation->started_at) }}</div></div>
             <div><div class="l">Primeiro / último camião</div>
                 <div class="v">{{ $discharges->first()?->data?->format('d/m') ?? '—' }} → {{ $discharges->last()?->data?->format('d/m/Y') ?? '—' }}</div></div>

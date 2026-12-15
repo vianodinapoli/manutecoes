@@ -211,9 +211,9 @@
         </div>
         <div class="regra">
             <b>Regra do atrelado (definido no porto):</b>
-            <b class="cn">Normal</b> = até {{ $limite }} sacos &nbsp;·&nbsp;
-            <b class="cl">Link</b> = mais de {{ $limite }} sacos.
-            Se o tipo escolhido não bate certo com o nº de sacos, a carga aparece assinalada a amarelo.
+            <b class="cn">Normal</b> = até {{ $limite }} &nbsp;·&nbsp;
+            <b class="cl">Link</b> = mais de {{ $limite }} (peso estimado: sacos × kg do plano).
+            Se o tipo escolhido não bate certo com o peso, a carga aparece assinalada a amarelo.
         </div>
     </div>
 
@@ -222,11 +222,11 @@
         <h2><span class="sec-n">2</span>Resumo</h2>
         <div class="cards">
             <div class="card" style="--c:#1e293b;"><div class="l">Total de cargas</div><div class="v">{{ $resumo['cargas'] }}</div><div class="s">{{ $resumo['transportadoras'] }} transportadora(s)</div></div>
-            <div class="card" style="--c:#1a56db;"><div class="l">Atrelado normal</div><div class="v cn">{{ $resumo['normal'] }}</div><div class="s">até {{ $limite }} sacos</div></div>
-            <div class="card" style="--c:#dc3545;"><div class="l">Atrelado link</div><div class="v cl">{{ $resumo['link'] }}</div><div class="s">mais de {{ $limite }} sacos</div></div>
+            <div class="card" style="--c:#1a56db;"><div class="l">Atrelado normal</div><div class="v cn">{{ $resumo['normal'] }}</div><div class="s">até {{ $limite }}</div></div>
+            <div class="card" style="--c:#dc3545;"><div class="l">Atrelado link</div><div class="v cl">{{ $resumo['link'] }}</div><div class="s">mais de {{ $limite }}</div></div>
             <div class="card" style="--c:#94a3b8;"><div class="l">Tipo não definido</div><div class="v">{{ $resumo['nd'] }}</div><div class="s">registos sem tipo</div></div>
             <div class="card" style="--c:#6f42c1;"><div class="l">Total de sacos</div><div class="v">{{ $n($resumo['sacos']) }}</div><div class="s">{{ $n($resumo['estimado_kg'] / 1000, 1) }} t estimadas</div></div>
-            <div class="card" style="--c:{{ $resumo['inconsistentes'] ? '#fd7e14' : '#198754' }};"><div class="l">Tipo vs. sacos</div>
+            <div class="card" style="--c:{{ $resumo['inconsistentes'] ? '#fd7e14' : '#198754' }};"><div class="l">Tipo vs. peso</div>
                 <div class="v">{{ $resumo['inconsistentes'] }}</div><div class="s">{{ $resumo['inconsistentes'] ? 'cargas a rever' : 'tudo coerente' }}</div></div>
         </div>
     </div>
@@ -477,7 +477,7 @@
             </thead>
             <tbody>
                 @forelse($discharges as $d)
-                @php $inc = $d->atreladoInconsistente(); @endphp
+                @php $inc = $d->atreladoInconsistente($operation->limiteAtreladoT()); @endphp
                 <tr class="{{ $inc ? 'inc' : '' }}">
                     <td class="nw"><b>#{{ $d->id }}</b> · {{ $d->data->format('d/m/Y') }}</td>
                     <td class="nw"><b>{{ $d->numero_guia }}</b></td>
@@ -496,7 +496,7 @@
                     <td class="c">{{ $stLbl[$d->status] ?? $d->status }}</td>
                     <td>
                         @if($inc)
-                            <span class="tag warn">{{ $d->tipo_atrelado === 'normal' ? 'Normal com mais de ' . $limite . ' sacos' : 'Link com ' . $limite . ' sacos ou menos' }}</span>
+                            <span class="tag warn">{{ $d->tipo_atrelado === 'normal' ? 'Normal com mais de ' . $limite : 'Link com ' . $limite . ' ou menos' }}</span>
                         @endif
                     </td>
                 </tr>

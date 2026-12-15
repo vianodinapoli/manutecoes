@@ -670,8 +670,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                 <label for="fAtrel">Atrelado</label>
                 <select id="fAtrel">
                     <option value="">Todos</option>
-                    <option value="normal">Normal (até 24)</option>
-                    <option value="link">Link (mais de 24)</option>
+                    <option value="normal">Normal (até {{ $operation->limiteAtreladoTexto() }})</option>
+                    <option value="link">Link (mais de {{ $operation->limiteAtreladoTexto() }})</option>
                     <option value="nd">Não definido</option>
                 </select>
             </div>
@@ -792,8 +792,8 @@ div.dataTables_wrapper div.dataTables_paginate .page-item.active .page-link{colo
                         @endif
                         @if($d->tipo_atrelado)
                             <span class="atr-chip {{ $d->tipo_atrelado }}"
-                                  title="{{ $d->atreladoInconsistente() ? 'Não bate com o nº de sacos' : 'Atrelado ' . $d->tipo_atrelado }}">
-                                {{ strtoupper($d->tipo_atrelado) }}@if($d->atreladoInconsistente())<i class="bi bi-exclamation-triangle-fill ms-1"></i>@endif
+                                  title="{{ $d->atreladoInconsistente($operation->limiteAtreladoT()) ? 'Não bate com o peso estimado (normal até ' . $operation->limiteAtreladoTexto() . ')' : 'Atrelado ' . $d->tipo_atrelado }}">
+                                {{ strtoupper($d->tipo_atrelado) }}@if($d->atreladoInconsistente($operation->limiteAtreladoT()))<i class="bi bi-exclamation-triangle-fill ms-1"></i>@endif
                             </span>
                         @endif
                         @if($d->matriculasAtrelados())

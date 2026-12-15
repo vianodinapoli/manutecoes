@@ -14,7 +14,7 @@ class DischargeOperation extends Model
 {
     // Estados: planned (Planeada) → active (Em curso) → archived (Arquivada)
     protected $fillable = [
-        'navio', 'bl', 'factura', 'empresa', 'quantidade_esperada',
+        'navio', 'bl', 'factura', 'empresa', 'quantidade_esperada', 'limite_atrelado_t',
         'data_chegada', 'status', 'archived_at', 'archived_by',
         'started_at', 'started_by', 'plan_log',
         'transportadoras',
@@ -24,6 +24,7 @@ class DischargeOperation extends Model
 
     protected $casts = [
         'quantidade_esperada' => 'decimal:3',
+        'limite_atrelado_t'   => 'float',
         'data_chegada'        => 'date',
         'archived_at'         => 'datetime',
         'started_at'          => 'datetime',
@@ -33,6 +34,21 @@ class DischargeOperation extends Model
         'conferencia_inicio_em' => 'datetime',
         'conferencia_fim_em'    => 'datetime',
     ];
+
+    /** Limite por defeito de um atrelado normal, em toneladas (24 sacos de 1200 kg). */
+    public const LIMITE_ATRELADO_T_PADRAO = 28.8;
+
+    /** Até quantas toneladas (peso estimado) é atrelado normal; acima é link. */
+    public function limiteAtreladoT(): float
+    {
+        return (float) ($this->limite_atrelado_t ?: self::LIMITE_ATRELADO_T_PADRAO);
+    }
+
+    /** Texto do limite para mostrar, ex.: «28,8 t». */
+    public function limiteAtreladoTexto(): string
+    {
+        return rtrim(rtrim(number_format($this->limiteAtreladoT(), 2, ',', '.'), '0'), ',') . ' t';
+    }
 
     /* ── Relações ── */
     public function conferenciaIniciadaPor(): BelongsTo
@@ -170,6 +186,7 @@ class DischargeOperation extends Model
             'factura'      => $this->factura,
             'observacoes'  => $this->observacoes,
             'data_chegada' => $this->data_chegada?->format('Y-m-d'),
+            'limite_atrelado_t' => $this->limiteAtreladoT(),
             'metadata'     => $this->metadata ?? [],
             'transportadoras' => $this->transportadoras ?? [],
             'locations'    => $this->locations->map(fn ($l) => [
