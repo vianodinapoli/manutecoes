@@ -17,6 +17,7 @@ use App\Services\Visitantes;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /** Tablet: ler cartões, escolher a viatura do dia e registar testes de bafómetro. */
 class PresencaApiController extends Controller
@@ -26,14 +27,27 @@ class PresencaApiController extends Controller
     /** O QR tem "FEMP:<token>" (pessoa) ou "FEMV:<token>" (cartão de visitante). Aceita também só o token. */
     public function scan(Request $request): JsonResponse
     {
-        $request->validate(['codigo' => 'required|string|max:200', 'em' => 'nullable|date']);
+        $request->validate(['codigo' => 'required|string|max:4000', 'em' => 'nullable|date'], [
+            'codigo.required' => 'Não foi lido nenhum código.',
+            'codigo.max'      => 'Este código QR não é um cartão FEM.',
+        ]);
 
         $codigo = trim($request->string('codigo'));
-        if (str_starts_with($codigo, PresencaVisitanteCartao::PREFIXO_QR)) {
-            return $this->lerVisitante(substr($codigo, strlen(PresencaVisitanteCartao::PREFIXO_QR)), $request);
+
+        // A câmara às vezes devolve o código com texto a mais: fica só "FEMP:/FEMV:" + o token
+        if (preg_match('/FEM([PV]):([A-Za-z0-9]{32})/', $codigo, $m)) {
+            [$tipo, $token] = [$m[1], $m[2]];
+        } elseif (preg_match('/^(?:FEMP:)?([A-Za-z0-9]{32})$/', $codigo, $m)) {
+            [$tipo, $token] = ['P', $m[1]];
+        } else {
+            Log::warning('Presenças: código lido não é um cartão FEM', ['tamanho' => mb_strlen($codigo), 'inicio' => mb_substr($codigo, 0, 80)]);
+
+            return response()->json(['message' => 'Este código QR não é um cartão de acesso FEM.'], 422);
         }
 
-        $token = preg_replace('/^FEMP:/', '', $codigo);
+        if ($tipo === 'V') {
+            return $this->lerVisitante($token, $request);
+        }
         $p = PresencaPessoa::with('empresa', 'viatura')->where('cartao_token', $token)->first();
 
         if (! $p) {

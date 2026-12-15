@@ -124,7 +124,7 @@ class PresencaVisitantesTest extends TestCase
         $c = app(Visitantes::class)->gerarCartoes(1)->first();
         Sanctum::actingAs($this->porteiro);
 
-        $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:naoexiste'])->assertNotFound();
+        $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:' . str_repeat('x', 32)])->assertNotFound();
         $this->postJson('/api/presencas/visitas', ['cartao' => $c->token])->assertStatus(422)->assertJsonValidationErrors(['nome', 'motivo']);
         $this->postJson('/api/presencas/visitas', ['cartao' => $c->token, 'nome' => 'A', 'motivo' => 'B', 'foto_viatura' => 'data:image/jpeg;base64,' . base64_encode('<?php echo 1;')])
             ->assertStatus(422)->assertJsonValidationErrors('foto_viatura');
@@ -132,6 +132,20 @@ class PresencaVisitantesTest extends TestCase
 
         // Sem visitado: grava na mesma, sem aviso
         $this->postJson('/api/presencas/visitas', ['cartao' => $c->token, 'nome' => 'A', 'motivo' => 'B'])->assertCreated()->assertJsonPath('visita.avisos_enviados', 0);
+    }
+
+    public function test_codigo_lido_com_texto_a_mais(): void
+    {
+        $c = app(Visitantes::class)->gerarCartoes(1)->first();
+        Sanctum::actingAs($this->porteiro);
+
+        // Texto a mais à volta do código (mais de 200 caracteres): lê na mesma o cartão
+        $this->postJson('/api/presencas/scan', ['codigo' => 'FEMV:' . $c->token . str_repeat("\0x", 150)])
+            ->assertOk()->assertJsonPath('accao', 'livre')->assertJsonPath('cartao.codigo', 'VIS-0001');
+
+        // Outro QR qualquer, comprido: mensagem em português, sem erro técnico
+        $this->postJson('/api/presencas/scan', ['codigo' => str_repeat('https://exemplo.co.mz/', 20)])
+            ->assertStatus(422)->assertJsonPath('message', 'Este código QR não é um cartão de acesso FEM.');
     }
 
     public function test_tablet_sem_permissao_nao_atribui(): void
