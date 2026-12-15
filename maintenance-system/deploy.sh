@@ -13,10 +13,10 @@ echo "→ A compilar o CSS/JS (npm run build)…"
 npm run build >/dev/null
 
 echo "→ A enviar o código…"
-rsync -az --delete \
+rsync -rlptz --delete \
   --exclude /.git --exclude /node_modules --exclude /vendor --exclude .env --exclude '.env.*' \
   --exclude 'database/*.sqlite' --exclude 'database/*.sqlite-*' \
-  --exclude /storage/ --exclude /public/storage --exclude 'public/_preview*' \
+  --exclude /bootstrap/cache/ --exclude /storage/ --exclude /public/storage --exclude 'public/_preview*' \
   --exclude '*.bak' --exclude .DS_Store --exclude .claude \
   ./ "$SERVIDOR:$PASTA/"
 
