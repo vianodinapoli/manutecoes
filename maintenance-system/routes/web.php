@@ -197,6 +197,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/bafometro/{teste}/auto',        [$B, 'auto'])->name('bafometro.auto');
         Route::post('/bafometro/{teste}/documento',  [$B, 'documento'])->name('bafometro.documento');
         Route::get('/bafometro/{teste}/documento',   [$B, 'verDocumento'])->name('bafometro.ver-documento');
+        $V = \App\Http\Controllers\Presencas\PresencaVisitanteController::class;
+        Route::get('/visitantes',                    [$V, 'index'])->name('visitantes');
+        Route::post('/visitantes/cartoes',           [$V, 'gerar'])->name('visitantes.gerar');
+        Route::get('/visitantes/cartoes/pdf',        [$V, 'pdf'])->name('visitantes.pdf');
+        Route::post('/visitantes/{visita}/saida',    [$V, 'saida'])->name('visitantes.saida');
+        Route::get('/visitantes/{visita}/foto',      [$V, 'foto'])->name('visitantes.foto');
     });
     Route::middleware('permission:combustivel frota')->group(function () {
         Route::get('/combustivel/equipamentos',               [FuelEquipamentoController::class, 'index'])->name('fuel.equipamentos');

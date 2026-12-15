@@ -51,6 +51,7 @@
     <a href="{{ route('presencas.index') }}" class="{{ request()->routeIs('presencas.index') ? 'on' : '' }}"><i class="bi bi-calendar-check"></i>Hoje</a>
     <a href="{{ route('presencas.mapa') }}" class="{{ request()->routeIs('presencas.mapa*') ? 'on' : '' }}"><i class="bi bi-grid-3x3-gap"></i>Mapa mensal</a>
     <a href="{{ route('presencas.pessoas') }}" class="{{ request()->routeIs('presencas.pessoas*') ? 'on' : '' }}"><i class="bi bi-person-badge"></i>Pessoas e cartões</a>
+    <a href="{{ route('presencas.visitantes') }}" class="{{ request()->routeIs('presencas.visitantes*') ? 'on' : '' }}"><i class="bi bi-person-vcard"></i>Visitantes</a>
     <a href="{{ route('presencas.bafometro') }}" class="{{ request()->routeIs('presencas.bafometro*') ? 'on' : '' }}"><i class="bi bi-cup-straw"></i>Bafómetro</a>
     <a href="{{ route('presencas.empresas') }}" class="{{ request()->routeIs('presencas.empresas*') ? 'on' : '' }}"><i class="bi bi-building"></i>Empresas e horários</a>
 </nav>

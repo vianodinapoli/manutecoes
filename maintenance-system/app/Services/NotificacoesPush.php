@@ -259,6 +259,23 @@ class NotificacoesPush
         ], 'presencas');
     }
 
+    /** Visitante chegou → só a pessoa com quem vai falar. Devolve em quantos aparelhos chegou. */
+    public function visitaChegou(\App\Models\PresencaVisita $v): int
+    {
+        $hora = $v->entrada_em->copy()->setTimezone(Presencas::TZ)->format('H:i');
+
+        return $this->enviar(fn () => PushSubscription::with('user')->where('user_id', $v->visitado_id)->get(), [
+            'titulo' => "{$v->nome} já está no recinto",
+            'corpo'  => mb_substr(implode(' · ', array_filter([
+                "Motivo: {$v->motivo}",
+                "entrou às {$hora}",
+                $v->matricula ? "viatura {$v->matricula}" : null,
+            ])), 0, 250),
+            'url'    => '/',
+            'tag'    => "visita-{$v->id}",
+        ]);
+    }
+
     /** Teste para os aparelhos de um utilizador. Devolve quantos receberam. */
     public function teste(User $user): int
     {

@@ -7,8 +7,13 @@ use App\Models\FuelEquipamento;
 use App\Models\PresencaBafometro;
 use App\Models\PresencaPessoa;
 use App\Models\PresencaRegisto;
+use App\Models\PresencaVisita;
+use App\Models\PresencaVisitanteCartao;
+use App\Models\PushSubscription;
+use App\Models\User;
 use App\Services\NotificacoesPush;
 use App\Services\Presencas;
+use App\Services\Visitantes;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,14 +21,19 @@ use Illuminate\Http\Request;
 /** Tablet: ler cartões, escolher a viatura do dia e registar testes de bafómetro. */
 class PresencaApiController extends Controller
 {
-    public function __construct(private Presencas $presencas) {}
+    public function __construct(private Presencas $presencas, private Visitantes $visitantes) {}
 
-    /** O QR tem "FEMP:<token>". Aceita também só o token. */
+    /** O QR tem "FEMP:<token>" (pessoa) ou "FEMV:<token>" (cartão de visitante). Aceita também só o token. */
     public function scan(Request $request): JsonResponse
     {
         $request->validate(['codigo' => 'required|string|max:200', 'em' => 'nullable|date']);
 
-        $token = preg_replace('/^FEMP:/', '', trim($request->string('codigo')));
+        $codigo = trim($request->string('codigo'));
+        if (str_starts_with($codigo, PresencaVisitanteCartao::PREFIXO_QR)) {
+            return $this->lerVisitante(substr($codigo, strlen(PresencaVisitanteCartao::PREFIXO_QR)), $request);
+        }
+
+        $token = preg_replace('/^FEMP:/', '', $codigo);
         $p = PresencaPessoa::with('empresa', 'viatura')->where('cartao_token', $token)->first();
 
         if (! $p) {
@@ -46,6 +56,58 @@ class PresencaApiController extends Controller
         }
 
         return response()->json($this->presencas->resposta($p, $res));
+    }
+
+    /** Cartão de visitante: livre → o tablet pede os dados; em uso → regista a saída e liberta-o. */
+    private function lerVisitante(string $token, Request $request): JsonResponse
+    {
+        $c = PresencaVisitanteCartao::where('token', $token)->first();
+        if (! $c) {
+            return response()->json(['message' => 'Cartão de visitante desconhecido. Não pertence à sequência criada na central.'], 404);
+        }
+
+        $res = $this->visitantes->ler($c, $request->user()->id);
+
+        return response()->json($this->visitantes->resposta($c, $res['accao'], $res['visita']));
+    }
+
+    /** Atribuir um cartão de visitante livre, a quem chegou agora. Avisa logo a pessoa visitada. */
+    public function atribuirVisitante(Request $request): JsonResponse
+    {
+        $d = $request->validate([
+            'cartao'       => 'required|string|max:200',
+            'nome'         => 'required|string|max:150',
+            'motivo'       => 'required|string|max:255',
+            'visitado_id'  => 'nullable|integer|exists:users,id',
+            'matricula'    => 'nullable|string|max:20',
+            'foto_viatura' => 'nullable|string|max:9000000',
+        ], [
+            'nome.required'   => 'Escreva o nome do visitante.',
+            'motivo.required' => 'Escreva o motivo da visita.',
+        ]);
+
+        $token = preg_replace('/^' . preg_quote(PresencaVisitanteCartao::PREFIXO_QR, '/') . '/', '', trim($d['cartao']));
+        $c = PresencaVisitanteCartao::where('token', $token)->first();
+        if (! $c) {
+            return response()->json(['message' => 'Cartão de visitante desconhecido.'], 404);
+        }
+
+        $v = $this->visitantes->atribuir($c, $d, $request->user()->id);
+
+        return response()->json($this->visitantes->resposta($c, 'atribuido', $v), 201);
+    }
+
+    /** Pessoas a quem se pode dizer que chegou uma visita (utilizadores do sistema). */
+    public function pessoasParaVisita(): JsonResponse
+    {
+        $comAvisos = PushSubscription::distinct()->pluck('user_id')->flip();
+
+        return response()->json(User::orderBy('name')->get(['id', 'name', 'departamento', 'funcao'])->map(fn ($u) => [
+            'id'           => $u->id,
+            'nome'         => $u->name,
+            'detalhe'      => collect([$u->funcao, $u->departamento])->filter()->implode(' · ') ?: null,
+            'notificacoes' => $comAvisos->has($u->id),
+        ])->values());
     }
 
     /** Veio com outra viatura neste dia. */
@@ -120,6 +182,7 @@ class PresencaApiController extends Controller
         return response()->json([
             'presentes' => $registos->whereNull('saida_em')->count(),
             'sairam'    => $registos->whereNotNull('saida_em')->count(),
+            'visitantes'=> PresencaVisita::whereNull('saida_em')->count(),
             'ultimos'   => $registos->take(12)->map(fn ($r) => [
                 'nome'    => $r->pessoa->nome,
                 'empresa' => $r->pessoa->empresa->nome,

@@ -48,6 +48,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/hoje', [\App\Http\Controllers\Api\PresencaApiController::class, 'hoje']);
         Route::post('/registos/{registo}/viatura', [\App\Http\Controllers\Api\PresencaApiController::class, 'viatura']);
         Route::post('/bafometro', [\App\Http\Controllers\Api\PresencaApiController::class, 'bafometro']);
+        Route::get('/visitas/pessoas', [\App\Http\Controllers\Api\PresencaApiController::class, 'pessoasParaVisita']);
+        Route::post('/visitas', [\App\Http\Controllers\Api\PresencaApiController::class, 'atribuirVisitante']);
     });
 
     // Operações e descargas (mesma permissão que as páginas web)
