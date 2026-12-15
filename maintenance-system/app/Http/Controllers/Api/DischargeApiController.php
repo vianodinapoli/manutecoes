@@ -143,7 +143,8 @@ class DischargeApiController extends Controller
                     'numero_guia'      => $request->numero_guia,
                     'registado_por'    => auth()->id(),
                     'status'           => 'loaded',
-                    'carregado_em'     => now(),
+                    // Hora do toque no tablet (pode ter sido registado sem rede e enviado mais tarde)
+                    'carregado_em'     => $this->horaDoTablet($request->input('carregado_em')),
                     'carregado_por'    => auth()->id(),
                 ] + $this->matriculasAtrelados($request, $request->tipo_atrelado) + $this->totais($items, $qtys));
                 $discharge->client_uuid = $uuid ?: null;
@@ -190,17 +191,31 @@ class DischargeApiController extends Controller
     {
         abort_if($discharge->operation && $discharge->operation->isArchived(), 403, 'Operação arquivada.');
 
-        $d = DB::transaction(function () use ($discharge) {
+        // Hora real do deslize (o tablet pode ter estado sem rede e enviar mais tarde)
+        $em = $this->horaDoTablet($request->input('em'));
+
+        $d = DB::transaction(function () use ($discharge, $em) {
             $d = Discharge::lockForUpdate()->findOrFail($discharge->id);
 
             if ($d->status !== 'loaded') {
+                // Já tinha avançado (outro tablet, ou este mesmo pedido enviado de novo): não é erro.
+                if (in_array($d->status, ['in_transit', 'weighing', 'confirmed', 'finished'], true)) {
+                    if ($d->saiu_porto_em === null && $d->carregado_em !== null) {
+                        $d->marcarEtapa('saiu_porto', auth()->id(), $this->naoAntesDe($em, $d->carregado_em));
+                        $d->save();
+                    }
+                    $d->setAttribute('ja_tinha_saido', true);
+
+                    return $d;
+                }
                 throw ValidationException::withMessages([
-                    'status' => 'Este camião já saiu do porto.',
+                    'status' => 'Este camião ainda não está carregado.',
                 ]);
             }
 
-            $d->marcarEtapa('saiu_porto', auth()->id());
-            $d->hora_saida_porto = now()->setTimezone('Africa/Maputo')->format('H:i'); // compatibilidade legado
+            $em = $this->naoAntesDe($em, $d->carregado_em);
+            $d->marcarEtapa('saiu_porto', auth()->id(), $em);
+            $d->hora_saida_porto = $em->copy()->setTimezone('Africa/Maputo')->format('H:i'); // compatibilidade legado
             $d->status = 'in_transit';
             $d->save();
 
@@ -211,8 +226,30 @@ class DischargeApiController extends Controller
             'ok'            => true,
             'id'            => $d->id,
             'status'        => $d->status,
+            'ja'            => (bool) $d->getAttribute('ja_tinha_saido'),
             'saiu_porto_em' => $d->saiu_porto_em?->toIso8601String(),
         ]);
+    }
+
+    /** Hora enviada pelo tablet: aceite até 3 dias para trás; no futuro ou inválida, conta agora. */
+    private function horaDoTablet(mixed $valor): Carbon
+    {
+        try {
+            $t = $valor ? Carbon::parse((string) $valor) : null;
+        } catch (\Throwable) {
+            $t = null;
+        }
+        if (! $t || $t->gt(now()->addMinutes(2)) || $t->lt(now()->subDays(3))) {
+            return now();
+        }
+
+        return $t->min(now())->utc();
+    }
+
+    /** Uma etapa nunca fica antes da anterior (relógio do tablet adiantado/atrasado). */
+    private function naoAntesDe(Carbon $em, mixed $anterior): Carbon
+    {
+        return $anterior ? $em->max(Carbon::parse($anterior)) : $em;
     }
 
     private function operationPayload(DischargeOperation $op): array

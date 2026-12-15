@@ -92,7 +92,8 @@ class Discharge extends Model
      * Grava a hora do SERVIDOR e quem marcou. Não deixa saltar etapas
      * e não sobrescreve uma etapa já marcada. Não faz save().
      */
-    public function marcarEtapa(string $etapa, ?int $userId): void
+    /** $em: hora real do toque no tablet (lançamentos feitos sem rede); por omissão, agora. */
+    public function marcarEtapa(string $etapa, ?int $userId, ?\DateTimeInterface $em = null): void
     {
         $i = array_search($etapa, self::ETAPAS, true);
         if ($i === false) {
@@ -109,7 +110,7 @@ class Discharge extends Model
             return;
         }
 
-        $this->{$etapa . '_em'}  = now();
+        $this->{$etapa . '_em'}  = $em ?? now();
         $this->{$etapa . '_por'} = $userId;
     }
 
