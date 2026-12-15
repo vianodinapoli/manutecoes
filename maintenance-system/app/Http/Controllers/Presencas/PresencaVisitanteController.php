@@ -7,10 +7,9 @@ use App\Models\PresencaVisita;
 use App\Models\PresencaVisitanteCartao;
 use App\Services\Presencas;
 use App\Services\Visitantes;
+use App\Support\CartaoQr;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -52,8 +51,7 @@ class PresencaVisitanteController extends Controller
             ->get();
         abort_if($cartoes->isEmpty(), 404, 'Sem cartões de visitante para imprimir.');
 
-        $qr = new QRCode(new QROptions(['outputType' => QRCode::OUTPUT_IMAGE_PNG, 'scale' => 6, 'margin' => 1, 'eccLevel' => QRCode::ECC_M]));
-        $cartoes = $cartoes->map(fn ($c) => ['c' => $c, 'qr' => $qr->render(PresencaVisitanteCartao::PREFIXO_QR . $c->token)]);
+        $cartoes = $cartoes->map(fn ($c) => ['c' => $c, 'qr' => CartaoQr::png(PresencaVisitanteCartao::PREFIXO_QR . $c->token)]);
         $logo = file_exists(public_path('images/bymozelogo.png')) ? 'data:image/png;base64,' . base64_encode(file_get_contents(public_path('images/bymozelogo.png'))) : null;
 
         return Pdf::loadView('presencas.visitantes-pdf', compact('cartoes', 'logo'))->setPaper('a4')->stream('cartoes-visitantes.pdf');

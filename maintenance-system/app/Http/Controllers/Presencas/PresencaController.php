@@ -10,10 +10,9 @@ use App\Models\PresencaEmpresa;
 use App\Models\PresencaPessoa;
 use App\Models\PresencaRegisto;
 use App\Services\Presencas;
+use App\Support\CartaoQr;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -221,10 +220,9 @@ class PresencaController extends Controller
 
         abort_if($pessoas->isEmpty(), 404, 'Sem cartões para imprimir.');
 
-        $qr = new QRCode(new QROptions(['outputType' => QRCode::OUTPUT_IMAGE_PNG, 'scale' => 6, 'margin' => 1, 'eccLevel' => QRCode::ECC_M]));
         $cartoes = $pessoas->map(fn ($p) => [
             'p'    => $p,
-            'qr'   => $qr->render('FEMP:' . $p->cartao_token),
+            'qr'   => CartaoQr::png('FEMP:' . $p->cartao_token),
             'foto' => $p->fotoDataUri(220),
         ]);
 

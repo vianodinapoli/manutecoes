@@ -148,6 +148,26 @@ class PresencaVisitantesTest extends TestCase
             ->assertStatus(422)->assertJsonPath('message', 'Este código QR não é um cartão de acesso FEM.');
     }
 
+    public function test_cada_qr_tem_so_o_seu_codigo(): void
+    {
+        // Vários cartões gerados em seguida (como no PDF): cada QR lido dá só o seu código
+        foreach (['FEMV:' . str_repeat('a', 32), 'FEMV:' . str_repeat('b', 32), 'FEMP:' . str_repeat('c', 32)] as $texto) {
+            $png = base64_decode(explode(',', \App\Support\CartaoQr::png($texto), 2)[1]);
+            $lido = (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions(['readerUseImagickIfAvailable' => false])))->readFromBlob($png);
+            $this->assertSame($texto, (string) $lido);
+        }
+    }
+
+    public function test_cartao_impresso_com_codigos_dos_anteriores_le_o_proprio(): void
+    {
+        $cs = app(Visitantes::class)->gerarCartoes(9);
+        Sanctum::actingAs($this->porteiro);
+
+        // QR do VIS-0009 impresso antes da correcção: tem os códigos do 0001 ao 0009
+        $qrAntigo = $cs->map(fn ($c) => 'FEMV:' . $c->token)->implode('');
+        $this->postJson('/api/presencas/scan', ['codigo' => $qrAntigo])->assertOk()->assertJsonPath('cartao.codigo', 'VIS-0009');
+    }
+
     public function test_tablet_sem_permissao_nao_atribui(): void
     {
         $c = app(Visitantes::class)->gerarCartoes(1)->first();

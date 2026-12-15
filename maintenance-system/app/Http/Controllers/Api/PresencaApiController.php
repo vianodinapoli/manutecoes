@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\NotificacoesPush;
 use App\Services\Presencas;
 use App\Services\Visitantes;
+use App\Support\CartaoQr;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,11 +35,9 @@ class PresencaApiController extends Controller
 
         $codigo = trim($request->string('codigo'));
 
-        // A câmara às vezes devolve o código com texto a mais: fica só "FEMP:/FEMV:" + o token
-        if (preg_match('/FEM([PV]):([A-Za-z0-9]{32})/', $codigo, $m)) {
-            [$tipo, $token] = [$m[1], $m[2]];
-        } elseif (preg_match('/^(?:FEMP:)?([A-Za-z0-9]{32})$/', $codigo, $m)) {
-            [$tipo, $token] = ['P', $m[1]];
+        // Fica só com o código do cartão; com vários (cartões impressos antes da correcção), o último
+        if ($lido = CartaoQr::ler($codigo)) {
+            [$tipo, $token] = $lido;
         } else {
             Log::warning('Presenças: código lido não é um cartão FEM', ['tamanho' => mb_strlen($codigo), 'inicio' => mb_substr($codigo, 0, 80)]);
 
