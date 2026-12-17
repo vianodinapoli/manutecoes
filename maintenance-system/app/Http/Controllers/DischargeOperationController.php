@@ -413,11 +413,22 @@ class DischargeOperationController extends Controller
             return back()->withErrors(['archive' => 'Só operações em curso podem ser arquivadas.']);
         }
 
-        $pendentes = $operation->discharges()->whereIn('status', ['pending', 'in_transit'])->count();
+        // Qualquer camião que ainda não tem os dois pesos bloqueia o arquivo
+        // (incluindo os que só têm um peso, «A pesar»).
+        $porEstado = $operation->discharges()
+            ->whereIn('status', ['loaded', 'pending', 'in_transit', 'weighing'])
+            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
 
-        if ($pendentes > 0) {
+        if ($porEstado->sum() > 0) {
+            $grupos = [];
+            foreach ($porEstado as $estado => $n) {
+                $nome = match ($estado) { 'loaded' => 'no porto', 'weighing' => 'a pesar', default => 'em trânsito' };
+                $grupos[$nome] = ($grupos[$nome] ?? 0) + $n;
+            }
+            $detalhe = collect($grupos)->map(fn ($n, $nome) => "{$n} {$nome}")->implode(', ');
+
             return back()->withErrors([
-                'archive' => "Existem {$pendentes} camião(ões) por confirmar na balança. Confirme-os antes de arquivar.",
+                'archive' => "Existem {$porEstado->sum()} camião(ões) por confirmar na balança ({$detalhe}). Confirme-os antes de arquivar.",
             ]);
         }
 

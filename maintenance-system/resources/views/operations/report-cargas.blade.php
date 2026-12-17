@@ -8,7 +8,8 @@
     @php
         $n     = fn ($v, $d = 0) => number_format((float) $v, $d, ',', '.');
         $q     = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
-        $refDoc = 'CARGAS-' . str_pad($operation->id, 4, '0', STR_PAD_LEFT) . '/' . now()->format('Y');
+        $mz    = fn ($t, $f = 'd/m/Y H:i') => $t ? \Illuminate\Support\Carbon::parse($t)->timezone('Africa/Maputo')->format($f) : '—';
+        $refDoc = 'CARGAS-' . str_pad($operation->id, 4, '0', STR_PAD_LEFT) . '/' . now('Africa/Maputo')->format('Y');
         $maxCargas = max(1, (int) $porTransp->max('cargas'));
         $stLbl = \App\Models\Discharge::$statusLabels;
         $extras = $operation->transportadorasExtra();
@@ -194,7 +195,7 @@
         </div>
         <div class="doc-meta">
             <div>Ref.: <b>{{ $refDoc }}</b></div>
-            <div>Emitido em: <b>{{ now()->format('d/m/Y H:i') }}</b></div>
+            <div>Emitido em: <b>{{ $mz(now()) }}</b></div>
             <div>Emitido por: <b>{{ auth()->user()->name }}</b></div>
         </div>
     </div>
@@ -512,7 +513,7 @@
         <div>Verificado por</div>
         <div>Aprovado por</div>
     </div>
-    <div class="nota" style="text-align:center;">SGO - GRUPO FEM · {{ $refDoc }} · {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="nota" style="text-align:center;">SGO - GRUPO FEM · {{ $refDoc }} · {{ $mz(now()) }}</div>
 
 </div>
 </body>

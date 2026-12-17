@@ -11,6 +11,8 @@
         $numero     = 'T-' . str_pad($discharge->id, 5, '0', STR_PAD_LEFT);
         $n   = fn ($v, $d = 0) => number_format((float) $v, $d, ',', '.');
         $q   = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', '.'), '0'), ',');
+        // As datas ficam em UTC na base; no papel mostram-se na hora de Maputo.
+        $mz  = fn ($t, $f = 'd/m/Y H:i') => $t ? \Illuminate\Support\Carbon::parse($t)->timezone('Africa/Maputo')->format($f) : '';
         $sinal = fn ($v, $d = 0) => ($v > 0 ? '+' : '') . number_format((float) $v, $d, ',', '.');
         $kgUn = fn ($it) => $it->unidade === 'tonelada' ? 1000 : (float) $it->peso_unitario_kg;
 
@@ -190,7 +192,7 @@
             <div class="f"><div class="l">Atrelado</div>
                 <div class="v">{{ $discharge->tipo_atrelado ? strtoupper($discharge->tipo_atrelado) : '—' }}@if($discharge->matriculasAtrelados()) · {{ $discharge->matriculasAtrelados() }}@endif</div></div>
             <div class="f"><div class="l">Data</div><div class="v">{{ $discharge->data->format('d/m/Y') }}</div></div>
-            <div class="f"><div class="l">Saída do porto</div><div class="v">{{ $discharge->hora_saida_porto ?: '—' }}</div></div>
+            <div class="f"><div class="l">Saída do porto</div><div class="v">{{ $discharge->inicioTransito() ? $mz($discharge->inicioTransito(), 'H:i') : ($discharge->hora_saida_porto ?: '—') }}</div></div>
             <div class="f"><div class="l">Chegada à balança</div>
                 <div class="v">{{ $discharge->hora_chegada_balanca ?: '—' }}@if($discharge->tempo_transporte) <span class="mut" style="font-weight:400;">({{ $discharge->tempo_transporte }} min)</span>@endif</div></div>
             @if($discharge->atrasoJustificado())
@@ -254,12 +256,12 @@
                     <div class="{{ $discharge->peso_bruto === null ? 'falta' : '' }}">
                         <div class="l">Cheio / Bruto (kg)</div>
                         <div class="v">{{ $discharge->peso_bruto !== null ? $n($discharge->peso_bruto) : '—' }}</div>
-                        @if($discharge->peso_bruto_em)<div class="h">{{ $discharge->peso_bruto_em->format('d/m H:i') }}</div>@endif
+                        @if($discharge->peso_bruto_em)<div class="h">{{ $mz($discharge->peso_bruto_em, 'd/m H:i') }}</div>@endif
                     </div>
                     <div class="{{ $discharge->tara === null ? 'falta' : '' }}">
                         <div class="l">Vazio / Tara (kg)</div>
                         <div class="v">{{ $discharge->tara !== null ? $n($discharge->tara) : '—' }}</div>
-                        @if($discharge->tara_em)<div class="h">{{ $discharge->tara_em->format('d/m H:i') }}</div>@endif
+                        @if($discharge->tara_em)<div class="h">{{ $mz($discharge->tara_em, 'd/m H:i') }}</div>@endif
                     </div>
                     <div class="liq"><div class="l">Líquido (kg)</div><div class="v">{{ $liquido !== null ? $n($liquido) : '—' }}</div></div>
                     <div><div class="l">Líq. − est.</div>
@@ -278,23 +280,23 @@
                             @endif
                         </div>
                         <div class="nome">{{ $assin->nome ?? $discharge->motorista }}</div>
-                        <div class="sub">Motorista{{ $assin ? ' · ' . $assin->created_at->format('d/m/Y H:i') : '' }}</div>
+                        <div class="sub">Motorista{{ $assin ? ' · ' . $mz($assin->created_at) : '' }}</div>
                     </div>
                     <div class="ass">
                         <div class="caixa"><span class="vazio">{{ $confirmado ? '' : 'pendente' }}</span></div>
                         <div class="nome">{{ $discharge->confirmedBy->name ?? '—' }}</div>
-                        <div class="sub">Balança{{ $confirmado ? ' · ' . $discharge->updated_at->format('d/m/Y H:i') : '' }}</div>
+                        <div class="sub">Balança{{ $confirmado ? ' · ' . $mz($discharge->updated_at) : '' }}</div>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="rodape">
-            {{ $discharge->lancado_central ? 'Lançado directamente da Central por' : 'Registado no porto por' }} {{ $discharge->registeredBy->name ?? '—' }} · {{ $discharge->created_at->format('d/m/Y H:i') }}
+            {{ $discharge->lancado_central ? 'Lançado directamente da Central por' : 'Registado no porto por' }} {{ $discharge->registeredBy->name ?? '—' }} · {{ $mz($discharge->created_at) }}
             @if($discharge->atrasoJustificado())
-                · Atraso de {{ $discharge->atrasoMinutos() }} min justificado por {{ $discharge->atrasoJustificadoPor?->name ?? '—' }}@if($discharge->atraso_justificado_em) ({{ $discharge->atraso_justificado_em->format('d/m H:i') }})@endif
+                · Atraso de {{ $discharge->atrasoMinutos() }} min justificado por {{ $discharge->atrasoJustificadoPor?->name ?? '—' }}@if($discharge->atraso_justificado_em) ({{ $mz($discharge->atraso_justificado_em, 'd/m H:i') }})@endif
             @endif
-            · Emitido em {{ now()->format('d/m/Y H:i') }} por {{ auth()->user()->name }}
+            · Emitido em {{ $mz(now()) }} por {{ auth()->user()->name }}
         </div>
     </div>
 </div>
